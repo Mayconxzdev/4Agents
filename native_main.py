@@ -2,10 +2,11 @@
 from __future__ import annotations
 import argparse, os, sys, json, traceback
 from pathlib import Path
-from desktop_main import instance_lock
+from sgi.lock_utils import instance_lock
 from sgi.native_service import Service
 from sgi.company_lookup import search,lookup
 from sgi.consultation import TOOLS
+from sgi.documents import ALLOWED_EXTENSIONS
 from PySide6.QtCore import Qt, QObject, Signal, QRunnable, QThreadPool, QTimer
 from PySide6.QtGui import QFont, QDesktopServices, QColor, QPainter, QPen, QBrush
 from PySide6.QtCore import QUrl
@@ -23,6 +24,11 @@ QPushButton#primary {background:#006f72;color:white;border:1px solid #006f72;fon
 QPushButton#primary:hover {background:#005b5d;}
 QPushButton#nav {background:transparent;color:#d4e5e9;border:0;text-align:left;padding:12px 15px;}
 QPushButton#nav:hover,QPushButton#nav:checked {background:#254657;color:white;}
+QPushButton#agentcard {background:white;border:1px solid #d7e1e5;border-radius:10px;padding:12px 14px;text-align:left;}
+QPushButton#agentcard:hover {background:#eef6f6;border-color:#84b5b4;}
+QPushButton#agentcard[selected="true"] {background:#e2f2f1;border:2px solid #006f72;color:#123442;}
+QPushButton#linktoggle {background:transparent;border:0;color:#006f72;font-weight:600;text-align:left;padding:4px 2px;}
+QPushButton#linktoggle:hover {color:#004f52;text-decoration:underline;}
 QLabel#brand {font-size:23px;font-weight:700;color:white;}
 QLabel#eyebrow {font-size:11px;font-weight:700;color:#087779;}
 QLabel#heading {font-size:28px;font-weight:650;color:#142e40;}
@@ -30,7 +36,9 @@ QLabel#sub {color:#607685;font-size:13px;}
 QLabel#cardtitle {font-size:17px;font-weight:650;color:#183a49;}
 QLabel#number {font-size:22px;font-weight:700;color:#006f72;}
 QLabel#tilebadge {background:#e0f0ef;color:#006f72;border-radius:8px;font-size:16px;font-weight:700;padding:8px;}
+QLabel#warningbox {background:#fff6e5;border:1px solid #e6c07b;border-radius:8px;padding:10px 12px;color:#6d4700;}
 QFrame#hero {background:#e1efef;border:1px solid #c6dedf;border-radius:12px;}
+QFrame#banner {background:#eef5f8;border:1px solid #c4dce6;border-radius:10px;}
 QPushButton#nav[active="true"] {background:#285063;border-left:3px solid #79cebf;color:white;font-weight:600;}
 QScrollBar:vertical {background:#edf2f4;width:9px;margin:0;}
 QScrollBar::handle:vertical {background:#bacbd1;border-radius:4px;min-height:28px;}
@@ -39,10 +47,12 @@ QFrame#card {background:white;border:1px solid #dce5e9;border-radius:12px;}
 QLineEdit,QPlainTextEdit,QComboBox,QSpinBox {background:white;border:1px solid #cad8de;border-radius:6px;padding:8px;selection-background-color:#0a7a7c;}
 QLineEdit:focus,QPlainTextEdit:focus,QComboBox:focus {border:2px solid #007c7e;}
 QListWidget,QTableWidget {background:white;border:1px solid #dce5e9;border-radius:7px;alternate-background-color:#f6f8f9;}
+QListWidget#dropzone {border:2px dashed #b9ced4;border-radius:9px;background:#fafcfd;}
+QListWidget#dropzone[dragActive="true"] {border:2px dashed #006f72;background:#e1f1f1;}
 QListWidget::item {padding:7px;}
 QListWidget::item:selected,QTableWidget::item:selected {background:#d6eeee;color:#133c48;}
 QHeaderView::section {background:#e8eff2;padding:7px;border:0;font-weight:600;}
-QProgressBar {border:0;background:#e3ecee;border-radius:5px;text-align:center;min-height:14px;}
+QProgressBar {border:0;background:#e3ecee;border-radius:5px;text-align:center;min-height:18px;font-weight:600;color:#142e40;}
 QProgressBar::chunk {background:#007b7d;border-radius:5px;}
 QScrollArea {border:0;background:transparent;}
 QCheckBox {spacing:7px;}
@@ -52,6 +62,83 @@ OBJECTIVES={
 'seguranca':('02','Segurança e NRs','Investigue atividades, riscos e referências normativas.','Investigue as NRs pertinentes, documentos candidatos e lacunas de informação.'),
 'dados':('03','Documentos e indicadores','Organize evidências, formulários e dados de planilhas.','Organize os documentos, indicadores e registros relevantes para a empresa.'),
 'treinamento':('04','Cursos e treinamentos','Apostila, slides, avaliação, gabarito e divulgação.','Prepare um treinamento de 1 hora, com exemplos, exercícios, apostila e apresentação.')}
+NORMATIVE_HINTS=('nr ','nr-','nr1','nr4','nr12','nr33','nr35','iso ','iso9001','iso 9001','iso 14001','iso 45001','norma','normativ','mte','auditoria','inmetro','abnt','pgr','pcmso','cipa','regulament')
+
+
+def should_default_research(objective: str, website: str = '', prompt: str = '') -> bool:
+    if objective == 'seguranca':
+        return True
+    if (website or '').strip():
+        return True
+    low = (prompt or '').lower()
+    return any(tok in low for tok in NORMATIVE_HINTS)
+
+
+class FileDropListWidget(QListWidget):
+    """Attachment list with real drag-and-drop support for supported document types."""
+    filesDropped = Signal(list)
+    unsupportedDropped = Signal(list)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName('dropzone')
+        self.setAcceptDrops(True)
+        self.viewport().setAcceptDrops(True)
+        self.setDragDropMode(QListWidget.DropOnly)
+        self.setProperty('dragActive', False)
+
+    def _set_drag_active(self, active: bool):
+        if self.property('dragActive') != active:
+            self.setProperty('dragActive', active)
+            self.style().unpolish(self)
+            self.style().polish(self)
+
+    def _extract_paths(self, mime_data) -> tuple[list[str], list[str]]:
+        accepted: list[str] = []
+        rejected: list[str] = []
+        if not mime_data or not mime_data.hasUrls():
+            return accepted, rejected
+        for url in mime_data.urls():
+            if not url.isLocalFile():
+                continue
+            p = Path(url.toLocalFile())
+            if p.is_file():
+                if p.suffix.lower() in ALLOWED_EXTENSIONS:
+                    accepted.append(str(p))
+                else:
+                    rejected.append(p.name)
+        return accepted, rejected
+
+    def dragEnterEvent(self, event):
+        if event.mimeData() and event.mimeData().hasUrls():
+            accepted, rejected = self._extract_paths(event.mimeData())
+            if accepted or rejected:
+                self._set_drag_active(True)
+                event.acceptProposedAction()
+                return
+        event.ignore()
+
+    def dragMoveEvent(self, event):
+        if event.mimeData() and event.mimeData().hasUrls():
+            event.acceptProposedAction()
+            return
+        event.ignore()
+
+    def dragLeaveEvent(self, event):
+        self._set_drag_active(False)
+        super().dragLeaveEvent(event)
+
+    def dropEvent(self, event):
+        self._set_drag_active(False)
+        accepted, rejected = self._extract_paths(event.mimeData())
+        if accepted:
+            self.filesDropped.emit(accepted)
+        if rejected:
+            self.unsupportedDropped.emit(rejected)
+        if accepted or rejected:
+            event.acceptProposedAction()
+        else:
+            event.ignore()
 def label(text,kind=None,wrap=False):
     w=QLabel(text);w.setTextFormat(Qt.PlainText)
     if kind:w.setObjectName(kind)
@@ -113,7 +200,20 @@ class Window(QMainWindow):
             else:QMessageBox.warning(self,'Portal SGI',msg)
         task.signals.done.connect(finish,Qt.QueuedConnection);task.signals.failed.connect(error,Qt.QueuedConnection);self.pool.start(task)
     def ai_ready(self,models):
-        self.ai_models=models;self.status.setText('IA local disponível: '+', '.join(models) if models else 'IA não detectada. Leitura, NRs e cálculos disponíveis.')
+        self.ai_models=list(models or [])
+        summary=self.s.configured_ai_summary()
+        parts=[]
+        if self.ai_models:parts.append('Local: '+', '.join(self.ai_models))
+        if summary['cloud']:parts.append('Nuvem: '+', '.join(summary['cloud']))
+        self.status.setText('IA pronta ('+' | '.join(parts)+')' if parts else 'IA não configurada. Leitura, NRs e cálculos disponíveis — use Configurações para ativar IA.')
+    def _ai_setup_banner(self):
+        b=QFrame();b.setObjectName('banner');bl=QHBoxLayout(b);bl.setContentsMargins(16,12,16,12);bl.setSpacing(12)
+        col=QVBoxLayout()
+        col.addWidget(label('Nenhuma IA configurada ainda','cardtitle'))
+        col.addWidget(label('Configure IA local gratuita (Ollama) ou conecte um provedor em nuvem para redação técnica, cursos e análise inteligente.','sub',True))
+        bl.addLayout(col,1)
+        bl.addWidget(button('Configurar IA (Assistente)',self.open_ai_wizard,True))
+        return b
     def page_start(self,title,subtitle):
         self.current_job=None;self.scroll.verticalScrollBar().setValue(0);clear(self.content)
         active={'O que vamos fazer hoje?':'Visão geral','Empresas':'Empresas','Novo trabalho':'Novo trabalho','Trabalhos realizados':'Histórico de trabalhos','Seu trabalho':'Histórico de trabalhos','Configurações':'Configurações','Revisão e acervo':'Revisão e acervo'}.get(title,'')
@@ -128,10 +228,13 @@ class Window(QMainWindow):
     def company_changed(self):self.cid=self.company_combo.currentData();self.home()
     def home(self):
         self.page_start('O que vamos fazer hoje?','Escolha uma empresa e o trabalho desejado. A complexidade fica por conta do Portal.')
+        if not (self.ai_models or self.s.configured_ai_summary()['has_any']):
+            self.content.addWidget(self._ai_setup_banner())
         hero,hl=card();hero.setObjectName('hero');hero_row=QHBoxLayout();textcol=QVBoxLayout()
         current=next((c for c in self.s.companies() if c['id']==self.cid),None)
         textcol.addWidget(label(current['name'] if current else 'Seu primeiro atendimento','cardtitle',True))
-        textcol.addWidget(label((current['sector'] or 'Atividade a confirmar') if current else 'Pesquise pelo nome ou CNPJ e comece.', 'sub',True))
+        subtitle_bits=[x for x in ((current or {}).get('sector',''),(current or {}).get('cnae_principal',''),(current or {}).get('website','')) if x]
+        textcol.addWidget(label(' · '.join(subtitle_bits) if current and subtitle_bits else ('Atividade a confirmar' if current else 'Pesquise pelo nome ou CNPJ e comece.'), 'sub',True))
         hero_row.addLayout(textcol,1);hero_row.addWidget(button('Trocar empresa' if current else 'Cadastrar empresa',self.companies if current else self.add_company,True));hl.addLayout(hero_row)
         self.content.addWidget(hero)
         grid=QGridLayout();grid.setSpacing(12)
@@ -150,21 +253,38 @@ class Window(QMainWindow):
         self.page_start('Empresas','Gerencie os atendimentos cadastrados ou procure uma nova empresa.')
         self.content.addWidget(button('Pesquisar e cadastrar empresa',self.add_company,True))
         for c in self.s.companies():
-            w,l=card();l.addWidget(label(c['name'],'cardtitle'));l.addWidget(label(' · '.join(x for x in (c['cnpj'],c['sector']) if x),'sub',True))
+            w,l=card();l.addWidget(label(c['name'],'cardtitle'))
+            meta=[x for x in (c.get('cnpj'),c.get('sector'),c.get('cnae_principal'),c.get('uf'),c.get('website')) if x]
+            l.addWidget(label(' · '.join(meta),'sub',True))
             l.addWidget(button('Selecionar empresa',lambda checked=False,c=c:(self.reload_companies(c['id']),self.home())));self.content.addWidget(w)
         self.content.addStretch()
     def add_company(self):
-        d=QDialog(self);d.setWindowTitle('Nova empresa');d.resize(720,600);lay=QVBoxLayout(d);lay.setSpacing(10)
+        d=QDialog(self);d.setWindowTitle('Nova empresa');d.resize(740,660);lay=QVBoxLayout(d);lay.setSpacing(10)
         lay.addWidget(label('Encontre uma empresa','heading'));lay.addWidget(label('A pesquisa envia somente o nome ou CNPJ a provedores de dados cadastrais públicos. Confirme a filial antes de salvar.','sub',True))
         row=QHBoxLayout();query=QLineEdit();query.setPlaceholderText('Nome empresarial ou CNPJ');row.addWidget(query,1);go=button('Pesquisar',primary=True);row.addWidget(go);lay.addLayout(row)
-        results=QListWidget();results.setMaximumHeight(140);lay.addWidget(results);notice=label('Ou preencha manualmente abaixo.','sub',True);lay.addWidget(notice)
-        form=QFormLayout();name=QLineEdit();cnpj=QLineEdit();sector=QLineEdit();people=QSpinBox();people.setRange(-1,10000000);people.setSpecialValueText('Não informado');people.setValue(-1);desc=QPlainTextEdit();desc.setMaximumHeight(95)
-        for k,v in [('Razão social',name),('CNPJ',cnpj),('Atividade',sector),('Trabalhadores',people),('Contexto e fonte',desc)]:form.addRow(k,v)
+        results=QListWidget();results.setMaximumHeight(130);lay.addWidget(results);notice=label('Ou preencha manualmente abaixo.','sub',True);lay.addWidget(notice)
+        form=QFormLayout()
+        name=QLineEdit();cnpj=QLineEdit();sector=QLineEdit();cnae_field=QLineEdit();cnae_field.setPlaceholderText('Ex.: 2511000 - Fabricação de estruturas metálicas')
+        website_field=QLineEdit();website_field.setPlaceholderText('https://empresa.com.br/ (opcional)')
+        uf_field=QLineEdit();uf_field.setMaxLength(2);uf_field.setPlaceholderText('SP')
+        people=QSpinBox();people.setRange(-1,10000000);people.setSpecialValueText('Não informado');people.setValue(-1)
+        desc=QPlainTextEdit();desc.setMaximumHeight(90)
+        secondary_holder={'items':[]}
+        for k,v in [('Razão social',name),('CNPJ',cnpj),('Atividade',sector),('CNAE principal',cnae_field),('Site institucional',website_field),('UF',uf_field),('Trabalhadores',people),('Contexto e fonte',desc)]:form.addRow(k,v)
         lay.addLayout(form)
         def apply(x):
-            name.setText(x['name']);cnpj.setText(x['cnpj']);sector.setText(x.get('sector',''))
+            name.setText(x.get('name',''));cnpj.setText(x.get('cnpj',''));sector.setText(x.get('sector',''))
+            cp=x.get('cnae_principal')
+            if isinstance(cp,dict):
+                cod=str(cp.get('codigo') or '').strip();dsc=str(cp.get('descricao') or '').strip()
+                cnae_field.setText(f'{cod} - {dsc}' if (cod and dsc) else (cod or dsc))
+            else:
+                cnae_field.setText(str(x.get('cnae') or cp or ''))
+            website_field.setText(x.get('website','') or '')
+            uf_field.setText((x.get('uf','') or '').upper()[:2])
+            secondary_holder['items']=list(x.get('cnaes_secundarios') or [])
             desc.setPlainText('CNAE: '+x.get('cnae','')+' | '+x.get('city','')+' / '+x.get('uf','')+' | Situação: '+x.get('status','')+'\nAtividades secundárias: '+ '; '.join(x.get('secondary',[]))+'\nFonte: '+x.get('source','')+' | Consulta: '+x.get('retrieved_at','')+'\nConfirmar atividades reais e número de trabalhadores.')
-            notice.setText('Dados encontrados. Confira e salve.')
+            notice.setText('Dados encontrados (incluindo CNAE e site quando disponíveis). Confira e salve.')
         def found(xs):
             go.setEnabled(True);results.clear();notice.setText('Selecione o estabelecimento correto.' if xs else 'Nenhum resultado; tente outro nome ou CNPJ.')
             for x in xs:
@@ -178,42 +298,209 @@ class Window(QMainWindow):
         bb=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);bb.button(QDialogButtonBox.Save).setText('Salvar empresa');bb.button(QDialogButtonBox.Cancel).setText('Cancelar');lay.addWidget(bb)
         def save():
             try:
-                cid=self.s.add_company(name.text(),cnpj.text(),sector.text(),desc.toPlainText(),None if people.value()<0 else people.value());d.accept();self.reload_companies(cid);self.home()
+                cid=self.s.add_company(
+                    name.text(),
+                    cnpj.text(),
+                    sector.text(),
+                    desc.toPlainText(),
+                    None if people.value()<0 else people.value(),
+                    website=website_field.text().strip(),
+                    cnae_principal=cnae_field.text().strip(),
+                    cnaes_secundarios=secondary_holder['items'],
+                    uf=uf_field.text().strip(),
+                )
+                d.accept();self.reload_companies(cid);self.home()
             except Exception as e:notice.setText(str(e))
         bb.accepted.connect(save);bb.rejected.connect(d.reject);d.exec()
     def work(self,objective=None):
         if isinstance(objective,bool) or objective not in OBJECTIVES:objective=self.objective
         if not self.cid:self.add_company();return
-        self.objective=objective;cid=self.cid;self.metric_config={}
-        self.page_start('Novo trabalho','Selecione o objetivo, descreva o resultado e adicione os materiais. O Portal organiza e executa as etapas.')
-        w,l=card();self.obj=QComboBox()
-        for k,(_,title,_,_) in OBJECTIVES.items():self.obj.addItem(title,k)
-        self.obj.setCurrentIndex(self.obj.findData(objective));self.obj.currentIndexChanged.connect(lambda:self.work(self.obj.currentData()));l.addWidget(self.obj)
-        l.addWidget(label('O que você precisa receber?','cardtitle'));self.prompt=QPlainTextEdit();self.prompt.setPlaceholderText(OBJECTIVES[objective][3]);self.prompt.setPlainText(OBJECTIVES[objective][3]);self.prompt.setMinimumHeight(95);self.prompt.setMaximumHeight(150);l.addWidget(self.prompt);self.content.addWidget(w)
-        w,l=card();r=QHBoxLayout();r.addWidget(label('Materiais e evidências','cardtitle'));r.addStretch();r.addWidget(button('+ Adicionar arquivos',self.import_files));l.addLayout(r);self.doclist=QListWidget();self.doclist.setMinimumHeight(95);self.doclist.setMaximumHeight(175);l.addWidget(self.doclist);self.load_docs();l.addWidget(label('Os documentos selecionados são usados apenas neste trabalho. OCR é aplicado localmente quando necessário.','sub',True));self.content.addWidget(w)
-        w,l=card();l.addWidget(label('Configuração do trabalho','cardtitle'));self.use_ai=QCheckBox('Autorizar IA local a ler os materiais e redigir rascunhos');self.use_ai.setChecked(False);l.addWidget(self.use_ai)
-        self.research=QCheckBox('Consultar catálogo público oficial do Ministério do Trabalho');self.research.setChecked(False);l.addWidget(self.research)
-        self.website=QLineEdit();self.website.setPlaceholderText('https://site-da-empresa.com.br/ (opcional)')
-        l.addWidget(label('Site institucional para pesquisa pública','sub'));l.addWidget(self.website)
-        self.auto_plan=QCheckBox('Planejar automaticamente todas as etapas pertinentes');self.auto_plan.setChecked(True);l.addWidget(self.auto_plan)
-        self.cloud=QCheckBox('Autorizar nuvem para este pedido e contexto público (pode ter custo)');self.cloud.setChecked(False);l.addWidget(self.cloud)
-        self.facts={}
-        if objective=='seguranca':l.addWidget(button('Informar atividades e condições conhecidas',self.facts_dialog))
-        self.procedure=QCheckBox('Incluir procedimento personalizado (IA e documentos)');self.form=QCheckBox('Criar formulário preenchível (IA)')
-        if objective in ('qualidade','dados'):l.addWidget(self.procedure)
+        self.objective=objective;cid=self.cid;self.metric_config={};self.facts={}
+        self.page_start('Novo trabalho','Escolha um agente ou faça um pedido livre combinando entregas. Anexe os materiais e execute.')
+        current_company=next((c for c in self.s.companies() if c['id']==cid),None) or {}
+        ai_summary=self.s.configured_ai_summary()
+        has_local_ai=ai_summary['has_local'] or bool(self.ai_models)
+        has_cloud_ai=ai_summary['has_cloud']
+        has_any_ai=has_local_ai or has_cloud_ai
+
+        if not has_any_ai:
+            self.content.addWidget(self._ai_setup_banner())
+
+        # Company context strip
+        ctx_bits=[x for x in (current_company.get('name'),current_company.get('cnae_principal'),current_company.get('website')) if x]
+        if ctx_bits:
+            ctx_card,cl=card();ctx_card.setObjectName('hero')
+            crow=QHBoxLayout()
+            crow.addWidget(label('Empresa ativa: '+' · '.join(ctx_bits),'sub',True),1)
+            crow.addWidget(button('Trocar / Cadastrar',self.add_company))
+            cl.addLayout(crow)
+            self.content.addWidget(ctx_card)
+
+        # 4 clean agent cards + free-form prompt
+        w,l=card()
+        l.addWidget(label('Agente principal ou pedido livre multiagente','cardtitle'))
+        agent_grid=QGridLayout();agent_grid.setSpacing(10)
+        self.agent_cards={}
+        for i,(key,(num,title,desc,_default_prompt)) in enumerate(OBJECTIVES.items()):
+            btn=QPushButton(f'{num} · {title}\n{desc}')
+            btn.setObjectName('agentcard')
+            btn.setProperty('selected',key==objective)
+            btn.setMinimumHeight(64)
+            btn.clicked.connect(lambda checked=False,k=key:self.work(k))
+            agent_grid.addWidget(btn,i//2,i%2)
+            self.agent_cards[key]=btn
+        l.addLayout(agent_grid)
+        l.addWidget(label('O que você precisa receber?','cardtitle'))
+        self.prompt=QPlainTextEdit()
+        self.prompt.setPlaceholderText('Descreva o trabalho desejado (você pode combinar diagnóstico, NRs, indicadores, curso ou formulários no mesmo pedido).')
+        self.prompt.setPlainText(OBJECTIVES[objective][3])
+        self.prompt.setMinimumHeight(92);self.prompt.setMaximumHeight(150)
+        l.addWidget(self.prompt)
+        self.content.addWidget(w)
+
+        # Attachments with real drag-and-drop
+        w,l=card()
+        r=QHBoxLayout()
+        r.addWidget(label('Anexos e evidências','cardtitle'));r.addStretch()
+        r.addWidget(button('+ Adicionar arquivos',self.import_files))
+        r.addWidget(button('Local / Público',self.toggle_doc_confidentiality))
+        r.addWidget(button('Nova revisão',self.replace_selected_doc))
+        r.addWidget(button('Remover',self.delete_selected_doc))
+        l.addLayout(r)
+        self.doclist=FileDropListWidget()
+        self.doclist.setMinimumHeight(105);self.doclist.setMaximumHeight(185)
+        self.doclist.filesDropped.connect(self.import_file_paths)
+        self.doclist.unsupportedDropped.connect(lambda names:QMessageBox.warning(self,'Formato não aceito','Arquivos ignorados (aceitos: PDF, DOCX, XLSX, CSV, PPTX, TXT, MD, imagens):\n'+'\n'.join(names)))
+        l.addWidget(self.doclist)
+        self.load_docs()
+        l.addWidget(label('Arraste e solte arquivos (PDF, DOCX, XLSX, CSV, PPTX, imagens) na área acima ou use "+ Adicionar arquivos". OCR é aplicado localmente quando necessário.','sub',True))
+        self.content.addWidget(w)
+
+        # Smart defaults + collapsible "Opções avançadas" (closed by default)
+        w,l=card()
+        company_site=(current_company.get('website') or '').strip()
+        default_research=should_default_research(objective,company_site,self.prompt.toPlainText())
+        self.use_ai=QCheckBox('Autorizar IA a ler os materiais e redigir rascunhos');self.use_ai.setChecked(has_any_ai)
+        self.research=QCheckBox('Consultar fontes oficiais (MTE / NRs) e site institucional');self.research.setChecked(default_research)
+        self.website=QLineEdit(company_site);self.website.setPlaceholderText('https://site-da-empresa.com.br/ (opcional)')
+        self.auto_plan=QCheckBox('Planejar automaticamente todas as etapas pertinentes (multiagente)');self.auto_plan.setChecked(True)
+        self.cloud=QCheckBox('Autorizar nuvem para este pedido e contexto público (pode ter custo)');self.cloud.setChecked(bool(not has_local_ai and has_cloud_ai))
+        self.procedure=QCheckBox('Incluir procedimento personalizado (IA e documentos)')
+        self.form=QCheckBox('Criar formulário preenchível (IA)')
+
+        self.config_summary=label('','sub',True)
+        def update_summary(*_):
+            tags=[]
+            if self.use_ai.isChecked():
+                tags.append('IA ativa ('+('nuvem' if self.cloud.isChecked() and not has_local_ai else 'local' if has_local_ai else 'configurada')+')')
+            else:
+                tags.append('Modo sem IA (análise determinística)')
+            if self.research.isChecked():tags.append('Pesquisa normativa/web ativa')
+            if self.auto_plan.isChecked():tags.append('Planejamento automático')
+            if self.website.text().strip():tags.append('Site: '+self.website.text().strip())
+            self.config_summary.setText(' · '.join(tags))
+        for cb in (self.use_ai,self.research,self.auto_plan,self.cloud):
+            cb.toggled.connect(update_summary)
+        self.website.textChanged.connect(update_summary)
+        update_summary()
+
+        adv_header=QHBoxLayout()
+        self.advanced_toggle=QPushButton('▸ Opções avançadas')
+        self.advanced_toggle.setObjectName('linktoggle')
+        self.advanced_toggle.setCheckable(True)
+        self.advanced_toggle.setChecked(False)
+        adv_header.addWidget(self.advanced_toggle)
+        adv_header.addStretch()
+        l.addLayout(adv_header)
+        l.addWidget(self.config_summary)
+
+        self.advanced_panel=QWidget()
+        ap=QVBoxLayout(self.advanced_panel);ap.setContentsMargins(6,8,6,4);ap.setSpacing(8)
+        ap.addWidget(self.use_ai)
+        ap.addWidget(self.research)
+        ap.addWidget(label('Site institucional para pesquisa pública','sub'))
+        ap.addWidget(self.website)
+        ap.addWidget(self.auto_plan)
+        ap.addWidget(self.cloud)
+        if objective=='seguranca':
+            ap.addWidget(button('Informar atividades e condições conhecidas',self.facts_dialog))
+        if objective in ('qualidade','dados'):
+            ap.addWidget(self.procedure)
         if objective=='dados':
-            l.addWidget(self.form);self.metric_label=label('Nenhum indicador configurado.','sub',True);l.addWidget(self.metric_label);l.addWidget(button('Calcular indicador de uma planilha',self.metric_dialog))
-        if objective=='treinamento':l.addWidget(label('O curso requer IA local e ao menos um material autorizado.','sub',True))
-        l.addWidget(label('Resultados normativos e materiais técnicos são rascunhos para revisão do consultor.','sub',True));self.content.addWidget(w)
+            ap.addWidget(self.form)
+            self.metric_label=label('Nenhum indicador configurado.','sub',True);ap.addWidget(self.metric_label)
+            ap.addWidget(button('Calcular indicador de uma planilha',self.metric_dialog))
+        if objective=='treinamento':
+            ap.addWidget(label('O curso requer IA e ao menos um material ou pesquisa autorizada.','sub',True))
+        ap.addWidget(label('Resultados normativos e materiais técnicos são rascunhos para revisão do consultor.','sub',True))
+        self.advanced_panel.setVisible(False)
+
+        def toggle_advanced(checked):
+            self.advanced_panel.setVisible(bool(checked))
+            self.advanced_toggle.setText('▾ Opções avançadas' if checked else '▸ Opções avançadas')
+        self.advanced_toggle.toggled.connect(toggle_advanced)
+        l.addWidget(self.advanced_panel)
+        self.content.addWidget(w)
+
         self.submit_button=button('Executar trabalho',self.submit,True);self.content.addWidget(self.submit_button);self.content.addStretch()
     def load_docs(self,selected=None):
         old=set(selected or [])
         self.doclist.clear()
         for d in self.s.docs(self.cid):
-            item=QListWidgetItem(f"{d['title']}  ·  {d['status']}");item.setData(Qt.UserRole,d['id']);item.setFlags(item.flags()|Qt.ItemIsUserCheckable);item.setCheckState(Qt.Checked if d['id'] in old else Qt.Unchecked);self.doclist.addItem(item)
+            conf=d.get('confidentiality','local')
+            rev=d.get('revision_index',1)
+            item=QListWidgetItem(f"{d['title']}  ·  [{conf}]  ·  rev {rev}  ·  {d['status']}")
+            item.setData(Qt.UserRole,d['id'])
+            item.setData(Qt.UserRole+1,conf)
+            item.setFlags(item.flags()|Qt.ItemIsUserCheckable)
+            item.setCheckState(Qt.Checked if d['id'] in old else Qt.Unchecked)
+            self.doclist.addItem(item)
     def selected_docs(self):return [self.doclist.item(i).data(Qt.UserRole) for i in range(self.doclist.count()) if self.doclist.item(i).checkState()==Qt.Checked]
-    def import_files(self):
-        files,_=QFileDialog.getOpenFileNames(self,'Adicionar documentos','','Documentos (*.pdf *.docx *.txt *.md *.csv *.xlsx *.png *.jpg *.jpeg)')
+    def _active_doc_item(self):
+        item=self.doclist.currentItem()
+        if item is not None:return item
+        for i in range(self.doclist.count()):
+            if self.doclist.item(i).checkState()==Qt.Checked:
+                return self.doclist.item(i)
+        return None
+    def toggle_doc_confidentiality(self):
+        item=self._active_doc_item()
+        if item is None:QMessageBox.information(self,'Documentos','Selecione um documento na lista primeiro.');return
+        did=item.data(Qt.UserRole);current=item.data(Qt.UserRole+1) or 'local'
+        next_level='público' if current!='público' else 'local'
+        checked=self.selected_docs()
+        try:
+            self.s.set_document_confidentiality(self.cid,did,next_level)
+            self.load_docs(checked)
+            self.status.setText(f'Documento marcado como {next_level}.')
+        except Exception as e:
+            QMessageBox.warning(self,'Portal SGI',str(e))
+    def replace_selected_doc(self):
+        item=self._active_doc_item()
+        if item is None:QMessageBox.information(self,'Documentos','Selecione um documento na lista para substituir.');return
+        did=item.data(Qt.UserRole)
+        path,_=QFileDialog.getOpenFileName(self,'Selecionar nova revisão','','Documentos (*.pdf *.docx *.pptx *.txt *.md *.csv *.xlsx *.png *.jpg *.jpeg)')
+        if not path:return
+        cid=self.cid;target=self.doclist;prev=[x for x in self.selected_docs() if x!=did]
+        def done(new_id):
+            if self.cid==cid and getattr(self,'doclist',None) is target:
+                try:self.load_docs(prev+[new_id])
+                except RuntimeError:pass
+            self.status.setText('Nova revisão importada com sucesso.')
+        self.async_run(lambda:self.s.replace_document(cid,did,path),done,'Importando nova revisão...')
+    def delete_selected_doc(self):
+        item=self._active_doc_item()
+        if item is None:QMessageBox.information(self,'Documentos','Selecione um documento na lista para remover.');return
+        did=item.data(Qt.UserRole)
+        if QMessageBox.question(self,'Remover documento',f"Remover permanentemente o documento selecionado?\n{item.text()}")!=QMessageBox.Yes:return
+        checked=[x for x in self.selected_docs() if x!=did]
+        try:
+            self.s.delete_document(self.cid,did)
+            self.load_docs(checked)
+            self.status.setText('Documento removido.')
+        except Exception as e:
+            QMessageBox.warning(self,'Portal SGI',str(e))
+    def import_file_paths(self,files):
         if not files:return
         cid=self.cid;target=self.doclist;prev=self.selected_docs()
         def run():
@@ -229,6 +516,9 @@ class Window(QMainWindow):
             self.status.setText(f'{len(result[0])} arquivo(s) importado(s).')
             if result[1]:QMessageBox.warning(self,'Arquivos não importados','\n'.join(result[1]))
         self.async_run(run,done,'Indexando arquivos e aplicando OCR...')
+    def import_files(self):
+        files,_=QFileDialog.getOpenFileNames(self,'Adicionar documentos','','Documentos (*.pdf *.docx *.pptx *.txt *.md *.csv *.xlsx *.png *.jpg *.jpeg)')
+        self.import_file_paths(files)
     def facts_dialog(self):
         from sgi.norms import SCREENING
         d=QDialog(self);d.setWindowTitle('Condições da empresa');d.resize(720,560)
@@ -278,21 +568,115 @@ class Window(QMainWindow):
             w,l=card();l.addWidget(label(f"#{j['id']} · {j['status']}",'cardtitle'));l.addWidget(label(j['request'][:200],'sub',True));l.addWidget(button('Abrir trabalho',lambda checked=False,j=j:self.job(j['company_id'],j['id'])));self.content.addWidget(w)
         self.content.addStretch()
     def job(self,cid,jid):
-        self.page_start('Seu trabalho','O Portal salva cada etapa. Você pode acompanhar e baixar os materiais produzidos.')
-        self.current_job=(cid,jid);w,l=card();self.jobtitle=label('','cardtitle',True);self.jobstate=label('','sub',True);self.progress=QProgressBar();self.steps=QListWidget();self.steps.setMaximumHeight(150);self.error=label('','sub',True)
-        for v in (self.jobtitle,self.jobstate,self.progress,self.steps,self.error):l.addWidget(v)
-        row=QHBoxLayout();self.resume_btn=button('Retomar',lambda:self.async_run(lambda:self.s.resume(cid,jid),lambda _:self.refresh_job(),'Retomando...'));self.export_btn=button('Baixar materiais (ZIP)',lambda:self.export_job(cid,jid),True);row.addWidget(self.resume_btn);row.addWidget(button('Incorporar curso/formulário',lambda:self.incorporate_dialog(cid,jid)));row.addWidget(self.export_btn);l.addLayout(row);self.content.addWidget(w)
+        self.page_start('Seu trabalho','O Portal salva cada etapa. Você pode acompanhar e abrir os materiais prontos para edição.')
+        self.current_job=(cid,jid);w,l=card();self.jobtitle=label('','cardtitle',True);self.jobstate=label('','sub',True);self.progress=QProgressBar();self.steps=QListWidget();self.steps.setMaximumHeight(150);self.error=label('','sub',True);self.warnings_label=label('','warningbox',True);self.warnings_label.setVisible(False)
+        for v in (self.jobtitle,self.jobstate,self.progress,self.steps,self.error,self.warnings_label):l.addWidget(v)
+        row=QHBoxLayout()
+        self.resume_btn=button('Retomar',lambda:self.async_run(lambda:self.s.resume(cid,jid),lambda _:self.refresh_job(),'Retomando...'))
+        self.open_folder_btn=button('Abrir pasta de entregáveis',lambda:self.open_deliverables_folder(cid,jid),True)
+        self.export_btn=button('Exportar ZIP',lambda:self.export_job(cid,jid))
+        row.addWidget(self.resume_btn)
+        row.addWidget(button('Incorporar curso/formulário',lambda:self.incorporate_dialog(cid,jid)))
+        row.addStretch()
+        row.addWidget(self.open_folder_btn)
+        row.addWidget(self.export_btn)
+        l.addLayout(row);self.content.addWidget(w)
         w,l=card();l.addWidget(label('Resultados para revisão','cardtitle'));self.results=QPlainTextEdit();self.results.setReadOnly(True);self.results.setMinimumHeight(260);l.addWidget(self.results);self.content.addWidget(w);self.content.addStretch();self.last_render=None;self.refresh_job()
     def refresh_job(self):
         if not self.current_job:return
         cid,jid=self.current_job;j=next((j for j in self.s.jobs(cid) if j['id']==jid),None)
         if not j:return
-        marker=(j['status'],j['cursor'],j['error'])
+        prog=j.get('progress') or {}
+        marker=(
+            j['status'],
+            j['cursor'],
+            j['error'],
+            len(j['results']),
+            tuple(j.get('planning_notes') or ()),
+            json.dumps(prog,sort_keys=True,default=str),
+        )
         if marker==self.last_render:return
-        self.last_render=marker;self.jobtitle.setText(j['request']);self.jobstate.setText(j['status'].capitalize()+f" · {j['cursor']} de {len(j['steps'])} etapas");self.progress.setRange(0,len(j['steps']));self.progress.setValue(j['cursor']);self.steps.clear()
+        self.last_render=marker;self.jobtitle.setText(j['request'])
+        total_steps=len(j['steps'])
+        state_parts=[j['status'].capitalize(),f"{j['cursor']} de {total_steps} etapas"]
+        prog_detail=[]
+        stage_label=''
+        pct_display=None
+        if isinstance(prog,dict):
+            step_name=prog.get('stage') or prog.get('step') or ''
+            if step_name:
+                stage_label=TOOLS.get(step_name,str(step_name))
+                prog_detail.append(stage_label)
+            if prog.get('provider'):
+                prog_detail.append('Provedor: '+str(prog['provider']))
+            if prog.get('message'):prog_detail.append(str(prog['message']))
+            elif prog.get('detail'):prog_detail.append(str(prog['detail']))
+            cur_u=prog.get('current',prog.get('unit'))
+            tot_u=prog.get('total',prog.get('total_units'))
+            if cur_u is not None and tot_u:prog_detail.append(f"{cur_u}/{tot_u}")
+            if prog.get('percent') is not None:
+                try:
+                    pct_display=max(0,min(100,int(prog['percent'])))
+                    prog_detail.append(f"{pct_display}%")
+                except (TypeError,ValueError):
+                    pct_display=None
+        if prog_detail:state_parts.append(' · '.join(prog_detail))
+        self.jobstate.setText(' · '.join(state_parts))
+        if total_steps>0:
+            sub_pct=0
+            if isinstance(prog,dict):
+                if pct_display is not None:
+                    sub_pct=min(99,pct_display)
+                elif prog.get('current') is not None and prog.get('total'):
+                    try:sub_pct=max(0,min(99,int(100*float(prog['current'])/float(prog['total']))))
+                    except (TypeError,ValueError,ZeroDivisionError):sub_pct=0
+            self.progress.setRange(0,total_steps*100)
+            val=min(total_steps*100,j['cursor']*100+(sub_pct if j['cursor']<total_steps else 0))
+            self.progress.setValue(val)
+            overall_pct=int(round(100*val/(total_steps*100)))
+            self.progress.setFormat(f"{overall_pct}% · {stage_label}" if stage_label and j['cursor']<total_steps else f"{overall_pct}%")
+        else:
+            self.progress.setRange(0,1);self.progress.setValue(0);self.progress.setFormat('0%')
+        self.steps.clear()
         for i,t in enumerate(j['steps']):self.steps.addItem(('✓  ' if i<j['cursor'] else '○  ')+TOOLS.get(t,t))
-        self.error.setText('\n'.join([j['error']]+j.get('planning_notes',[])).strip());self.resume_btn.setEnabled(j['status'] in ('pausado','aguardando aprovação','em andamento'));self.export_btn.setEnabled(bool(j['results']))
-        self.results.setPlainText('\n\n'.join(r['label']+'\n'+readable(r['data'])[:20000]+('\nALERTAS: '+ '; '.join(r['quality_warnings']) if r.get('quality_warnings') else '') for r in j['results']) or 'Aguardando resultados...')
+        all_notes=[]
+        all_warnings=[]
+        for note in list(j.get('planning_notes') or []):
+            if note and note not in all_notes:all_notes.append(str(note))
+        for r in j['results']:
+            for note in list(r.get('planning_notes') or []):
+                if note and note not in all_notes:all_notes.append(str(note))
+            for warn in list(r.get('quality_warnings') or []):
+                if warn and warn not in all_warnings:all_warnings.append(str(warn))
+        notice_lines=[]
+        if j['error']:notice_lines.append('Erro: '+j['error'])
+        if all_notes:notice_lines.append('Notas de planejamento:\n'+'\n'.join('• '+n for n in all_notes))
+        self.error.setText('\n\n'.join(notice_lines).strip())
+        if all_warnings:
+            self.warnings_label.setText('Alertas de qualidade para revisão:\n'+'\n'.join('• '+w for w in all_warnings))
+            self.warnings_label.setVisible(True)
+        else:
+            self.warnings_label.clear()
+            self.warnings_label.setVisible(False)
+        self.resume_btn.setEnabled(j['status'] in ('pausado','aguardando aprovação','em andamento'))
+        has_results=bool(j['results'])
+        self.export_btn.setEnabled(has_results)
+        self.open_folder_btn.setEnabled(has_results)
+        blocks=[]
+        for r in j['results']:
+            header=r.get('label') or TOOLS.get(r.get('tool',''),r.get('tool','Resultado'))
+            if r.get('review_state'):header+=f"  [{r['review_state']}]"
+            parts=[header,readable(r.get('data',{}))[:20000]]
+            if r.get('planning_notes'):parts.append('NOTAS: '+'; '.join(str(x) for x in r['planning_notes']))
+            if r.get('quality_warnings'):parts.append('ALERTAS DE QUALIDADE: '+'; '.join(str(x) for x in r['quality_warnings']))
+            blocks.append('\n'.join(parts))
+        self.results.setPlainText('\n\n'.join(blocks) or 'Aguardando resultados...')
+    def open_deliverables_folder(self,cid,jid):
+        def done(info):
+            folder=info['folder']
+            QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
+            self.status.setText(f"Pasta de entregáveis pronta ({len(info['editable_files'])} editáveis): {folder}")
+        self.async_run(lambda:self.s.export_job_to_folder(cid,jid),done,'Extraindo entregáveis editáveis...')
     def export_job(self,cid,jid):
         path,_=QFileDialog.getSaveFileName(self,'Salvar materiais',str(Path.home()/'Documents'/f'Trabalho-SGI-{jid}.zip'),'Arquivo ZIP (*.zip)')
         if path:self.async_run(lambda:self.s.export(cid,jid,path),lambda _:self.status.setText('Materiais salvos em '+path),'Gerando arquivos...')
@@ -308,9 +692,29 @@ class Window(QMainWindow):
     def model_install_dialog(self):
         from native_review_ui import model_install_dialog
         model_install_dialog(self)
+    def open_ai_wizard(self,initial_tab=0):
+        from native_review_ui import ai_setup_wizard
+        d=ai_setup_wizard(self,initial_tab=initial_tab)
+        d.exec()
+        summary=self.s.configured_ai_summary()
+        self.ai_ready(summary['local'] or self.ai_models)
+        if self.current_job is None:
+            self.settings()
     def settings(self):
         self.page_start('Configurações','O Portal funciona no perfil Windows atual, sem senha e sem servidor web.')
-        w,l=card();l.addWidget(label('Inteligência local','cardtitle'));l.addWidget(label(', '.join(self.ai_models) or 'Nenhum modelo detectado','sub',True));l.addWidget(button('Detectar IA instalada',lambda:self.async_run(self.s.discover_ai,lambda x:(self.ai_ready(x),self.settings()),'Detectando IA...')));l.addWidget(label('Instale o Ollama e um modelo compatível caso necessário. Nenhum documento é enviado automaticamente para serviços externos.','sub',True));l.addWidget(button('Configurar ou baixar modelo local',self.model_install_dialog));l.addWidget(button('Configurar provedor em nuvem (opcional)',self.cloud_dialog));self.content.addWidget(w)
+        summary=self.s.configured_ai_summary()
+        w,l=card();l.addWidget(label('Inteligência Artificial (Local e Nuvem)','cardtitle'))
+        local_txt=', '.join(summary['local'] or self.ai_models) or 'Nenhum modelo local detectado'
+        cloud_txt=', '.join(summary['cloud']) or 'Nenhum provedor em nuvem configurado'
+        l.addWidget(label('IA local (Ollama): '+local_txt,'sub',True))
+        l.addWidget(label('IA em nuvem: '+cloud_txt,'sub',True))
+        row=QHBoxLayout()
+        row.addWidget(button('Assistente de configuração de IA',lambda:self.open_ai_wizard(0),True))
+        row.addWidget(button('Detectar IA instalada',lambda:self.async_run(self.s.discover_ai,lambda x:(self.ai_ready(x),self.settings()),'Detectando IA...')))
+        row.addWidget(button('Configurar provedor em nuvem',lambda:self.open_ai_wizard(1)))
+        l.addLayout(row)
+        l.addWidget(label('A IA local é gratuita e privada. Provedores em nuvem são opcionais e nunca recebem documentos marcados como "local".','sub',True))
+        self.content.addWidget(w)
         w,l=card();l.addWidget(label('Seus dados','cardtitle'));l.addWidget(label(str(self.s.folder),'sub',True));l.addWidget(button('Abrir pasta de dados',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.s.folder)))));l.addWidget(button('Criar backup',self.backup));self.content.addWidget(w);self.content.addStretch()
     def backup(self):
         p,_=QFileDialog.getSaveFileName(self,'Salvar backup',str(Path.home()/'Documents'/'Portal-SGI-backup.zip'),'Arquivo ZIP (*.zip)')

@@ -31,10 +31,27 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False):
         if job.cursor!=cursor or job.cursor>=len(job.steps) or job.status in ('cancelado','executando') or (job.status=='na fila' and not queued) or (queued and job.status!='na fila'):
             raise JobConflict('Etapa já executada, ocupada ou trabalho encerrado')
         tool=job.steps[cursor]
-        job.run_token=token;job.status='executando';job.last_error='';job.automatic=queued;db.commit()
+        total_steps=len(job.steps)
+        job.run_token=token;job.status='executando';job.last_error='';job.automatic=queued
+        job.progress={'step_index':cursor,'total_steps':total_steps,'tool':tool,'stage':'iniciando','percent':0,'provider':''}
+        db.commit()
+    def is_cancelled():
+        with factory() as check_db:
+            current=check_db.get(ConsultationJob,jid)
+            return current is None or current.run_token!=token or current.status!='executando'
+    def on_progress(stage,percent,provider=''):
+        try:
+            with factory() as prog_db:
+                lock(prog_db);current=find(prog_db,cid,jid)
+                if current.run_token!=token or current.status!='executando':return
+                current.progress={'step_index':cursor,'total_steps':total_steps,'tool':tool,'stage':str(stage),'percent':max(0,min(100,int(percent))),'provider':str(provider or '')}
+                prog_db.commit()
+        except Exception:
+            pass
     def finish(db,job,result):
         if job.run_token!=token or job.status!='executando' or job.cursor!=cursor: raise JobConflict('Execução cancelada ou alterada; resultado descartado')
         job.results=[*job.results,result];job.cursor+=1;job.run_token=None
+        job.progress={'step_index':job.cursor,'total_steps':total_steps,'tool':tool,'stage':'concluido','percent':100,'provider':str(result.get('model',{}).get('provider','') if isinstance(result,dict) else '')}
         job.status='aguardando revisão' if job.cursor==len(job.steps) else ('na fila' if queued else 'em andamento')
         db.add(Event(company_id=cid,user_id=actor,action='executar',entity='trabalho',entity_id=jid,details=tool));db.commit()
     try:
@@ -43,7 +60,7 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False):
             with factory() as db:
                 job=find(db,cid,jid)
                 if job.run_token!=token: raise JobConflict('Execução cancelada')
-                result=run_tool(db,db.get(Company,cid),job,tool,folder)
+                result=run_tool(db,db.get(Company,cid),job,tool,folder,is_cancelled=is_cancelled,on_progress=on_progress)
             with factory() as db:
                 lock(db);job=find(db,cid,jid);finish(db,job,result)
         else:
@@ -58,6 +75,7 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False):
             lock(db);job=find(db,cid,jid)
             if job.run_token==token:
                 job.run_token=None;job.status='pausado';job.last_error=msg
+                job.progress={'step_index':cursor,'total_steps':total_steps,'tool':tool,'stage':'pausado','percent':0,'provider':''}
                 db.add(Event(company_id=cid,user_id=actor,action='pausar por falha',entity='trabalho',entity_id=jid,details=f'{tool}: {type(exc).__name__}'));db.commit()
         return msg
 

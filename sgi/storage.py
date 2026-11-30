@@ -35,10 +35,24 @@ def initialize_storage(folder):
         conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_documents_series_id ON documents(series_id)")
         conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_documents_is_current ON documents(is_current)")
         conn.exec_driver_sql("UPDATE documents SET series_id=id WHERE series_id IS NULL")
+        company_columns={r[1] for r in conn.exec_driver_sql('PRAGMA table_info(companies)')}
+        for name,definition in [
+            ('website',"VARCHAR(255) NOT NULL DEFAULT ''"),
+            ('cnae_principal',"VARCHAR(120) NOT NULL DEFAULT ''"),
+            ('cnaes_secundarios',"JSON NOT NULL DEFAULT '[]'"),
+            ('uf',"VARCHAR(4) NOT NULL DEFAULT ''"),
+        ]:
+            if name not in company_columns:conn.exec_driver_sql(f'ALTER TABLE companies ADD COLUMN {name} {definition}')
         course_columns={r[1] for r in conn.exec_driver_sql('PRAGMA table_info(courses)')}
         if 'parent_course_id' not in course_columns:conn.exec_driver_sql('ALTER TABLE courses ADD COLUMN parent_course_id INTEGER REFERENCES courses(id)')
         job_columns={r[1] for r in conn.exec_driver_sql('PRAGMA table_info(consultation_jobs)')}
-        for name,definition in [('run_token','VARCHAR(40)'),('last_error',"TEXT NOT NULL DEFAULT ''"),('queued_by','INTEGER'),('automatic','BOOLEAN NOT NULL DEFAULT 0')]:
+        for name,definition in [
+            ('run_token','VARCHAR(40)'),
+            ('last_error',"TEXT NOT NULL DEFAULT ''"),
+            ('queued_by','INTEGER'),
+            ('automatic','BOOLEAN NOT NULL DEFAULT 0'),
+            ('progress',"JSON NOT NULL DEFAULT '{}'"),
+        ]:
             if name not in job_columns:conn.exec_driver_sql(f'ALTER TABLE consultation_jobs ADD COLUMN {name} {definition}')
         conn.exec_driver_sql("PRAGMA user_version=4")
     from .search import initialize_fts

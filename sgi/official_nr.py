@@ -1,93 +1,470 @@
-"""Resolve official NR links from current catalog; no unsupported legal conclusions."""
-from html.parser import HTMLParser
-from urllib.parse import urljoin,urlsplit
+"""Resolve official NR links from current MTE/gov.br catalog with safe redirects and sha256 disk cache."""
+from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
-import re,httpx
-from .norms import OFFICIAL
-from .research import VisibleText,capture
+from datetime import datetime, timezone
 from hashlib import sha256
-from datetime import datetime,timezone
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit
+import io
+import json
+import os
+import re
+import tempfile
+import threading
+import time
+import httpx
+from .norms import OFFICIAL
+from .research import VisibleText
+
+MAX_REDIRECTS = 5
+MAX_HTML_BYTES = 3_000_000
+MAX_PDF_BYTES = 15 * 1024 * 1024
+DEFAULT_CACHE_TTL_SECONDS = 24 * 3600
+_CACHE_LOCK = threading.Lock()
+
 
 class Links(HTMLParser):
-    def __init__(self):super().__init__(convert_charrefs=True);self.href=None;self.text=[];self.links=[]
-    def handle_starttag(self,tag,attrs):
-        if tag=='a':self.href=dict(attrs).get('href');self.text=[]
-    def handle_data(self,d):
-        if self.href:self.text.append(d)
-    def handle_endtag(self,tag):
-        if tag=='a' and self.href:
-            self.links.append((self.href,' '.join(''.join(self.text).split())));self.href=None
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.href = None
+        self.text = []
+        self.links = []
 
-def get_html(url):
-    u=urlsplit(url)
-    if u.scheme!='https' or u.hostname!='www.gov.br' or not u.path.startswith('/trabalho-e-emprego/'):raise ValueError('Fonte não autorizada')
-    with httpx.Client(timeout=httpx.Timeout(15,connect=5),follow_redirects=False,trust_env=False) as c:
-        with c.stream('GET',url) as r:
-            r.raise_for_status()
-            if 'text/html' not in r.headers.get('content-type',''):raise ValueError('Tipo não HTML')
-            raw=bytearray()
-            for chunk in r.iter_bytes():
-                if len(raw)+len(chunk)>3_000_000:raise ValueError('Limite de fonte')
-                raw.extend(chunk)
-            return bytes(raw),r.encoding or 'utf-8'
+    def handle_starttag(self, tag, attrs):
+        if tag == 'a':
+            self.href = dict(attrs).get('href')
+            self.text = []
 
-def catalog():
-    raw,encoding=get_html(OFFICIAL);p=Links();p.feed(raw.decode(encoding,errors='replace'));out={}
-    for href,text in p.links:
-        m=re.match(r'NR\s*[-–]?\s*(\d{1,2})\s*[-–]',text,re.I)
-        if not m:continue
-        n=int(m[1]);url=urljoin(OFFICIAL+'/',href);u=urlsplit(url)
-        if n in (2,27) or 'REVOGADA' in text.upper() or u.hostname!='www.gov.br' or not u.path.startswith('/trabalho-e-emprego/'):continue
-        out[f'NR-{n:02d}']={'code':f'NR-{n:02d}','title':text,'url':url}
-    if len(out)<30:raise ValueError('Catálogo oficial incompleto; verificar manualmente.')
+    def handle_data(self, d):
+        if self.href:
+            self.text.append(d)
+
+    def handle_endtag(self, tag):
+        if tag == 'a' and self.href:
+            self.links.append((self.href, ' '.join(''.join(self.text).split())))
+            self.href = None
+
+
+def is_gov_br_url(url: str, *, require_mte_path: bool = False) -> bool:
+    u = urlsplit(str(url or '').strip())
+    host = (u.hostname or '').lower()
+    if u.scheme != 'https' or not host:
+        return False
+    if u.username or u.password or u.port not in (None, 443):
+        return False
+    if not (host == 'gov.br' or host.endswith('.gov.br')):
+        return False
+    if require_mte_path:
+        if host != 'www.gov.br' or not u.path.startswith('/trabalho-e-emprego/'):
+            return False
+    return True
+
+
+def resolve_cache_dir(cache_dir: str | Path | None = None) -> Path:
+    if cache_dir is not None:
+        base = Path(cache_dir)
+    else:
+        env_dir = os.environ.get('SGI_NR_CACHE_DIR', '').strip()
+        base = Path(env_dir) if env_dir else Path(tempfile.gettempdir()) / 'portal_sgi_nr_cache'
+    (base / 'blobs').mkdir(parents=True, exist_ok=True)
+    (base / 'urls').mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def _atomic_write_bytes(path: Path, data: bytes) -> None:
+    tmp = path.with_suffix(path.suffix + f'.{os.getpid()}.{time.time_ns()}.tmp')
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
+def _atomic_write_json(path: Path, payload: dict) -> None:
+    _atomic_write_bytes(path, json.dumps(payload, ensure_ascii=False).encode('utf-8'))
+
+
+def _url_index_path(base: Path, url: str) -> Path:
+    return base / 'urls' / f'{sha256(url.encode("utf-8")).hexdigest()}.json'
+
+
+def _blob_path(base: Path, digest: str) -> Path:
+    return base / 'blobs' / f'{digest}.bin'
+
+
+def _blob_meta_path(base: Path, digest: str) -> Path:
+    return base / 'blobs' / f'{digest}.meta.json'
+
+
+def cache_get(url: str, *, cache_dir: str | Path | None = None, ttl_seconds: int = DEFAULT_CACHE_TTL_SECONDS) -> dict | None:
+    with _CACHE_LOCK:
+        base = resolve_cache_dir(cache_dir)
+        idx_path = _url_index_path(base, url)
+        if not idx_path.exists():
+            return None
+        try:
+            idx = json.loads(idx_path.read_text(encoding='utf-8'))
+            digest = str(idx.get('sha256') or '')
+            cached_at = float(idx.get('cached_at') or 0)
+            if not digest or (ttl_seconds > 0 and (time.time() - cached_at) > ttl_seconds):
+                return None
+            bpath = _blob_path(base, digest)
+            if not bpath.exists():
+                return None
+            raw = bpath.read_bytes()
+            if sha256(raw).hexdigest() != digest:
+                return None
+            meta = {}
+            mpath = _blob_meta_path(base, digest)
+            if mpath.exists():
+                meta = json.loads(mpath.read_text(encoding='utf-8'))
+            return {
+                'raw': raw,
+                'sha256': digest,
+                'encoding': idx.get('encoding') or meta.get('encoding') or 'utf-8',
+                'content_type': idx.get('content_type') or meta.get('content_type') or '',
+                'final_url': idx.get('final_url') or url,
+                'retrieved_at': idx.get('retrieved_at') or datetime.now(timezone.utc).isoformat(),
+                'extracted_text': meta.get('extracted_text'),
+                'extracted_partial': meta.get('extracted_partial'),
+                'from_cache': True,
+            }
+        except (OSError, ValueError, TypeError, KeyError):
+            return None
+
+
+def cache_put(
+    url: str,
+    raw: bytes,
+    *,
+    final_url: str,
+    encoding: str = 'utf-8',
+    content_type: str = '',
+    extracted_text: str | None = None,
+    extracted_partial: bool | None = None,
+    cache_dir: str | Path | None = None,
+) -> str:
+    with _CACHE_LOCK:
+        base = resolve_cache_dir(cache_dir)
+        digest = sha256(raw).hexdigest()
+        bpath = _blob_path(base, digest)
+        if not bpath.exists():
+            _atomic_write_bytes(bpath, raw)
+        mpath = _blob_meta_path(base, digest)
+        meta = {}
+        if mpath.exists():
+            try:
+                meta = json.loads(mpath.read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                meta = {}
+        meta.update({
+            'sha256': digest,
+            'encoding': encoding,
+            'content_type': content_type,
+            'size': len(raw),
+        })
+        if extracted_text is not None:
+            meta['extracted_text'] = extracted_text
+            meta['extracted_partial'] = bool(extracted_partial)
+        _atomic_write_json(mpath, meta)
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        idx_payload = {
+            'url': url,
+            'final_url': final_url,
+            'sha256': digest,
+            'encoding': encoding,
+            'content_type': content_type,
+            'retrieved_at': now_iso,
+            'cached_at': time.time(),
+        }
+        _atomic_write_json(_url_index_path(base, url), idx_payload)
+        if final_url != url:
+            _atomic_write_json(_url_index_path(base, final_url), idx_payload)
+        return digest
+
+
+def _fetch_gov_br(
+    url: str,
+    *,
+    max_bytes: int,
+    expect_html: bool = False,
+    timeout: httpx.Timeout | None = None,
+    client_factory=httpx.Client,
+    cache_dir: str | Path | None = None,
+    use_cache: bool = True,
+    ttl_seconds: int = DEFAULT_CACHE_TTL_SECONDS,
+) -> dict:
+    if not is_gov_br_url(url):
+        raise ValueError('Fonte não autorizada')
+    if use_cache:
+        hit = cache_get(url, cache_dir=cache_dir, ttl_seconds=ttl_seconds)
+        if hit is not None:
+            if expect_html and hit['content_type'] and 'text/html' not in hit['content_type'].lower():
+                raise ValueError('Tipo não HTML')
+            return hit
+
+    current_url = url
+    visited: set[str] = set()
+    req_timeout = timeout or httpx.Timeout(20, connect=6)
+    headers = {'User-Agent': 'PortalSGI/0.8 (consulta publica MTE)'}
+
+    with client_factory(timeout=req_timeout, follow_redirects=False, trust_env=False) as client:
+        for _ in range(MAX_REDIRECTS + 1):
+            if current_url in visited:
+                raise ValueError('Loop de redirecionamento em gov.br')
+            visited.add(current_url)
+            if not is_gov_br_url(current_url):
+                raise ValueError('Redirecionamento fora de gov.br bloqueado')
+
+            with client.stream('GET', current_url, headers=headers) as r:
+                if r.status_code in (301, 302, 303, 307, 308):
+                    location = r.headers.get('location')
+                    if not location:
+                        raise ValueError('Redirecionamento sem destino')
+                    next_url = urljoin(current_url, location.strip())
+                    if not is_gov_br_url(next_url):
+                        raise ValueError('Redirecionamento fora de gov.br bloqueado')
+                    current_url = next_url
+                    continue
+
+                r.raise_for_status()
+                content_type = r.headers.get('content-type', '')
+                if expect_html and 'text/html' not in content_type.lower():
+                    raise ValueError('Tipo não HTML')
+
+                raw = bytearray()
+                for chunk in r.iter_bytes():
+                    if len(raw) + len(chunk) > max_bytes:
+                        raise ValueError('Limite de fonte')
+                    raw.extend(chunk)
+                raw_bytes = bytes(raw)
+                encoding = r.encoding or 'utf-8'
+                digest = sha256(raw_bytes).hexdigest()
+                if use_cache:
+                    cache_put(
+                        url,
+                        raw_bytes,
+                        final_url=current_url,
+                        encoding=encoding,
+                        content_type=content_type,
+                        cache_dir=cache_dir,
+                    )
+                return {
+                    'raw': raw_bytes,
+                    'sha256': digest,
+                    'encoding': encoding,
+                    'content_type': content_type,
+                    'final_url': current_url,
+                    'retrieved_at': datetime.now(timezone.utc).isoformat(),
+                    'extracted_text': None,
+                    'extracted_partial': None,
+                    'from_cache': False,
+                }
+    raise ValueError('Excesso de redirecionamentos em gov.br')
+
+
+def get_html(url, *, client_factory=httpx.Client, cache_dir: str | Path | None = None, use_cache: bool = True):
+    res = _fetch_gov_br(
+        url,
+        max_bytes=MAX_HTML_BYTES,
+        expect_html=True,
+        timeout=httpx.Timeout(15, connect=5),
+        client_factory=client_factory,
+        cache_dir=cache_dir,
+        use_cache=use_cache,
+    )
+    return res['raw'], res['encoding']
+
+
+def catalog(*, client_factory=httpx.Client, cache_dir: str | Path | None = None, use_cache: bool = True):
+    res = _fetch_gov_br(
+        OFFICIAL,
+        max_bytes=MAX_HTML_BYTES,
+        expect_html=True,
+        timeout=httpx.Timeout(15, connect=5),
+        client_factory=client_factory,
+        cache_dir=cache_dir,
+        use_cache=use_cache,
+    )
+    base_url = res['final_url']
+    p = Links()
+    p.feed(res['raw'].decode(res['encoding'], errors='replace'))
+    out = {}
+    for href, text in p.links:
+        m = re.match(r'NR\s*[-–]?\s*(\d{1,2})\s*[-–]', text, re.I)
+        if not m:
+            continue
+        n = int(m[1])
+        url = urljoin(base_url + '/', href)
+        if n in (2, 27) or 'REVOGADA' in text.upper() or not is_gov_br_url(url):
+            continue
+        code = f'NR-{n:02d}'
+        if code not in out:
+            out[code] = {'code': code, 'title': text, 'url': url}
+    if len(out) < 30:
+        raise ValueError('Catálogo oficial incompleto; verificar manualmente.')
     return out
 
-def detail(item):
-    raw,encoding=get_html(item['url']);html=raw.decode(encoding,errors='replace')
-    p=VisibleText();p.feed(html);text='\n'.join(' '.join(x.split()) for x in ''.join(p.parts).splitlines() if x.strip())
-    l=Links();l.feed(html)
-    pdfs=[]
-    for href,title in l.links:
-        url=urljoin(item['url']+'/',href);u=urlsplit(url)
-        if u.hostname=='www.gov.br' and u.path.startswith('/trabalho-e-emprego/') and '.pdf' in u.path.lower() and ('revogad' not in url.lower()) and (re.search(r'(texto vigente|texto atualizado)',title,re.I) or re.match(r'^NR\s*-?\s*0?'+str(int(item['code'].split('-')[1]))+r'\s*[-–]',title,re.I)):
-            pdfs.append({'title':title,'url':url})
-    # Keep links for human edition confirmation; do not guess which amendment controls.
-    return {'title':item['title'],'url':item['url'],'retrieved_at':datetime.now(timezone.utc).isoformat(),'sha256_html':sha256(raw).hexdigest(),'text':text[:45000],'partial':len(text)>45000,'nr_code':item['code'],'candidate_text_links':pdfs[:12],'notes':'Página oficial, links candidatos; vigência e exceções precisam de revisão.'}
 
-def pdf_text(item,link):
-    import io
+def detail(item, *, client_factory=httpx.Client, cache_dir: str | Path | None = None, use_cache: bool = True):
+    res = _fetch_gov_br(
+        item['url'],
+        max_bytes=MAX_HTML_BYTES,
+        expect_html=True,
+        timeout=httpx.Timeout(15, connect=5),
+        client_factory=client_factory,
+        cache_dir=cache_dir,
+        use_cache=use_cache,
+    )
+    html = res['raw'].decode(res['encoding'], errors='replace')
+    final_url = res['final_url']
+    p = VisibleText()
+    p.feed(html)
+    text = '\n'.join(' '.join(x.split()) for x in ''.join(p.parts).splitlines() if x.strip())
+    l = Links()
+    l.feed(html)
+    nr_num = str(int(item['code'].split('-')[1]))
+    pdfs = []
+    seen_pdf_urls: set[str] = set()
+    for href, title in l.links:
+        url = urljoin(final_url + '/', href)
+        u = urlsplit(url)
+        lower_path = u.path.lower()
+        is_pdf_link = '.pdf' in lower_path or lower_path.endswith('/@@download/file')
+        if (
+            is_gov_br_url(url)
+            and is_pdf_link
+            and 'revogad' not in url.lower()
+            and 'revogad' not in title.lower()
+            and (
+                re.search(r'(texto vigente|texto atualizado|anexo|portaria)', title, re.I)
+                or re.match(r'^NR\s*-?\s*0?' + nr_num + r'(?:\s*[-–]|\b)', title, re.I)
+            )
+            and url not in seen_pdf_urls
+        ):
+            seen_pdf_urls.add(url)
+            pdfs.append({'title': title or f"{item['code']} (PDF)", 'url': url})
+    return {
+        'title': item['title'],
+        'url': final_url,
+        'retrieved_at': res['retrieved_at'],
+        'sha256_html': res['sha256'],
+        'text': text[:45000],
+        'partial': len(text) > 45000,
+        'nr_code': item['code'],
+        'candidate_text_links': pdfs,
+        'from_cache': res['from_cache'],
+        'notes': 'Página oficial, links candidatos; vigência e exceções precisam de revisão.',
+    }
+
+
+def pdf_text(item, link, *, client_factory=httpx.Client, cache_dir: str | Path | None = None, use_cache: bool = True):
     from pypdf import PdfReader
-    url=link['url'];u=urlsplit(url)
-    if u.scheme!='https' or u.hostname!='www.gov.br' or not u.path.startswith('/trabalho-e-emprego/') or 'revogad' in u.path.lower():raise ValueError('PDF não autorizado')
-    with httpx.Client(timeout=httpx.Timeout(20,connect=6),follow_redirects=False,trust_env=False) as c:
-        with c.stream('GET',url) as r:
-            r.raise_for_status();raw=bytearray()
-            for chunk in r.iter_bytes():
-                if len(raw)+len(chunk)>15*1024*1024:raise ValueError('PDF excede limite')
-                raw.extend(chunk)
-    if not raw.startswith(b'%PDF'):raise ValueError('Resposta não é PDF')
-    reader=PdfReader(io.BytesIO(raw));pages=[]
-    for i,page in enumerate(reader.pages):
-        if i>=150:break
-        body=' '.join((page.extract_text() or '').split())
-        if body:pages.append(f'Página {i+1}: '+body)
-    text='\n'.join(pages)
-    if not text:raise ValueError('PDF sem texto')
-    return {'title':link['title'],'url':url,'retrieved_at':datetime.now(timezone.utc).isoformat(),'sha256_html':sha256(raw).hexdigest(),'text':text[:120000],'partial':len(text)>120000 or len(pages)<len(reader.pages),'nr_code':item['code'],'candidate_text_links':[link],'notes':'PDF indicado na página oficial; SHA256 dos bytes. Conferir portarias, vigência e exceções.'}
 
-def investigate(codes):
-    refs=catalog();selected=[refs[c] for c in dict.fromkeys(codes) if c in refs][:12]
-    captures=[];errors=[]
+    url = link['url']
+    if not is_gov_br_url(url) or 'revogad' in urlsplit(url).path.lower():
+        raise ValueError('PDF não autorizado')
+    res = _fetch_gov_br(
+        url,
+        max_bytes=MAX_PDF_BYTES,
+        expect_html=False,
+        timeout=httpx.Timeout(25, connect=6),
+        client_factory=client_factory,
+        cache_dir=cache_dir,
+        use_cache=use_cache,
+    )
+    raw = res['raw']
+    if not raw.startswith(b'%PDF'):
+        raise ValueError('Resposta não é PDF')
+
+    if res.get('extracted_text'):
+        text = res['extracted_text']
+        partial = bool(res.get('extracted_partial'))
+    else:
+        reader = PdfReader(io.BytesIO(raw))
+        pages = []
+        for i, page in enumerate(reader.pages):
+            if i >= 150:
+                break
+            body = ' '.join((page.extract_text() or '').split())
+            if body:
+                pages.append(f'Página {i + 1}: ' + body)
+        text = '\n'.join(pages)
+        if not text:
+            raise ValueError('PDF sem texto')
+        partial = len(text) > 120000 or len(pages) < len(reader.pages)
+        text = text[:120000]
+        if use_cache:
+            cache_put(
+                url,
+                raw,
+                final_url=res['final_url'],
+                encoding=res['encoding'],
+                content_type=res['content_type'],
+                extracted_text=text,
+                extracted_partial=partial,
+                cache_dir=cache_dir,
+            )
+
+    return {
+        'title': link['title'],
+        'url': res['final_url'],
+        'retrieved_at': res['retrieved_at'],
+        'sha256_html': res['sha256'],
+        'text': text,
+        'partial': partial,
+        'nr_code': item['code'],
+        'candidate_text_links': [link],
+        'from_cache': res['from_cache'],
+        'notes': 'PDF indicado na página oficial; SHA256 dos bytes. Conferir portarias, vigência e exceções.',
+    }
+
+
+def investigate(
+    codes,
+    *,
+    max_nrs: int | None = None,
+    max_pdfs_per_nr: int | None = None,
+    cache_dir: str | Path | None = None,
+    use_cache: bool = True,
+    client_factory=httpx.Client,
+):
+    refs = catalog(client_factory=client_factory, cache_dir=cache_dir, use_cache=use_cache)
+    selected = [refs[c] for c in dict.fromkeys(codes) if c in refs]
+    if max_nrs is not None:
+        selected = selected[:max(0, int(max_nrs))]
+
+    captures = []
+    errors = []
+
     def one(item):
         try:
-            page=detail(item);results=[page]
-            for link in page['candidate_text_links'][:1]:
-                try:results.append(pdf_text(item,link))
-                except (httpx.HTTPError,ValueError,OSError,RuntimeError):page['notes']+=' PDF não capturado; consultar link.'
-            return results,None
-        except (httpx.HTTPError,ValueError,OSError) as exc:return None,{'source':item['code'],'reason':type(exc).__name__}
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        for result,error in pool.map(one,selected):
-            if result:captures.extend(result)
-            if error:errors.append(error)
-    return {'catalog':refs,'captures':captures,'issues':errors,'scope':'Catálogo de fontes oficiais e páginas selecionadas. Sem parecer automático.'}
+            page = detail(item, client_factory=client_factory, cache_dir=cache_dir, use_cache=use_cache)
+            results = [page]
+            pdf_links = page['candidate_text_links']
+            if max_pdfs_per_nr is not None:
+                pdf_links = pdf_links[:max(0, int(max_pdfs_per_nr))]
+            for link in pdf_links:
+                try:
+                    results.append(
+                        pdf_text(item, link, client_factory=client_factory, cache_dir=cache_dir, use_cache=use_cache)
+                    )
+                except (httpx.HTTPError, ValueError, OSError, RuntimeError):
+                    page['notes'] += f" PDF não capturado ({link.get('title', '')[:60]}); consultar link."
+            return results, None
+        except (httpx.HTTPError, ValueError, OSError) as exc:
+            return None, {'source': item['code'], 'reason': type(exc).__name__}
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for result, error in pool.map(one, selected):
+            if result:
+                captures.extend(result)
+            if error:
+                errors.append(error)
+
+    return {
+        'catalog': refs,
+        'captures': captures,
+        'issues': errors,
+        'cache_dir': str(resolve_cache_dir(cache_dir)) if use_cache else None,
+        'scope': 'Catálogo de fontes oficiais e páginas selecionadas. Sem parecer automático.',
+    }

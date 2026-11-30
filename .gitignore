@@ -18,3 +18,5 @@ local_data/
 .tools/
 ENTREGA/
 *.log
+.build/
+.release/

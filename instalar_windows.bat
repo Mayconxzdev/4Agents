@@ -15,12 +15,12 @@ py %PYVER% -m venv .venv
 if errorlevel 1 goto error
 ".venv\Scripts\python.exe" -m pip install --upgrade pip
 if errorlevel 1 goto error
-".venv\Scripts\python.exe" -m pip install -r requirements.txt
+".venv\Scripts\python.exe" -m pip install -r requirements.txt "PySide6>=6.7,<7"
 if errorlevel 1 goto error
 echo.
-echo Instalacao concluida. Execute start_windows.bat.
-pause
-exit /b 0
+echo Instalacao concluida. Abrindo o Portal SGI via ABRIR_PORTAL.cmd...
+call "%~dp0ABRIR_PORTAL.cmd"
+exit /b %errorlevel%
 :error
 echo Nao foi possivel concluir a instalacao. Verifique a versao do Python e a conexao com a internet.
 pause

@@ -1,9 +1,17 @@
 """Hardware-aware selection of installed models and explicit external credentials."""
 from pathlib import Path
-import ctypes, os, re, shutil, subprocess, sys
+import ctypes, os, re, shutil, subprocess, sys, time
+from urllib.parse import urlparse
 import httpx
-from .provider_settings import save,store_secret,environment_override
+from .provider_settings import save,store_secret,environment_override,valid_name
 from .consultation import configured_providers
+
+KNOWN_CLOUD_PROVIDERS={
+    'https://generativelanguage.googleapis.com/v1beta/openai':'gemini',
+    'https://api.groq.com/openai/v1':'groq',
+    'https://api.openai.com/v1':'openai',
+    'https://openrouter.ai/api/v1':'openrouter',
+}
 
 def ram_gib():
     if sys.platform=='win32':
@@ -47,15 +55,75 @@ def detect(folder):
             configured_providers(explicit=new);save(folder,new);local=[candidate]
     return [x['model'] for x in local]
 
-def configure_cloud(folder,base,model,key):
+def configure_cloud(folder,base,model,key,name=None):
     if environment_override():raise ValueError('Configuração por variáveis de ambiente está ativa.')
     # Known HTTPS endpoints only: explicit request authorization, never automatic credential search.
-    known={'https://generativelanguage.googleapis.com/v1beta/openai','https://api.groq.com/openai/v1','https://api.openai.com/v1','https://openrouter.ai/api/v1'}
     base=base.rstrip('/')
-    if base not in known or not re.fullmatch(r'[A-Za-z0-9_.:/-]{1,160}',model):raise ValueError('Escolha provedor e modelo válidos.')
-    p={'name':'nuvem-autorizada','base_url':base,'model':model,'key_env':'vault:nuvem-autorizada','local':False,'api_style':'compatible'}
+    if base not in KNOWN_CLOUD_PROVIDERS or not re.fullmatch(r'[A-Za-z0-9_.:/-]{1,160}',model):raise ValueError('Escolha provedor e modelo válidos.')
+    provider_name=(name or '').strip() or KNOWN_CLOUD_PROVIDERS[base]
+    if not valid_name(provider_name):raise ValueError('Nome de provedor inválido. Use letras, números, hífen ou sublinhado.')
+    p={'name':provider_name,'base_url':base,'model':model,'key_env':f'vault:{provider_name}','local':False,'api_style':'compatible'}
     new=[x for x in configured_providers(folder) if x['name']!=p['name']]+[p]
     configured_providers(explicit=new);store_secret(folder,p['name'],key);save(folder,new)
+    return p
+
+def test_provider_connection(base_url,model,api_key,*,api_style='compatible',client_factory=httpx.Client):
+    """Perform a lightweight real request to verify endpoint, credential and model availability."""
+    base=(base_url or '').strip().rstrip('/')
+    model=(model or '').strip()
+    u=urlparse(base)
+    loop=u.hostname in ('127.0.0.1','localhost','::1')
+    if not u.hostname or u.username or u.password or u.query or u.fragment:
+        raise ValueError('URL de provedor inválida.')
+    if api_style not in ('compatible','ollama'):
+        raise ValueError('Protocolo de IA inválido.')
+    if api_style=='ollama':
+        if not loop or u.scheme not in ('http','https') or u.path.rstrip('/') not in ('','/v1'):
+            raise ValueError('Ollama nativo exige endereço local raiz ou /v1.')
+    elif not loop and u.scheme!='https':
+        raise ValueError('Provedor externo exige HTTPS.')
+    if not re.fullmatch(r'[A-Za-z0-9_.:/-]{1,160}',model):
+        raise ValueError('Identificador de modelo inválido.')
+    if not loop and not (api_key or '').strip():
+        raise ValueError('Informe a chave de API do provedor.')
+
+    headers={'Authorization':'Bearer '+((api_key or '').strip() or 'local')}
+    timeout=httpx.Timeout(connect=10.0,read=20.0,write=10.0,pool=10.0)
+    t0=time.monotonic()
+    try:
+        with client_factory(timeout=timeout,follow_redirects=False,trust_env=False) as client:
+            if api_style=='ollama':
+                endpoint=base.removesuffix('/v1')+'/api/chat'
+                r=client.post(endpoint,headers=headers,json={'model':model,'messages':[{'role':'user','content':'Responda apenas OK.'}],'stream':False,'think':False,'options':{'num_predict':8,'temperature':0}})
+                r.raise_for_status()
+                body=r.json()
+                reply=str(body.get('message',{}).get('content','')).strip()
+            else:
+                endpoint=base+'/chat/completions'
+                r=client.post(endpoint,headers=headers,json={'model':model,'messages':[{'role':'user','content':'Responda apenas OK.'}],'max_tokens':8,'temperature':0,'stream':False})
+                r.raise_for_status()
+                body=r.json()
+                choices=body.get('choices') or []
+                if not choices:raise ValueError('Resposta sem choices do provedor.')
+                reply=str(choices[0].get('message',{}).get('content','')).strip()
+    except httpx.HTTPStatusError as exc:
+        code=exc.response.status_code if exc.response is not None else 0
+        detail=''
+        if exc.response is not None:
+            try:detail=exc.response.text.strip().replace('\n',' ')[:180]
+            except Exception:detail=''
+        if code in (401,403):raise ValueError(f'Credencial recusada pelo provedor (HTTP {code}). {detail}'.strip()) from exc
+        if code==404:raise ValueError(f'Modelo ou endpoint não encontrado (HTTP 404). {detail}'.strip()) from exc
+        if code==429:raise ValueError(f'Limite de cota/requisições atingido (HTTP 429). {detail}'.strip()) from exc
+        raise ValueError(f'Provedor retornou erro HTTP {code}. {detail}'.strip()) from exc
+    except httpx.TimeoutException as exc:
+        raise ValueError('Tempo limite excedido ao conectar ao provedor de IA.') from exc
+    except httpx.HTTPError as exc:
+        raise ValueError(f'Falha de conexão com o provedor: {exc}') from exc
+    except (ValueError,KeyError,TypeError) as exc:
+        raise ValueError(f'Resposta inválida do provedor: {exc}') from exc
+    return {'ok':True,'model':model,'latency_ms':int((time.monotonic()-t0)*1000),'reply':reply[:100]}
+test_provider_connection.__test__=False
 
 def install_model(model):
     if model not in ('qwen3:1.7b','qwen3:4b','qwen3:8b'):raise ValueError('Modelo não permitido')

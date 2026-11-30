@@ -1,65 +1,583 @@
-"""Editable work products for the desktop. Keep candidate evidence distinct from decisions."""
+"""Editable corporate work products for the desktop. Keep candidate evidence distinct from decisions."""
+from __future__ import annotations
 from io import BytesIO
 from zipfile import ZipFile, ZIP_DEFLATED
-from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment
-from openpyxl.chart import LineChart, Reference
-from openpyxl.utils import get_column_letter
+
 from docx import Document
+from openpyxl import Workbook
+from openpyxl.chart import BarChart, LineChart, Reference
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
 from sqlalchemy import select
-from .models import AuditCheck
+
+from .analytics import enrich_measurements
+from . import export_theme as theme
 from .job_export import export_bundle
+from .models import AuditCheck
 
-def sheet_file(title,headers,rows,chart=False):
-    wb=Workbook();ws=wb.active;ws.title=title[:31];ws.append(headers)
+
+def sheet_file(title, headers, rows, chart=False):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = title[:31]
+    styles = theme.xlsx_styles()
+    ws.append(headers)
     for row in rows:
-        ws.append([str(x) if isinstance(x,(dict,list)) else x for x in row])
-    for row in ws.iter_rows():
-        for c in row:
-            if c.data_type=='f':c.data_type='s'
-            c.alignment=Alignment(vertical='top',wrap_text=True)
-    for c in ws[1]:
-        c.fill=PatternFill('solid',fgColor='006F72');c.font=Font(color='FFFFFF',bold=True)
-    for i,h in enumerate(headers,1):ws.column_dimensions[get_column_letter(i)].width=min(55,max(16,len(h)+4))
-    ws.freeze_panes='A2';ws.auto_filter.ref=ws.dimensions
-    if chart and ws.max_row>=2:
-        ch=LineChart();ch.title='Evolução do indicador';ch.y_axis.title='Valor';ch.x_axis.title='Período'
-        ch.add_data(Reference(ws,min_col=2,min_row=1,max_row=ws.max_row),titles_from_data=True)
-        ch.set_categories(Reference(ws,min_col=1,min_row=2,max_row=ws.max_row))
-        ws.add_chart(ch,'G2')
-    out=BytesIO();wb.save(out);return out.getvalue()
+        ws.append([theme.safe_excel_value(x) for x in row])
 
-def form_doc(data):
-    d=Document();d.add_heading(data['title'],0)
-    d.add_paragraph('Rascunho para revisão e preenchimento. Confirme os campos e condições antes de utilizar.')
-    for f in data.get('fields',[]):
-        d.add_heading(f['label']+(' *' if f.get('required') else ''),2)
-        if f.get('condition'):d.add_paragraph('Preencher conforme condição: '+str(f['condition']))
-        if f.get('options'):d.add_paragraph('   '.join('□ '+o for o in f['options']))
-        elif f.get('type')=='yesno':d.add_paragraph('□ Sim     □ Não')
-        else:d.add_paragraph('________________________________________________________')
-    out=BytesIO();d.save(out);return out.getvalue()
+    for cell in ws[1]:
+        cell.fill = styles["header_fill"]
+        cell.font = styles["header_font"]
+        cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+        cell.border = styles["header_border"]
+    ws.row_dimensions[1].height = 24
 
-def export_desktop(db,job,company):
-    base=export_bundle(job,company);out=BytesIO()
-    with ZipFile(BytesIO(base)) as src,ZipFile(out,'w',ZIP_DEFLATED) as z:
-        for name in src.namelist():z.writestr(name,src.read(name))
-        for i,r in enumerate(job.results,1):
-            prefix=f'{i:02d}-{r["tool"]}';data=r.get('data',{})
-            if r['tool']=='auditoria' and data.get('plan_id'):
-                checks=db.scalars(select(AuditCheck).where(AuditCheck.company_id==company.id,AuditCheck.plan_id==data['plan_id']).order_by(AuditCheck.id))
-                z.writestr(prefix+'/checklist-auditoria.xlsx',sheet_file('Checklist',['Pergunta','Critério','Resultado','Evidência','Responsável'],[[c.question,c.criterion,c.outcome,c.evidence_note,c.reviewed_by] for c in checks]))
-            if r['tool']=='nrs':
-                rows=[[x['code'],x['title'],x['state'],x['question'],x['declared'],'; '.join(x.get('documents_to_investigate',[])),x['source'],''] for x in data['rows']]
-                z.writestr(prefix+'/matriz-nrs.xlsx',sheet_file('Investigação NR',['NR','Tema','Triagem preliminar','Pergunta','Informação declarada','Documentos candidatos','Fonte','Revisão profissional'],rows))
-            if r['tool']=='indicadores':
-                rows=[[x['period'],x['value'],x['rows'],x.get('numerator'),x.get('denominator')] for x in data['measurements']]
-                z.writestr(prefix+'/indicadores.xlsx',sheet_file('Indicadores',['Período','Valor','Registros','Numerador','Denominador'],rows,True))
-            if r['tool']=='bi_auto':
-                rows=[[a['filename'],a['sheet'],a['column'],a['operation'],m['period'],m['value'],m['rows'],a['sha256']] for a in data['series'] for m in a['measurements']]
-                z.writestr(prefix+'/estatisticas.xlsx',sheet_file('Estatísticas',['Arquivo','Aba','Coluna','Operação','Período','Valor','Registros','SHA256'],rows))
-                for n,a in enumerate(data['series'][:16],1):
-                    z.writestr(prefix+f'/serie-{n:02d}.xlsx',sheet_file('Série',['Período','Valor','Registros'],[[m['period'],m['value'],m['rows']] for m in a['measurements']],True))
-            if r['tool']=='formulario':
-                z.writestr(prefix+'/formulario-preenchivel.docx',form_doc(data))
+    for r_idx in range(2, ws.max_row + 1):
+        for cell in ws[r_idx]:
+            if cell.data_type == "f":
+                cell.data_type = "s"
+            cell.font = styles["body_font"]
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+            cell.border = styles["border"]
+            if r_idx % 2 == 1:
+                cell.fill = styles["zebra_fill"]
+            if isinstance(cell.value, float):
+                cell.number_format = theme.FMT_NUMBER_BR
+
+    theme.autofit_columns(ws, min_width=14, max_width=50)
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = ws.dimensions
+
+    if chart and ws.max_row >= 2:
+        ch = LineChart()
+        ch.title = "Evolução do indicador"
+        ch.style = 10
+        ch.y_axis.title = "Valor"
+        ch.x_axis.title = "Período"
+        ch.width = 16
+        ch.height = 9
+        ch.add_data(Reference(ws, min_col=2, min_row=1, max_row=ws.max_row), titles_from_data=True)
+        ch.set_categories(Reference(ws, min_col=1, min_row=2, max_row=ws.max_row))
+        anchor_col = get_column_letter(max(len(headers) + 2, 7))
+        ws.add_chart(ch, f"{anchor_col}2")
+
+    out = BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+def plan_5w2h_xlsx(data: dict, company_name: str = "") -> bytes:
+    """Generate formatted plano-5w2h.xlsx from an nc_5w2h result payload."""
+    wb = Workbook()
+    styles = theme.xlsx_styles()
+    ws = wb.active
+    ws.title = "Plano 5W2H"
+
+    ws["A1"] = f"PLANO DE AÇÃO 5W2H — {company_name or 'Portal SGI'}"
+    ws["A1"].font = styles["title_font"]
+    ws["A2"] = "Rascunho técnico para revisão e validação profissional. Confirme responsáveis, prazos, custos e verificação de eficácia."
+    ws["A2"].font = styles["subtitle_font"]
+
+    headers = [
+        "Item",
+        "Não Conformidade / Achado",
+        "Causa Raiz",
+        "O quê (What)",
+        "Por quê (Why)",
+        "Onde (Where)",
+        "Quando (When)",
+        "Quem (Who)",
+        "Como (How)",
+        "Quanto (How Much)",
+        "Status",
+        "Verificação de Eficácia",
+    ]
+    header_row = 4
+    for col_idx, h in enumerate(headers, 1):
+        cell = ws.cell(header_row, col_idx, h)
+        cell.fill = styles["header_fill"]
+        cell.font = styles["header_font"]
+        cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+        cell.border = styles["header_border"]
+    ws.row_dimensions[header_row].height = 26
+
+    items = (
+        data.get("actions")
+        or data.get("items")
+        or data.get("plan")
+        or data.get("rows")
+        or []
+    )
+    if not isinstance(items, list):
+        items = []
+
+    def _pick(item: dict, *keys: str, default: str = "") -> object:
+        for k in keys:
+            val = item.get(k)
+            if val is not None and str(val).strip() != "":
+                return val
+        return default
+
+    for idx, item in enumerate(items, 1):
+        if not isinstance(item, dict):
+            continue
+        r = header_row + idx
+        row_vals = [
+            _pick(item, "code", "item", "id", default=f"AC-{idx:02d}"),
+            _pick(item, "nonconformity", "nc", "finding", "achado", "nao_conformidade", default=data.get("nonconformity", "")),
+            _pick(item, "root_cause", "causa_raiz", default=data.get("root_cause", "")),
+            _pick(item, "what", "o_que", "action", "title", default=""),
+            _pick(item, "why", "por_que", "justification", default=""),
+            _pick(item, "where", "onde", "area", "local", default=""),
+            _pick(item, "when", "quando", "due_date", "prazo", default=""),
+            _pick(item, "who", "quem", "owner", "responsavel", default=""),
+            _pick(item, "how", "como", "method", default=""),
+            _pick(item, "how_much", "quanto", "cost", "custo", default="A estimar"),
+            _pick(item, "status", default="planejada"),
+            _pick(item, "efficacy", "efficacy_criteria", "eficacia", "verificacao_eficacia", default="A verificar"),
+        ]
+        for c_idx, val in enumerate(row_vals, 1):
+            cell = ws.cell(r, c_idx, theme.safe_excel_value(val))
+            cell.font = styles["body_font"]
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+            cell.border = styles["border"]
+            if idx % 2 == 0:
+                cell.fill = styles["zebra_fill"]
+            if c_idx == 10 and isinstance(val, (int, float)):
+                cell.number_format = theme.FMT_CURRENCY_BR
+
+    last_row = max(header_row + 1, header_row + len(items))
+    ws.freeze_panes = f"A{header_row + 1}"
+    ws.auto_filter.ref = f"A{header_row}:{get_column_letter(len(headers))}{last_row}"
+    theme.autofit_columns(ws, min_width=14, max_width=42)
+
+    # Lineage sheet
+    ws_lin = wb.create_sheet("Linhagem")
+    lin_headers = ["Campo", "Registro / Referência"]
+    ws_lin.append(lin_headers)
+    for cell in ws_lin[1]:
+        cell.fill = styles["header_fill"]
+        cell.font = styles["header_font"]
+        cell.border = styles["header_border"]
+    lin_rows = [
+        ["Organização", company_name or "-"],
+        ["Escopo / Origem", str(data.get("scope") or "Plano 5W2H gerado pelo Portal SGI")],
+        ["Total de Ações", len(items)],
+    ]
+    for src in (data.get("sources") or []):
+        if isinstance(src, dict):
+            lin_rows.append([
+                f"Fonte #{src.get('id', '-')}",
+                f"{src.get('title', '-')} | {src.get('location', '-')} | SHA-256: {src.get('sha256', '-')}",
+            ])
+    for idx_l, lr in enumerate(lin_rows, 2):
+        ws_lin.append([theme.safe_excel_value(x) for x in lr])
+        for cell in ws_lin[idx_l]:
+            cell.font = styles["body_font"]
+            cell.border = styles["border"]
+    theme.autofit_columns(ws_lin, min_width=18, max_width=70)
+
+    out = BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+def _normalize_bi_series(result: dict) -> list[dict]:
+    """Normalize both 'bi_auto' and 'indicadores' tool results into a uniform list of series."""
+    data = result.get("data", result) if isinstance(result, dict) else {}
+    tool = result.get("tool", "") if isinstance(result, dict) else ""
+
+    normalized: list[dict] = []
+    if "series" in data and isinstance(data["series"], list):
+        for s in data["series"]:
+            meas = enrich_measurements(
+                s.get("measurements") or [],
+                target=s.get("target"),
+                higher_is_better=s.get("higher_is_better", True),
+            )
+            name = f"{s.get('column', 'Série')} ({s.get('operation', '')})".strip()
+            normalized.append({
+                "name": name,
+                "filename": s.get("filename", ""),
+                "sheet": s.get("sheet", ""),
+                "column": s.get("column", ""),
+                "operation": s.get("operation", ""),
+                "document_id": s.get("document_id", ""),
+                "sha256": s.get("sha256", ""),
+                "target": s.get("target"),
+                "measurements": meas,
+            })
+    elif "measurements" in data and isinstance(data["measurements"], list):
+        mapping = data.get("mapping") or {}
+        target = data.get("target", mapping.get("target"))
+        higher = data.get("higher_is_better", mapping.get("higher_is_better", True))
+        meas = enrich_measurements(data["measurements"], target=target, higher_is_better=higher)
+        name = mapping.get("name") or mapping.get("value_col") or ("Indicador" if tool == "indicadores" else "Série")
+        normalized.append({
+            "name": f"{name} ({data.get('operation', '')})".strip(),
+            "filename": mapping.get("filename", f"Doc #{data.get('document_id', '-')}"),
+            "sheet": mapping.get("sheet", ""),
+            "column": mapping.get("value_col", name),
+            "operation": data.get("operation", ""),
+            "document_id": data.get("document_id", ""),
+            "sha256": data.get("sha256", ""),
+            "target": target,
+            "measurements": meas,
+        })
+    return normalized
+
+
+def bi_dashboard_xlsx(result: dict, company_name: str = "") -> bytes:
+    """Generate corporate painel-bi.xlsx with Resumo Executivo, Séries Mensais, non-overlapping charts and Linhagem."""
+    series_list = _normalize_bi_series(result)
+    wb = Workbook()
+    styles = theme.xlsx_styles()
+
+    # ------------------------------------------------------------------
+    # Sheet 1: Resumo Executivo (KPIs, MoM %, Meta, Desvio, Status + BarChart)
+    # ------------------------------------------------------------------
+    ws_exec = wb.active
+    ws_exec.title = "Resumo Executivo"
+
+    ws_exec["A1"] = f"PAINEL EXECUTIVO DE INDICADORES (BI) — {company_name or 'Portal SGI'}"
+    ws_exec["A1"].font = styles["title_font"]
+    ws_exec["A2"] = "Consolidação de séries mensais, variação MoM (%) e comparação com meta. Valide unidades e critérios antes da decisão."
+    ws_exec["A2"].font = styles["subtitle_font"]
+
+    kpi_headers = [
+        "Indicador / Série",
+        "Operação",
+        "Último Período",
+        "Último Valor",
+        "Variação MoM (%)",
+        "Média",
+        "Meta",
+        "Desvio vs Meta",
+        "Status Meta",
+    ]
+    hdr_row = 4
+    for c_idx, h in enumerate(kpi_headers, 1):
+        cell = ws_exec.cell(hdr_row, c_idx, h)
+        cell.fill = styles["header_fill"]
+        cell.font = styles["header_font"]
+        cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+        cell.border = styles["header_border"]
+    ws_exec.row_dimensions[hdr_row].height = 25
+
+    for idx, s in enumerate(series_list, 1):
+        r = hdr_row + idx
+        meas = s["measurements"]
+        latest = meas[-1] if meas else {}
+        vals = [m["value"] for m in meas if isinstance(m.get("value"), (int, float))]
+        avg_val = sum(vals) / len(vals) if vals else None
+        target = s.get("target")
+        status = latest.get("target_status") if target is not None else "sem meta"
+
+        row_values = [
+            s["name"],
+            s["operation"],
+            latest.get("period", "-"),
+            latest.get("value"),
+            latest.get("mom_pct"),
+            round(avg_val, 4) if avg_val is not None else None,
+            float(target) if target is not None else None,
+            latest.get("target_deviation"),
+            status,
+        ]
+        for c_idx, val in enumerate(row_values, 1):
+            cell = ws_exec.cell(r, c_idx, theme.safe_excel_value(val) if isinstance(val, str) else val)
+            cell.font = styles["body_font"]
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
+            cell.border = styles["border"]
+            if idx % 2 == 0:
+                cell.fill = styles["zebra_fill"]
+            if c_idx in (4, 6, 7, 8) and isinstance(val, (int, float)):
+                cell.number_format = theme.FMT_NUMBER_BR
+            elif c_idx == 5 and isinstance(val, (int, float)):
+                cell.number_format = theme.FMT_PCT_NUM
+            elif c_idx == 9:
+                if status == "atingida":
+                    cell.fill = styles["success_fill"]
+                    cell.font = styles["success_font"]
+                elif status in ("abaixo da meta", "acima da meta"):
+                    cell.fill = styles["danger_fill"]
+                    cell.font = styles["danger_font"]
+
+    last_kpi_row = hdr_row + len(series_list)
+    ws_exec.freeze_panes = f"A{hdr_row + 1}"
+    if series_list:
+        ws_exec.auto_filter.ref = f"A{hdr_row}:I{last_kpi_row}"
+
+    # BarChart placed cleanly BELOW the KPI table (2 empty rows of breathing room => zero overlap)
+    if series_list:
+        bar = BarChart()
+        bar.type = "col"
+        bar.style = 10
+        bar.title = "Último Valor por Indicador / Série"
+        bar.y_axis.title = "Valor"
+        bar.x_axis.title = "Indicador"
+        bar.width = 20
+        bar.height = 11
+        bar.add_data(Reference(ws_exec, min_col=4, min_row=hdr_row, max_row=last_kpi_row), titles_from_data=True)
+        bar.set_categories(Reference(ws_exec, min_col=1, min_row=hdr_row + 1, max_row=last_kpi_row))
+        chart_row = last_kpi_row + 3
+        ws_exec.add_chart(bar, f"A{chart_row}")
+
+    theme.autofit_columns(ws_exec, min_width=14, max_width=40)
+
+    # ------------------------------------------------------------------
+    # Sheet 2: Séries Mensais (Detailed table + non-overlapping LineCharts)
+    # ------------------------------------------------------------------
+    ws_data = wb.create_sheet("Séries Mensais")
+    data_headers = ["Série", "Período", "Valor", "Registros", "Variação MoM (%)", "Meta", "Status Meta"]
+    ws_data.append(data_headers)
+    for cell in ws_data[1]:
+        cell.fill = styles["header_fill"]
+        cell.font = styles["header_font"]
+        cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+        cell.border = styles["header_border"]
+    ws_data.row_dimensions[1].height = 24
+
+    series_row_ranges: list[tuple[str, int, int]] = []
+    cur_row = 2
+    for s in series_list:
+        start_row = cur_row
+        for m in s["measurements"]:
+            row_vals = [
+                s["name"],
+                m.get("period", ""),
+                m.get("value"),
+                m.get("rows", 0),
+                m.get("mom_pct"),
+                m.get("target"),
+                m.get("target_status", "sem meta"),
+            ]
+            for c_idx, val in enumerate(row_vals, 1):
+                cell = ws_data.cell(cur_row, c_idx, theme.safe_excel_value(val) if isinstance(val, str) else val)
+                cell.font = styles["body_font"]
+                cell.border = styles["border"]
+                if cur_row % 2 == 1:
+                    cell.fill = styles["zebra_fill"]
+                if c_idx in (3, 6) and isinstance(val, (int, float)):
+                    cell.number_format = theme.FMT_NUMBER_BR
+                elif c_idx == 4 and isinstance(val, (int, float)):
+                    cell.number_format = theme.FMT_INT_BR
+                elif c_idx == 5 and isinstance(val, (int, float)):
+                    cell.number_format = theme.FMT_PCT_NUM
+            cur_row += 1
+        end_row = cur_row - 1
+        if end_row >= start_row:
+            series_row_ranges.append((s["name"], start_row, end_row))
+
+    ws_data.freeze_panes = "A2"
+    ws_data.auto_filter.ref = ws_data.dimensions
+    theme.autofit_columns(ws_data, min_width=13, max_width=38)
+
+    # LineCharts stacked cleanly in column I (2 cols right of data col G) spaced 18 rows apart => zero overlap
+    for chart_idx, (s_name, r_start, r_end) in enumerate(series_row_ranges[:4]):
+        lc = LineChart()
+        lc.title = f"Evolução Mensal — {s_name[:42]}"
+        lc.style = 10
+        lc.y_axis.title = "Valor"
+        lc.x_axis.title = "Período"
+        lc.width = 18
+        lc.height = 9
+        lc.add_data(Reference(ws_data, min_col=3, min_row=r_start, max_row=r_end), titles_from_data=False)
+        lc.series[0].tx = None
+        lc.set_categories(Reference(ws_data, min_col=2, min_row=r_start, max_row=r_end))
+        lc.legend = None
+        anchor_row = 2 + chart_idx * 19
+        ws_data.add_chart(lc, f"I{anchor_row}")
+
+    # ------------------------------------------------------------------
+    # Sheet 3: Linhagem (Audit trail & SHA-256 hashes separated)
+    # ------------------------------------------------------------------
+    ws_lin = wb.create_sheet("Linhagem")
+    lin_headers = ["Série / Indicador", "Arquivo", "Aba", "Coluna", "Operação", "Documento ID", "SHA-256"]
+    ws_lin.append(lin_headers)
+    for cell in ws_lin[1]:
+        cell.fill = styles["header_fill"]
+        cell.font = styles["header_font"]
+        cell.border = styles["header_border"]
+    ws_lin.row_dimensions[1].height = 24
+
+    for idx_l, s in enumerate(series_list, 2):
+        row_vals = [s["name"], s["filename"], s["sheet"] or "-", s["column"], s["operation"], s["document_id"] or "-", s["sha256"] or "-"]
+        ws_lin.append([theme.safe_excel_value(x) for x in row_vals])
+        for cell in ws_lin[idx_l]:
+            cell.font = styles["body_font"]
+            cell.border = styles["border"]
+            if idx_l % 2 == 1:
+                cell.fill = styles["zebra_fill"]
+
+    ws_lin.freeze_panes = "A2"
+    ws_lin.auto_filter.ref = ws_lin.dimensions
+    theme.autofit_columns(ws_lin, min_width=14, max_width=68)
+
+    out = BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+def form_doc(data: dict, *, company_name: str = "Organização", doc_code: str = "SGI-FRM-001", revision: str = "01") -> bytes:
+    """Generate a tabular, printable corporate fillable form DOCX with sections, doc code/revision and signature block."""
+    doc = Document()
+    theme.configure_docx(
+        doc,
+        doc_code=doc_code,
+        revision=revision,
+        company_name=company_name,
+        classification="Formulário operacional • Revisão profissional obrigatória",
+        different_first_page=False,
+    )
+
+    title = data.get("title") or "Formulário de Registro SGI"
+    doc.add_heading(title, 0)
+    theme.add_styled_table(
+        doc,
+        ["Identificação Documental", "Valor"],
+        [
+            ["Organização", company_name],
+            ["Código / Revisão", f"{doc_code}  |  Rev. {revision}"],
+            ["Data de Preenchimento", "____/____/________"],
+            ["Local / Setor", ""],
+        ],
+        col_widths_cm=[5.2, 11.8],
+    )
+    doc.add_paragraph()
+    theme.add_callout_box(
+        doc,
+        "Instruções de Preenchimento",
+        "Campos marcados com (*) são obrigatórios. Confirme regras condicionais e evidências antes de encerrar o registro.",
+        kind="info",
+    )
+
+    fields = data.get("fields", []) or []
+    regular_fields = [f for f in fields if f.get("type") != "signature"]
+    sig_fields = [f for f in fields if f.get("type") == "signature"]
+
+    # Group regular fields by section preserving order
+    grouped: list[tuple[str, list[dict]]] = []
+    sec_index: dict[str, int] = {}
+    for f in regular_fields:
+        sec_name = (f.get("section") or "").strip() or "Dados do Registro"
+        if sec_name not in sec_index:
+            sec_index[sec_name] = len(grouped)
+            grouped.append((sec_name, []))
+        grouped[sec_index[sec_name]][1].append(f)
+
+    for sec_idx, (sec_name, sec_fields) in enumerate(grouped, 1):
+        doc.add_heading(f"{sec_idx}. {sec_name}", 1)
+        rows = []
+        for f in sec_fields:
+            label = f["label"] + (" *" if f.get("required") else "")
+            if f.get("condition"):
+                cond = f["condition"]
+                label += f"\n(Condicional: {cond.get('field', '')} = {cond.get('equals', '')})"
+            typ = f.get("type", "text")
+            if f.get("options"):
+                answer_area = "   ".join(f"☐ {opt}" for opt in f["options"])
+            elif typ == "yesno":
+                answer_area = "☐ Sim       ☐ Não"
+            elif typ == "date":
+                answer_area = "____ / ____ / ________"
+            elif typ == "textarea":
+                answer_area = "\n\n\n"
+            elif typ == "document":
+                answer_area = "Código / Ref. do Documento: _______________________"
+            else:
+                answer_area = ""
+            rows.append([label, answer_area])
+        theme.add_styled_table(doc, ["Campo / Requisito", "Preenchimento / Resposta"], rows, col_widths_cm=[6.4, 10.6])
+        doc.add_paragraph()
+
+    # Dedicated Signatures Block
+    doc.add_heading("Assinaturas e Validação", 1)
+    sig_rows: list[list[str]] = []
+    if sig_fields:
+        for sf in sig_fields:
+            lbl = sf["label"] + (" *" if sf.get("required") else "")
+            sig_rows.append([lbl, "", "", "____/____/____", ""])
+    else:
+        sig_rows.append(["Responsável pelo Preenchimento", "", "", "____/____/____", ""])
+        sig_rows.append(["Revisor / Aprovador Técnico", "", "", "____/____/____", ""])
+
+    theme.add_styled_table(
+        doc,
+        ["Papel / Assinatura", "Nome Completo", "Cargo / Registro", "Data", "Assinatura"],
+        sig_rows,
+        col_widths_cm=[3.8, 3.8, 3.2, 2.2, 4.0],
+    )
+
+    out = BytesIO()
+    doc.save(out)
+    return out.getvalue()
+
+
+def export_desktop(db, job, company):
+    base = export_bundle(job, company)
+    out = BytesIO()
+    with ZipFile(BytesIO(base)) as src, ZipFile(out, "w", ZIP_DEFLATED) as z:
+        for name in src.namelist():
+            z.writestr(name, src.read(name))
+        for i, r in enumerate(job.results, 1):
+            prefix = f"{i:02d}-{r['tool']}"
+            data = r.get("data", {})
+            if r["tool"] == "auditoria" and data.get("plan_id"):
+                checks = db.scalars(
+                    select(AuditCheck)
+                    .where(AuditCheck.company_id == company.id, AuditCheck.plan_id == data["plan_id"])
+                    .order_by(AuditCheck.id)
+                )
+                z.writestr(
+                    prefix + "/checklist-auditoria.xlsx",
+                    sheet_file(
+                        "Checklist",
+                        ["Pergunta", "Critério", "Resultado", "Evidência", "Responsável"],
+                        [[c.question, c.criterion, c.outcome, c.evidence_note, c.reviewed_by] for c in checks],
+                    ),
+                )
+            if r["tool"] == "nrs":
+                rows = [
+                    [x["code"], x["title"], x["state"], x["question"], x["declared"], "; ".join(x.get("documents_to_investigate", [])), x["source"], ""]
+                    for x in data["rows"]
+                ]
+                z.writestr(
+                    prefix + "/matriz-nrs.xlsx",
+                    sheet_file(
+                        "Investigação NR",
+                        ["NR", "Tema", "Triagem preliminar", "Pergunta", "Informação declarada", "Documentos candidatos", "Fonte", "Revisão profissional"],
+                        rows,
+                    ),
+                )
+            if r["tool"] == "indicadores":
+                rows = [[x["period"], x["value"], x["rows"], x.get("numerator"), x.get("denominator")] for x in data["measurements"]]
+                z.writestr(
+                    prefix + "/indicadores.xlsx",
+                    sheet_file("Indicadores", ["Período", "Valor", "Registros", "Numerador", "Denominador"], rows, True),
+                )
+                z.writestr(prefix + "/painel-bi.xlsx", bi_dashboard_xlsx(r, company_name=company.name))
+            if r["tool"] == "bi_auto":
+                rows = [
+                    [a["filename"], a["sheet"], a["column"], a["operation"], m["period"], m["value"], m["rows"], a["sha256"]]
+                    for a in data["series"]
+                    for m in a["measurements"]
+                ]
+                z.writestr(
+                    prefix + "/estatisticas.xlsx",
+                    sheet_file("Estatísticas", ["Arquivo", "Aba", "Coluna", "Operação", "Período", "Valor", "Registros", "SHA256"], rows),
+                )
+                for n, a in enumerate(data["series"][:16], 1):
+                    z.writestr(
+                        prefix + f"/serie-{n:02d}.xlsx",
+                        sheet_file("Série", ["Período", "Valor", "Registros"], [[m["period"], m["value"], m["rows"]] for m in a["measurements"]], True),
+                    )
+                z.writestr(prefix + "/painel-bi.xlsx", bi_dashboard_xlsx(r, company_name=company.name))
+            if r["tool"] == "nc_5w2h":
+                z.writestr(prefix + "/plano-5w2h.xlsx", plan_5w2h_xlsx(data, company_name=company.name))
+            if r["tool"] == "formulario":
+                z.writestr(
+                    prefix + "/formulario-preenchivel.docx",
+                    form_doc(data, company_name=company.name, doc_code=f"SGI-FRM-{job.id:03d}", revision="01"),
+                )
     return out.getvalue()

@@ -1,58 +1,267 @@
-"""Optional read-only browser capture of explicitly approved public company sites.
-No user browser profile, login, POST, downloads or external origins.
+"""Read-only browser capture of any validated public company site.
+No user browser profile, login, POST, downloads, binary files, or external origins.
 """
-from urllib.parse import urlsplit
-from datetime import datetime,timezone
+from __future__ import annotations
+from datetime import datetime, timezone
 from hashlib import sha256
-import os,re
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit, urlunsplit
+import os
+import re
 
-APPROVED={'vesper.ind.br','www.vesper.ind.br','ventrio.ind.br','www.ventrio.ind.br'}
-def render_site(url):
+MAX_PAGES = 10
+MIN_TEXT_LENGTH = 120
+
+BINARY_EXTENSIONS = frozenset({
+    '.pdf', '.zip', '.rar', '.7z', '.tar', '.gz', '.bz2', '.xz',
+    '.exe', '.msi', '.dmg', '.pkg', '.deb', '.rpm', '.apk', '.bin', '.iso',
+    '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.odt', '.ods', '.csv',
+    '.mp3', '.wav', '.ogg', '.mp4', '.avi', '.mov', '.mkv', '.webm',
+    '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.ico', '.bmp', '.tiff',
+    '.woff', '.woff2', '.ttf', '.otf', '.eot',
+})
+
+RELEVANT_PATH_RE = re.compile(
+    r'(?:^|/)(?:sobre|empresa|institucional|quem-somos|historia|missao|visao|valores|'
+    r'produto|produtos|servico|servicos|solucao|solucoes|catalogo|linha|linhas|'
+    r'industria|fabricacao|processo|processos|atuacao|segmento|segmentos|'
+    r'qualidade|certificacao|certificacoes|iso|politica|sgi|gestao|compliance|'
+    r'seguranca|sst|saude|meio-ambiente|sustentabilidade|esg|nr|hse|safety|'
+    r'about|company|products|services|solutions|quality|certifications|environment)',
+    re.I,
+)
+
+RELEVANT_TEXT_RE = re.compile(
+    r'\b(?:sobre|empresa|institucional|quem\s+somos|produtos?|servi[cç]os?|solu[cç][oõ]es?|'
+    r'cat[aá]logo|qualidade|certifica[cç][aã]o|certifica[cç][oõ]es|iso\s*9001|iso\s*14001|iso\s*45001|'
+    r'pol[ií]tica|seguran[cç]a|sst|sa[uú]de|meio\s+ambiente|sustentabilidade|esg|'
+    r'about|company|products?|services?|solutions?|quality|safety|environment)\b',
+    re.I,
+)
+
+SKIP_PATH_RE = re.compile(
+    r'(?:^|/)(?:login|signin|sign-in|entrar|cadastro|register|carrinho|cart|checkout|'
+    r'minha-conta|account|wp-admin|wp-login|admin|feed|rss|tag|author|privacidade|cookies)(?:/|$)',
+    re.I,
+)
+
+
+def _canonical_host(host: str | None) -> str:
+    h = (host or '').lower().strip('.')
+    return h[4:] if h.startswith('www.') else h
+
+
+def same_domain(host_a: str | None, host_b: str | None) -> bool:
+    if not host_a or not host_b:
+        return False
+    return _canonical_host(host_a) == _canonical_host(host_b)
+
+
+def has_binary_extension(path: str) -> bool:
+    clean = (path or '').lower().split(';')[0]
+    for ext in BINARY_EXTENSIONS:
+        if clean.endswith(ext):
+            return True
+    return False
+
+
+def is_allowed_request_url(request_url: str, base_host: str, method: str = 'GET', resource_type: str = 'document') -> bool:
+    if method.upper() != 'GET':
+        return False
+    if resource_type in ('image', 'media', 'font'):
+        return False
+    u = urlsplit(request_url)
+    if u.scheme != 'https' or not u.hostname:
+        return False
+    if u.username or u.password or u.port not in (None, 443):
+        return False
+    if not same_domain(u.hostname, base_host):
+        return False
+    if has_binary_extension(u.path):
+        return False
+    return True
+
+
+def canonical_page_url(url: str) -> str:
+    u = urlsplit(url)
+    path = re.sub(r'/+', '/', u.path or '/')
+    if len(path) > 1 and path.endswith('/'):
+        path = path[:-1]
+    return urlunsplit(('https', (u.hostname or '').lower(), path, '', ''))
+
+
+def score_relevant_link(url: str, anchor_text: str, base_host: str) -> int:
+    u = urlsplit(url)
+    if u.scheme != 'https' or not same_domain(u.hostname, base_host):
+        return 0
+    if u.username or u.password or u.port not in (None, 443) or u.query or u.fragment:
+        return 0
+    if has_binary_extension(u.path) or SKIP_PATH_RE.search(u.path or ''):
+        return 0
+    score = 0
+    if RELEVANT_PATH_RE.search(u.path or ''):
+        score += 3
+    if anchor_text and RELEVANT_TEXT_RE.search(anchor_text):
+        score += 2
+    depth = len([seg for seg in (u.path or '').split('/') if seg])
+    if score > 0 and depth <= 3:
+        score += 1
+    return score
+
+
+def extract_relevant_links(raw_links: list[dict | tuple | str], current_url: str, base_host: str, seen: set[str], limit: int) -> list[str]:
+    scored: list[tuple[int, str]] = []
+    local_seen = set(seen)
+    for item in raw_links:
+        if isinstance(item, dict):
+            href = str(item.get('href') or '').strip()
+            label = str(item.get('text') or '').strip()
+        elif isinstance(item, (tuple, list)) and len(item) >= 2:
+            href = str(item[0] or '').strip()
+            label = str(item[1] or '').strip()
+        else:
+            href = str(item or '').strip()
+            label = ''
+        if not href or href.startswith(('#', 'mailto:', 'tel:', 'javascript:', 'data:')):
+            continue
+        joined = urljoin(current_url, href)
+        u = urlsplit(joined)
+        if u.fragment:
+            joined = urlunsplit((u.scheme, u.netloc, u.path, u.query, ''))
+        score = score_relevant_link(joined, label, base_host)
+        if score <= 0:
+            continue
+        canon = canonical_page_url(joined)
+        if canon in local_seen:
+            continue
+        local_seen.add(canon)
+        scored.append((score, canon))
+    scored.sort(key=lambda pair: (-pair[0], len(pair[1]), pair[1]))
+    return [url for _, url in scored[:limit]]
+
+
+def normalize_rendered_text(raw_text: str) -> str:
+    lines = []
+    for line in (raw_text or '').splitlines():
+        cleaned = ' '.join(line.split())
+        if len(cleaned) > 20:
+            lines.append(cleaned)
+    return '\n'.join(dict.fromkeys(lines))
+
+
+def _launch_browser(playwright):
+    try:
+        return playwright.chromium.launch(channel='msedge', headless=True, timeout=15000)
+    except Exception:
+        root = Path(__file__).resolve().parent.parent
+        if (root / '.pw-browsers').exists():
+            os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', str(root / '.pw-browsers'))
+        return playwright.chromium.launch(headless=True, timeout=15000)
+
+
+def render_site(url: str, *, max_pages: int = MAX_PAGES) -> list[dict]:
     from .autonomy import public_url
-    url=public_url(url);host=urlsplit(url).hostname
-    if host not in APPROVED:return []
     from playwright.sync_api import sync_playwright
-    out=[]
-    with sync_playwright() as p:
-        try:browser=p.chromium.launch(channel='msedge',headless=True,timeout=12000)
-        except Exception:
-            root=Path(__file__).resolve().parent.parent
-            if (root/'.pw-browsers').exists():os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH',str(root/'.pw-browsers'))
-            browser=p.chromium.launch(headless=True,timeout=12000)
+
+    start_url = public_url(url)
+    base_host = (urlsplit(start_url).hostname or '').lower()
+    page_limit = max(1, min(int(max_pages), MAX_PAGES))
+    validated_hosts: dict[str, bool] = {base_host: True}
+
+    def host_is_public(candidate_host: str) -> bool:
+        h = (candidate_host or '').lower()
+        if h in validated_hosts:
+            return validated_hosts[h]
+        if not same_domain(h, base_host):
+            validated_hosts[h] = False
+            return False
         try:
-            context=browser.new_context(accept_downloads=False,service_workers='block',java_script_enabled=True)
+            public_url(f'https://{h}/')
+            validated_hosts[h] = True
+            return True
+        except Exception:
+            validated_hosts[h] = False
+            return False
+
+    out: list[dict] = []
+    seen_urls: set[str] = {canonical_page_url(start_url)}
+    seen_hashes: set[str] = set()
+    queue: list[str] = [start_url]
+
+    with sync_playwright() as p:
+        browser = _launch_browser(p)
+        try:
+            context = browser.new_context(
+                accept_downloads=False,
+                service_workers='block',
+                java_script_enabled=True,
+            )
+
             def route(r):
-                u=urlsplit(r.request.url)
-                if u.scheme=='https' and u.hostname==host and r.request.method=='GET' and r.request.resource_type not in ('image','media','font'):
+                req_url = r.request.url
+                u = urlsplit(req_url)
+                if (
+                    is_allowed_request_url(req_url, base_host, r.request.method, r.request.resource_type)
+                    and host_is_public(u.hostname or '')
+                ):
                     r.continue_()
-                else:r.abort()
-            context.route('**/*',route)
-            if hasattr(context,'route_web_socket'):context.route_web_socket('**/*',lambda ws:ws.close())
-            page=context.new_page()
-            targets=[url]
-            if host in ('vesper.ind.br','www.vesper.ind.br'):
-                targets += ['https://'+host+'/produtos/exaustores/axiais/super-portatil','https://'+host+'/produtos/exaustores/axiais/a-prova-de-explosao']
-            if host in ('ventrio.ind.br','www.ventrio.ind.br'):
-                targets += ['https://'+host+'/produtos/exaustores/de-banheiro/redondo-liso','https://'+host+'/produtos/exaustores/de-banheiro/cozinha-com-grade-extra']
-            for i in range(3):
-                if i>=len(targets):break
-                target=targets[i]
+                else:
+                    r.abort()
+
+            context.route('**/*', route)
+            if hasattr(context, 'route_web_socket'):
+                context.route_web_socket('**/*', lambda ws: ws.close())
+
+            page = context.new_page()
+            visited = 0
+            while queue and visited < page_limit:
+                target = queue.pop(0)
+                visited += 1
                 try:
-                    page.goto(target,wait_until='domcontentloaded',timeout=15000)
+                    response = page.goto(target, wait_until='domcontentloaded', timeout=15000)
+                    final_url = page.url or target
+                    fu = urlsplit(final_url)
+                    if fu.scheme != 'https' or not host_is_public(fu.hostname or '') or has_binary_extension(fu.path):
+                        continue
+                    if response is not None:
+                        ct = (response.headers.get('content-type') or '').lower()
+                        if ct and 'text/html' not in ct and 'application/xhtml' not in ct:
+                            continue
                     page.wait_for_timeout(1200)
-                    text=page.locator('body').inner_text(timeout=5000)
-                    text='\n'.join(dict.fromkeys(' '.join(x.split()) for x in text.splitlines() if len(x.strip())>25))
-                    if len(text)>250:
-                        out.append({'title':'Site institucional renderizado: '+host,'url':target,'retrieved_at':datetime.now(timezone.utc).isoformat(),'sha256_html':sha256(text.encode()).hexdigest(),'text':text[:25000],'partial':len(text)>25000,'notes':'SHA256 do texto renderizado; declaração pública, não certificação ou evidência de campo.'})
-                    if i==0:
-                        links=page.locator('a[href]').evaluate_all("(els)=>els.map(x=>x.href)")
-                        for link in links:
-                            u=urlsplit(link)
-                            if u.hostname==host and u.scheme=='https' and not u.query and not u.fragment and re.search(r'/(sobre|empresa|solucoes|produtos|servicos|qualidade)',u.path,re.I) and link not in targets:
-                                targets.append(link)
-                                if len(targets)>=3:break
-                except Exception:continue
+                    raw_text = page.locator('body').inner_text(timeout=5000)
+                    text = normalize_rendered_text(raw_text)
+                    digest = sha256(text.encode('utf-8')).hexdigest()
+                    if len(text) >= MIN_TEXT_LENGTH and digest not in seen_hashes:
+                        seen_hashes.add(digest)
+                        try:
+                            page_title = ' '.join((page.title() or '').split())[:100]
+                        except Exception:
+                            page_title = ''
+                        title = f'Site institucional renderizado: {fu.hostname}'
+                        if page_title:
+                            title = f'{title} — {page_title}'
+                        out.append({
+                            'title': title,
+                            'url': canonical_page_url(final_url),
+                            'retrieved_at': datetime.now(timezone.utc).isoformat(),
+                            'sha256_html': digest,
+                            'text': text[:25000],
+                            'partial': len(text) > 25000,
+                            'notes': 'SHA256 do texto renderizado; declaração pública, não certificação ou evidência de campo.',
+                        })
+
+                    remaining = page_limit - visited - len(queue)
+                    if remaining > 0:
+                        raw_links = page.locator('a[href]').evaluate_all(
+                            "(els) => els.map(x => ({href: x.href || '', text: (x.innerText || x.textContent || '').trim()}))"
+                        )
+                        new_links = extract_relevant_links(raw_links, final_url, base_host, seen_urls, remaining)
+                        for link in new_links:
+                            seen_urls.add(link)
+                            queue.append(link)
+                except Exception:
+                    continue
             context.close()
-        finally:browser.close()
+        finally:
+            browser.close()
     return out

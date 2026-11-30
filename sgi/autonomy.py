@@ -1,139 +1,458 @@
 """Bounded planning, source discovery and transparent analytics for desktop jobs."""
 from __future__ import annotations
-import re, socket, ipaddress, os
-from urllib.parse import urlsplit,urlunsplit,urljoin
-from html.parser import HTMLParser
+import re, socket, ipaddress
+from urllib.parse import urlsplit, urlunsplit, urljoin
 from hashlib import sha256
-from datetime import datetime,timezone
-from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 import httpx
 from .evidence import normalize
 from .analytics import profile, table, decimal, period
 from .research import VisibleText
 
+
 def public_url(url):
-    u=urlsplit(url.strip())
-    if u.scheme!='https' or not u.hostname or u.username or u.password or u.port not in (None,443) or u.query or u.fragment:
+    u = urlsplit(url.strip())
+    if u.scheme != 'https' or not u.hostname or u.username or u.password or u.port not in (None, 443) or u.query or u.fragment:
         raise ValueError('Use endereço HTTPS público, sem credenciais ou parâmetros.')
-    if not re.fullmatch(r'[a-zA-Z0-9.-]+',u.hostname) or '.' not in u.hostname:raise ValueError('Domínio inválido')
-    if any(not ipaddress.ip_address(r[4][0]).is_global for r in socket.getaddrinfo(u.hostname,443,type=socket.SOCK_STREAM)):
+    if not re.fullmatch(r'[a-zA-Z0-9.-]+', u.hostname) or '.' not in u.hostname:
+        raise ValueError('Domínio inválido')
+    if any(not ipaddress.ip_address(r[4][0]).is_global for r in socket.getaddrinfo(u.hostname, 443, type=socket.SOCK_STREAM)):
         raise ValueError('Endereço de rede privada bloqueado')
-    return urlunsplit(('https',u.hostname,u.path or '/','',''))
+    return urlunsplit(('https', u.hostname, u.path or '/', '', ''))
+
+
+def _canonical_host(hostname: str | None) -> str:
+    host = (hostname or '').strip().lower().rstrip('.')
+    return host[4:] if host.startswith('www.') else host
+
+
+def _same_domain(host_a: str | None, host_b: str | None) -> bool:
+    if not host_a or not host_b:
+        return False
+    return _canonical_host(host_a) == _canonical_host(host_b)
+
 
 class Page(VisibleText):
     def __init__(self):
-        super().__init__();self.meta=[];self.links=[];self.in_title=False
-    def handle_starttag(self,tag,attrs):
-        super().handle_starttag(tag,attrs);a=dict(attrs)
-        if tag=='meta' and a.get('name','').lower() in ('description','keywords','author'):
-            self.meta.append(a['name']+': '+a.get('content',''))
-        if tag=='a' and a.get('href'):self.links.append(a['href'])
+        super().__init__()
+        self.meta = []
+        self.links = []
+        self.in_title = False
 
-def fetch_public(url,*,client_factory=httpx.Client):
-    url=public_url(url)
-    with client_factory(timeout=httpx.Timeout(18,connect=5),follow_redirects=False,trust_env=False) as c:
-        with c.stream('GET',url,headers={'Accept':'text/html','User-Agent':'PortalSGI/0.7'}) as r:
-            r.raise_for_status()
-            if 'text/html' not in r.headers.get('content-type','').lower():raise ValueError('Fonte não é HTML')
-            raw=bytearray()
-            for chunk in r.iter_bytes():
-                if len(raw)+len(chunk)>2_000_000:raise ValueError('Fonte excede limite')
-                raw.extend(chunk)
-            p=Page();p.feed(raw.decode(r.encoding or 'utf-8',errors='replace'))
-    text='\n'.join(dict.fromkeys(' '.join(x.split()) for x in p.meta+''.join(p.parts).splitlines() if len(x.strip())>25))
-    if len(text)<100:raise ValueError('Página sem informação útil')
-    return {'title':'Site público: '+urlsplit(url).hostname,'url':url,'retrieved_at':datetime.now(timezone.utc).isoformat(),'sha256_html':sha256(raw).hexdigest(),'text':text[:25000],'partial':len(text)>25000 or b'id="root"' in raw,'notes':'Autodeclaração pública, metadados e HTML visível; conteúdo dinâmico pode estar ausente. Não comprova conformidade.'},p.links
+    def handle_starttag(self, tag, attrs):
+        super().handle_starttag(tag, attrs)
+        a = dict(attrs)
+        if tag == 'meta' and a.get('name', '').lower() in ('description', 'keywords', 'author'):
+            self.meta.append(a['name'] + ': ' + a.get('content', ''))
+        if tag == 'a' and a.get('href'):
+            self.links.append(a['href'])
 
-def company_research(url):
-    u=public_url(url);root,links=fetch_public(u);captures=[root];errors=[]
+
+def fetch_public(url, *, client_factory=httpx.Client, max_redirects=3):
+    current_url = public_url(url)
+    initial_host = urlsplit(current_url).hostname
+    raw = bytearray()
+    encoding = 'utf-8'
+    with client_factory(timeout=httpx.Timeout(18, connect=5), follow_redirects=False, trust_env=False) as c:
+        for hop in range(max_redirects + 1):
+            with c.stream('GET', current_url, headers={'Accept': 'text/html', 'User-Agent': 'PortalSGI/0.7'}) as r:
+                if r.status_code in (301, 302, 303, 307, 308) and r.headers.get('location'):
+                    if hop >= max_redirects:
+                        raise ValueError('Limite de redirecionamentos seguros excedido.')
+                    target_raw = urljoin(current_url, r.headers['location'].strip())
+                    next_url = public_url(target_raw)
+                    if not _same_domain(urlsplit(next_url).hostname, initial_host):
+                        raise ValueError('Redirecionamento fora do domínio bloqueado.')
+                    current_url = next_url
+                    continue
+                r.raise_for_status()
+                if 'text/html' not in r.headers.get('content-type', '').lower():
+                    raise ValueError('Fonte não é HTML')
+                raw = bytearray()
+                for chunk in r.iter_bytes():
+                    if len(raw) + len(chunk) > 2_000_000:
+                        raise ValueError('Fonte excede limite')
+                    raw.extend(chunk)
+                encoding = r.encoding or 'utf-8'
+                break
+        else:
+            raise ValueError('Limite de redirecionamentos seguros excedido.')
+    p = Page()
+    p.feed(raw.decode(encoding, errors='replace'))
+    text = '\n'.join(dict.fromkeys(' '.join(x.split()) for x in p.meta + ''.join(p.parts).splitlines() if len(x.strip()) > 25))
+    if len(text) < 100:
+        raise ValueError('Página sem informação útil')
+    return {
+        'title': 'Site público: ' + urlsplit(current_url).hostname,
+        'url': current_url,
+        'retrieved_at': datetime.now(timezone.utc).isoformat(),
+        'sha256_html': sha256(raw).hexdigest(),
+        'text': text[:25000],
+        'partial': len(text) > 25000 or b'id="root"' in raw,
+        'notes': 'Autodeclaração pública, metadados e HTML visível; conteúdo dinâmico pode estar ausente. Não comprova conformidade.',
+    }, p.links
+
+
+def company_research(url, *, client_factory=httpx.Client, max_pages=8):
+    u = public_url(url)
+    root, links = fetch_public(u, client_factory=client_factory)
+    root_url = root['url']
+    root_host = urlsplit(root_url).hostname
+    captures = [root]
+    errors = []
+    seen_urls = {u, root_url}
     for link in links:
-        candidate=urljoin(u,link);p=urlsplit(candidate)
-        if len(captures)>=4:break
-        if p.hostname!=urlsplit(u).hostname or p.query or p.fragment or not re.search(r'(sobre|empresa|produto|soluco|servic|qualidade|about)',p.path,re.I):continue
-        if candidate==u or any(x['url']==candidate for x in captures):continue
+        candidate = urljoin(root_url, link)
+        p = urlsplit(candidate)
+        if len(captures) >= max_pages:
+            break
+        if not _same_domain(p.hostname, root_host) or p.query or p.fragment:
+            continue
+        if not re.search(r'(sobre|empresa|produto|soluco|servic|qualidade|about|quem-somos|institucional|politica|certific|seguranca|sustentabilidade|segmento|atuacao|linha|fabrica|contato)', p.path, re.I):
+            continue
+        if candidate in seen_urls:
+            continue
+        seen_urls.add(candidate)
         try:
-            item,_=fetch_public(candidate)
-            if item['text'] not in [x['text'] for x in captures]:captures.append(item)
-        except (httpx.HTTPError,ValueError,OSError) as exc:errors.append(type(exc).__name__)
+            item, _ = fetch_public(candidate, client_factory=client_factory)
+            seen_urls.add(item['url'])
+            if item['text'] not in [x['text'] for x in captures]:
+                captures.append(item)
+        except (httpx.HTTPError, ValueError, OSError) as exc:
+            errors.append(type(exc).__name__)
     try:
         from .site_render import render_site
-        rendered=render_site(u)
-        if rendered:captures.extend(rendered)
-        elif urlsplit(u).hostname in ('vesper.ind.br','www.vesper.ind.br','ventrio.ind.br','www.ventrio.ind.br'):errors.append('Conteúdo dinâmico não capturado; somente HTML/metadados.')
-    except Exception as exc:errors.append('Renderização opcional: '+type(exc).__name__)
-    return {'captures':captures,'limitations':errors+['Informações institucionais públicas; confirmar estabelecimento, operações, registros e escopo real.']}
+        rendered = render_site(root_url)
+        if rendered:
+            captures.extend(rendered)
+        elif urlsplit(root_url).hostname in ('vesper.ind.br', 'www.vesper.ind.br', 'ventrio.ind.br', 'www.ventrio.ind.br'):
+            errors.append('Conteúdo dinâmico não capturado; somente HTML/metadados.')
+    except Exception as exc:
+        errors.append('Renderização opcional: ' + type(exc).__name__)
+    return {'captures': captures, 'limitations': errors + ['Informações institucionais públicas; confirmar estabelecimento, operações, registros e escopo real.']}
 
-def plan(objective,prompt,docs,criteria,ai,metric,form,procedure,research,site,auto=True,intent=None):
+
+TOOL_METADATA = {
+    'pesquisa_empresa': {
+        'agent': 'coordenador',
+        'depends_on': [],
+        'consumes': [],
+        'query_focus': 'empresa produtos servicos unidades escopo institucional processos',
+    },
+    'pesquisa': {
+        'agent': 'agente_02_sst',
+        'depends_on': ['pesquisa_empresa'],
+        'consumes': ['pesquisa_empresa'],
+        'query_focus': 'normas oficiais portarias mte requisitos legais aplicaveis',
+    },
+    'normas_fontes': {
+        'agent': 'agente_02_sst',
+        'depends_on': ['pesquisa_empresa'],
+        'consumes': ['pesquisa_empresa'],
+        'query_focus': 'normas regulamentadoras nr seguranca saude trabalho mte',
+    },
+    'diagnostico': {
+        'agent': 'agente_01_iso',
+        'depends_on': ['pesquisa_empresa'],
+        'consumes': ['pesquisa_empresa'],
+        'query_focus': 'processos responsabilidades controle documental riscos indicadores auditoria',
+    },
+    'perfil_dados': {
+        'agent': 'agente_03_dados',
+        'depends_on': [],
+        'consumes': [],
+        'query_focus': 'planilhas colunas periodos medicoes registros quantitativos',
+    },
+    'bi_auto': {
+        'agent': 'agente_03_dados',
+        'depends_on': ['perfil_dados'],
+        'consumes': ['perfil_dados', 'diagnostico'],
+        'query_focus': 'indicadores series mensais metas medicoes desempenho',
+    },
+    'indicadores': {
+        'agent': 'agente_03_dados',
+        'depends_on': ['perfil_dados'],
+        'consumes': ['perfil_dados', 'diagnostico'],
+        'query_focus': 'indicador formula meta medicao desempenho periodo',
+    },
+    'matriz': {
+        'agent': 'agente_01_iso',
+        'depends_on': ['diagnostico', 'pesquisa_empresa'],
+        'consumes': ['pesquisa_empresa', 'diagnostico'],
+        'query_focus': 'criterios autorizados requisitos iso evidencias rastreabilidade',
+    },
+    'processos': {
+        'agent': 'agente_01_iso',
+        'depends_on': ['pesquisa_empresa', 'diagnostico', 'perfil_dados', 'bi_auto'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'perfil_dados', 'bi_auto'],
+        'query_focus': 'processos entradas saidas responsaveis riscos controles indicadores',
+    },
+    'analise': {
+        'agent': 'agente_01_iso',
+        'depends_on': ['diagnostico', 'matriz', 'processos'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'matriz', 'processos', 'perfil_dados', 'bi_auto'],
+        'query_focus': 'criterios autorizados lacunas evidencias nao conformidades riscos',
+    },
+    'nrs': {
+        'agent': 'agente_02_sst',
+        'depends_on': ['pesquisa_empresa', 'diagnostico', 'normas_fontes', 'pesquisa'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'normas_fontes', 'pesquisa', 'processos'],
+        'query_focus': 'seguranca saude ocupacional nr maquinas eletricidade altura epi pgr pcmso',
+    },
+    'auditoria': {
+        'agent': 'agente_01_iso',
+        'depends_on': ['diagnostico', 'matriz', 'processos', 'analise', 'nrs'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'matriz', 'processos', 'analise', 'nrs'],
+        'query_focus': 'auditoria checklist criterios evidencias registros verificacao conformidade',
+    },
+    'nc_5w2h': {
+        'agent': 'agente_01_iso',
+        'depends_on': ['auditoria', 'analise', 'matriz', 'nrs'],
+        'consumes': ['diagnostico', 'processos', 'matriz', 'analise', 'auditoria', 'nrs'],
+        'query_focus': 'nao conformidade achados lacunas causa raiz acao corretiva prazo responsavel 5w2h',
+    },
+    'procedimento': {
+        'agent': 'agente_01_iso',
+        'depends_on': ['processos', 'matriz', 'analise', 'nrs'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'processos', 'matriz', 'analise', 'nrs'],
+        'query_focus': 'procedimento operacional instrucao responsabilidades sequencia registros revisao',
+    },
+    'formulario': {
+        'agent': 'agente_03_dados',
+        'depends_on': ['diagnostico', 'processos', 'auditoria', 'nrs', 'perfil_dados', 'bi_auto'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'processos', 'matriz', 'analise', 'auditoria', 'nrs', 'perfil_dados', 'bi_auto'],
+        'query_focus': 'formulario checklist campos coleta inspecao registro evidencias',
+    },
+    'curso': {
+        'agent': 'agente_04_ensino',
+        'depends_on': ['diagnostico', 'processos', 'matriz', 'analise', 'nrs', 'procedimento'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'processos', 'matriz', 'analise', 'nrs', 'procedimento', 'perfil_dados', 'bi_auto'],
+        'query_focus': 'treinamento capacitacao objetivos modulos pratica avaliacao competencias',
+    },
+    'revisoes': {
+        'agent': 'agente_01_iso',
+        'depends_on': [],
+        'consumes': [],
+        'query_focus': 'revisao alteracoes versao documento controle documental',
+    },
+    'sintese_executiva': {
+        'agent': 'coordenador',
+        'depends_on': [],
+        'consumes': [],
+        'query_focus': 'sintese executiva achados entregas pendencias criticas plano de acao',
+    },
+}
+
+
+def query_focus_for(tool: str, prompt: str = '') -> str:
+    base_focus = TOOL_METADATA.get(tool, {}).get('query_focus', '')
+    prompt_clean = ' '.join((prompt or '').split())
+    if base_focus and prompt_clean:
+        return f'{base_focus} {prompt_clean[:240]}'.strip()
+    return base_focus or prompt_clean
+
+
+def build_step_specs(steps, prompt='', objective='qualidade', groups=None):
+    """Build structured step specifications with dependencies, retrieval focus and handoff inputs."""
+    specs = []
+    seen = []
+    for tool in steps:
+        meta = TOOL_METADATA.get(tool, {'agent': 'coordenador', 'depends_on': [], 'consumes': [], 'query_focus': ''})
+        if tool == 'sintese_executiva':
+            depends_on = list(seen)
+            consumes = list(seen)
+        else:
+            depends_on = [t for t in meta['depends_on'] if t in seen]
+            consumes = [t for t in meta['consumes'] if t in seen]
+        specs.append({
+            'tool': tool,
+            'agent': meta['agent'],
+            'depends_on': depends_on,
+            'consumes': consumes,
+            'query_focus': query_focus_for(tool, prompt),
+        })
+        seen.append(tool)
+    return specs
+
+
+def plan(objective, prompt, docs, criteria, ai, metric, form, procedure, research, site, auto=True, intent=None):
     """No execution from free-form model output. Explicit capabilities and prerequisites."""
-    q=normalize(prompt);has_docs=bool(docs);sources=has_docs or bool(site) or research
-    def match(*terms):return any(re.search(r'(?<!\w)'+re.escape(t)+r'\w*',q) for t in terms)
-    groups={objective}
+    q = normalize(prompt)
+    has_docs = bool(docs)
+    sources = has_docs or bool(site) or research
+
+    def match(*terms):
+        return any(re.search(r'(?<!\w)' + re.escape(t) + r'\w*', q) for t in terms)
+
+    groups = {objective}
     if auto and intent is not None:
-        groups.update(g for g in intent.get('objectives',[]) if g in ('qualidade','seguranca','dados','treinamento'))
-        form=form or bool(intent.get('form'))
-        procedure=procedure or bool(intent.get('procedure'))
+        groups.update(g for g in intent.get('objectives', []) if g in ('qualidade', 'seguranca', 'dados', 'treinamento'))
+        form = form or bool(intent.get('form'))
+        procedure = procedure or bool(intent.get('procedure'))
     elif auto:
-        if objective!='treinamento' and match('auditoria','iso','qualidade','processos'):groups.add('qualidade')
-        if objective!='treinamento' and match('nr','seguranca','sst','ocupacional'):groups.add('seguranca')
-        if match('indicador','planilha','formulario','dashboard','estatistica'):groups.add('dados')
-        if match('curso','treinamento','apostila','slides'):groups.add('treinamento')
-    steps=[];missing=[]
-    if site:steps.append('pesquisa_empresa')
-    if research:steps.append('normas_fontes' if auto and 'seguranca' in groups else 'pesquisa')
+        if objective != 'treinamento' and match('auditoria', 'iso', 'qualidade', 'processos', '5w2h', 'corretiva', 'conformidade'):
+            groups.add('qualidade')
+        if objective != 'treinamento' and match('nr', 'seguranca', 'sst', 'ocupacional'):
+            groups.add('seguranca')
+        if match('indicador', 'planilha', 'formulario', 'dashboard', 'estatistica'):
+            groups.add('dados')
+        if match('curso', 'treinamento', 'apostila', 'slides'):
+            groups.add('treinamento')
+
+    explicit_nc = match('5w2h', 'nao conformidade', 'acao corretiva', 'plano de acao', 'achado')
+    explicit_synthesis = match('sintese', 'resumo executivo', 'relatorio executivo', 'consolidado', 'consolidacao')
+
+    steps = []
+    missing = []
+    if site:
+        steps.append('pesquisa_empresa')
+    if research:
+        steps.append('normas_fontes' if auto and 'seguranca' in groups else 'pesquisa')
     if 'qualidade' in groups:
-        steps+=['diagnostico']
-        if criteria:steps+=['matriz']
-        else:missing.append('Critérios ISO autorizados não cadastrados; não será emitida avaliação normativa.')
+        steps += ['diagnostico']
+        if criteria:
+            steps += ['matriz']
+        else:
+            missing.append('Critérios ISO autorizados não cadastrados; não será emitida avaliação normativa.')
         if ai and sources:
-            steps+=['processos']
-            if criteria:steps+=['analise']
-        elif auto:missing.append('Mapeamento inteligente requer IA e fontes autorizadas.')
-        steps+=['auditoria']
-    if 'seguranca' in groups:steps+=['nrs']
+            steps += ['processos']
+            if criteria:
+                steps += ['analise']
+        elif auto:
+            missing.append('Mapeamento inteligente requer IA e fontes autorizadas.')
+        steps += ['auditoria']
+        if ai and sources and ('auditoria' in steps or 'analise' in steps):
+            steps += ['nc_5w2h']
+        elif explicit_nc and not (ai and sources):
+            missing.append('Plano de ação 5W2H / NCs requer IA e fontes autorizadas.')
+    elif explicit_nc:
+        if ai and sources:
+            steps += ['nc_5w2h']
+        else:
+            missing.append('Plano de ação 5W2H / NCs requer IA e fontes autorizadas.')
+    if 'seguranca' in groups:
+        steps += ['nrs']
     if 'dados' in groups:
-        if has_docs:steps+=['diagnostico','perfil_dados']
-        if metric.get('document_id'):steps+=['indicadores']
-        elif any(Path(d.filename).suffix.lower() in ('.csv','.xlsx') for d in docs):steps+=['bi_auto']
-        else:missing.append('Sem planilha selecionada: valores de indicadores não serão inventados.')
-    if form or (auto and 'dados' in groups and match('formulario','checklist','registro','ficha')):
-        if ai:steps+=['formulario']
-        else:missing.append('Formulário solicitado requer IA autorizada.')
-    if procedure or (auto and match('procedimento','instrucao','pop')):
-        if ai and sources:steps+=['procedimento']
-        else:missing.append('Procedimento solicitado requer fontes e IA autorizadas.')
+        if has_docs:
+            steps += ['diagnostico', 'perfil_dados']
+        if metric.get('document_id'):
+            steps += ['indicadores']
+        elif any(Path(d.filename).suffix.lower() in ('.csv', '.xlsx') for d in docs):
+            steps += ['bi_auto']
+        else:
+            missing.append('Sem planilha selecionada: valores de indicadores não serão inventados.')
+    if form or (auto and 'dados' in groups and match('formulario', 'checklist', 'registro', 'ficha')):
+        if ai:
+            steps += ['formulario']
+        else:
+            missing.append('Formulário solicitado requer IA autorizada.')
+    if procedure or (auto and match('procedimento', 'instrucao', 'pop')):
+        if ai and sources:
+            steps += ['procedimento']
+        else:
+            missing.append('Procedimento solicitado requer fontes e IA autorizadas.')
     if 'treinamento' in groups:
-        if ai and sources:steps+=['curso']
-        else:missing.append('Curso requer IA e material de referência autorizado.')
-    steps=list(dict.fromkeys(steps))
-    if not steps:raise ValueError('Não há etapas executáveis: '+'; '.join(missing))
-    return steps,missing
+        if ai and sources:
+            steps += ['curso']
+        else:
+            missing.append('Curso requer IA e material de referência autorizado.')
+    steps = list(dict.fromkeys(steps))
+    if not steps:
+        raise ValueError('Não há etapas executáveis: ' + '; '.join(missing))
+    if (len(groups) >= 2 and len(steps) >= 2) or (explicit_synthesis and len(steps) >= 1):
+        if 'sintese_executiva' not in steps:
+            steps.append('sintese_executiva')
+    return steps, missing
 
-def profile_data(docs,folder):
-    rows=[]
+
+def profile_data(docs, folder):
+    rows = []
     for d in docs:
-        if Path(d.filename).suffix.lower() not in ('.csv','.xlsx'):continue
-        raw=(folder/'uploads'/d.storage_name).read_bytes()
-        try:rows.append({'document_id':d.id,'filename':d.filename,'sha256':d.sha256,**profile(raw,d.filename)})
-        except (ValueError,TypeError,KeyError) as exc:rows.append({'document_id':d.id,'filename':d.filename,'error':str(exc)})
-    return {'rows':rows,'scope':'Perfil descritivo de planilhas. Nenhum significado empresarial presumido.'}
+        if Path(d.filename).suffix.lower() not in ('.csv', '.xlsx'):
+            continue
+        raw = (folder / 'uploads' / d.storage_name).read_bytes()
+        try:
+            rows.append({'document_id': d.id, 'filename': d.filename, 'sha256': d.sha256, **profile(raw, d.filename)})
+        except (ValueError, TypeError, KeyError) as exc:
+            rows.append({'document_id': d.id, 'filename': d.filename, 'error': str(exc)})
+    return {'rows': rows, 'scope': 'Perfil descritivo de planilhas. Nenhum significado empresarial presumido.'}
 
-def auto_bi(docs,folder):
+
+def _date_column_score(col: dict, idx: int) -> tuple[int, int, int, int]:
+    name = normalize(col['name'])
+    score = 0
+    if name in ('competencia', 'periodo', 'mes', 'referencia', 'mes_referencia', 'mes referencia'):
+        score += 40
+    elif name in ('data', 'dt', 'date'):
+        score += 30
+    elif re.search(r'(competencia|periodo|referencia|emissao|registro|lancamento|movimento|venda|pedido|producao|inspecao|ocorrencia|medicao|auditoria)', name):
+        score += 25
+    elif name.startswith('data') or name.startswith('dt'):
+        score += 10
+    if re.search(r'(nascimento|validade|vencimento|atualizacao|alteracao|criacao|cadastro|ultima|previsao|entrega|prazo|termino|fim)', name):
+        score -= 25
+    return (score, int(col.get('sample_count', 0)), -int(col.get('missing_in_sample', 0)), -idx)
+
+
+def _select_primary_date_column(columns: list[dict]) -> tuple[str | None, dict | None]:
+    candidates = [(idx, col) for idx, col in enumerate(columns) if col.get('period')]
+    if not candidates:
+        return None, None
+    if len(candidates) == 1:
+        return candidates[0][1]['name'], None
+    ranked = sorted(candidates, key=lambda pair: _date_column_score(pair[1], pair[0]), reverse=True)
+    chosen = ranked[0][1]['name']
+    return chosen, {
+        'selected_period_column': chosen,
+        'candidate_period_columns': [col['name'] for _, col in candidates],
+        'reason': f'Múltiplas colunas de data detectadas ({", ".join(col["name"] for _, col in candidates)}); selecionada "{chosen}" como período principal.',
+    }
+
+
+def auto_bi(docs, folder):
     """Describe all numeric columns by period; no invented ratios or joins."""
     from .analytics import calculate
-    out=[];errors=[]
+    out = []
+    errors = []
     for d in docs:
-        if Path(d.filename).suffix.lower() not in ('.csv','.xlsx'):continue
-        raw=(folder/'uploads'/d.storage_name).read_bytes()
+        if Path(d.filename).suffix.lower() not in ('.csv', '.xlsx'):
+            continue
+        raw = (folder / 'uploads' / d.storage_name).read_bytes()
         try:
-            p=profile(raw,d.filename);tabs=p['sheets'] or ['']
+            p = profile(raw, d.filename)
+            tabs = p['sheets'] or ['']
             for tab in tabs[:12]:
-                p=profile(raw,d.filename,tab);dates=[x['name'] for x in p['columns'] if x['period']]
-                nums=[x['name'] for x in p['columns'] if x['numeric'] and not x['period'] and not re.search(r'(^id$|codigo|cnpj|cpf|matricula|cep|telefone)',normalize(x['name']))]
-                if len(dates)!=1:errors.append({'file':d.filename,'sheet':tab,'reason':'Período ausente ou ambíguo; configurar manualmente.'});continue
+                p = profile(raw, d.filename, tab)
+                primary_date, disambiguation = _select_primary_date_column(p['columns'])
+                nums = [
+                    x['name'] for x in p['columns']
+                    if x['numeric'] and not x['period']
+                    and not re.search(r'(^id$|codigo|cnpj|cpf|matricula|cep|telefone)', normalize(x['name']))
+                ]
+                if not primary_date:
+                    errors.append({'file': d.filename, 'sheet': tab, 'reason': 'Período ausente; configurar manualmente.'})
+                    continue
+                if disambiguation:
+                    errors.append({'file': d.filename, 'sheet': tab, 'kind': 'info', **disambiguation})
                 for col in nums[:8]:
-                    for op in ('soma','média'):
-                        try:out.append({'document_id':d.id,'filename':d.filename,'sheet':tab,'sha256':d.sha256,'column':col,'period_column':dates[0],**calculate(raw,d.filename,tab,dates[0],col,op)})
-                        except ValueError as exc:errors.append({'file':d.filename,'column':col,'reason':str(exc)})
-        except (ValueError,TypeError,KeyError) as exc:errors.append({'file':d.filename,'reason':str(exc)})
-    return {'series':out[:32],'issues':errors,'scope':'Estatísticas candidatas, não KPIs aprovados. Não agrega empresas nem infere denominadores. Limite 32 séries; valide unidades e significado.'}
+                    for op in ('soma', 'média'):
+                        try:
+                            out.append({
+                                'document_id': d.id,
+                                'filename': d.filename,
+                                'sheet': tab,
+                                'sha256': d.sha256,
+                                'column': col,
+                                'period_column': primary_date,
+                                **calculate(raw, d.filename, tab, primary_date, col, op),
+                            })
+                        except ValueError as exc:
+                            errors.append({'file': d.filename, 'column': col, 'reason': str(exc)})
+        except (ValueError, TypeError, KeyError) as exc:
+            errors.append({'file': d.filename, 'reason': str(exc)})
+    return {
+        'series': out[:32],
+        'issues': errors,
+        'scope': 'Estatísticas candidatas, não KPIs aprovados. Não agrega empresas nem infere denominadores. Limite 32 séries; valide unidades e significado.',
+    }

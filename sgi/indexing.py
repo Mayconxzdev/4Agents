@@ -5,6 +5,7 @@ from pathlib import Path
 from pypdf import PdfReader
 from docx import Document as Docx
 from openpyxl import load_workbook
+from pptx import Presentation
 from .evidence import break_into_passages
 
 MAX_PAGES=500
@@ -67,6 +68,28 @@ def _ocr(path):
     return result.stdout.decode('utf-8',errors='replace')
 
 
+def _extract_pptx_shape_lines(shape) -> list[str]:
+    """Recursively extract visible text from PPTX text frames, tables and grouped shapes."""
+    lines: list[str] = []
+    if getattr(shape, 'has_text_frame', False) and shape.text_frame is not None:
+        for paragraph in shape.text_frame.paragraphs:
+            text = (paragraph.text or '').strip()
+            if text:
+                lines.append(text)
+    if getattr(shape, 'has_table', False) and shape.table is not None:
+        for row in shape.table.rows:
+            row_text = ' | '.join((cell.text or '').strip() for cell in row.cells)
+            if row_text.strip(' |'):
+                lines.append(row_text)
+    if hasattr(shape, 'shapes'):
+        try:
+            for child in shape.shapes:
+                lines.extend(_extract_pptx_shape_lines(child))
+        except Exception:
+            pass
+    return lines
+
+
 def extended_index(filename, raw, use_ocr=False):
     ext=Path(filename).suffix.lower(); items=[]; issues=[]; chars=0; ocr_count=0
     def add(value, location):
@@ -117,13 +140,37 @@ def extended_index(filename, raw, use_ocr=False):
                 if not value.strip(): issues.append('OCR sem texto')
         elif ext=='.docx':
             d=Docx(io.BytesIO(raw))
+            limit_hit=False
             for n,p in enumerate(d.paragraphs,1):
-                if not add(p.text,f'parágrafo {n}'): break
-            for n,t in enumerate(d.tables,1):
-                for j,row in enumerate(t.rows,1):
-                    if not add(' | '.join(c.text for c in row.cells),f'tabela {n}, linha {j}'): break
-                if issues: break
+                if not add(p.text,f'parágrafo {n}'):
+                    limit_hit=True
+                    break
+            if not limit_hit:
+                for n,t in enumerate(d.tables,1):
+                    for j,row in enumerate(t.rows,1):
+                        if not add(' | '.join(c.text for c in row.cells),f'tabela {n}, linha {j}'):
+                            limit_hit=True
+                            break
+                    if limit_hit: break
             if d.inline_shapes: issues.append('imagens incorporadas não analisadas')
+        elif ext=='.pptx':
+            prs=Presentation(io.BytesIO(raw))
+            if len(prs.slides)>MAX_PAGES: issues.append('limite de slides')
+            for n,slide in enumerate(list(prs.slides)[:MAX_PAGES],1):
+                slide_lines=[]
+                for shape in slide.shapes:
+                    slide_lines.extend(_extract_pptx_shape_lines(shape))
+                slide_text='\n'.join(line for line in slide_lines if line.strip())
+                if slide_text and not add(slide_text,f'slide {n}'):
+                    break
+                if slide.has_notes_slide and slide.notes_slide and slide.notes_slide.notes_text_frame:
+                    notes_text='\n'.join(
+                        (p.text or '').strip()
+                        for p in slide.notes_slide.notes_text_frame.paragraphs
+                        if (p.text or '').strip()
+                    )
+                    if notes_text and not add(notes_text,f'slide {n} (notas)'):
+                        break
         elif ext=='.xlsx':
             wb=load_workbook(io.BytesIO(raw),read_only=True,data_only=True)
             try:
