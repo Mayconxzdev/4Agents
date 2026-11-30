@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block title %}Empresas{% endblock %}{% block path %}Empresas{% endblock %}
+{% block content %}<div class="eyebrow">CLIENTES E ATENDIMENTOS</div><h1>Empresas atendidas</h1><p class="lead">Cada empresa tem seus próprios documentos, avaliações, atividades, formulários e relatórios.</p>
+<div class="two-col wide-left"><section class="panel"><div class="panel-head"><h2>Seu portfólio</h2><span class="count">{{ companies|length }} empresa(s)</span></div>
+{% for c in companies %}<a class="company-line" href="/empresas/{{ c.id }}"><div class="company-avatar">{{ c.name[:1]|upper }}</div><div class="grow"><strong>{{ c.name }}</strong><small>{{ c.sector or 'Sem setor informado' }} · {{ c.cnpj or 'CNPJ opcional' }}</small></div><span>→</span></a>{% else %}<div class="empty">Cadastre sua primeira empresa ao lado.</div>{% endfor %}</section>
+<section class="panel"><h2>Nova empresa</h2><p class="subtext">Comece com o essencial. Informações insuficientes devem permanecer explícitas.</p>
+<form class="form-stack" method="post" action="/empresas"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Razão social ou nome *<input required name="name" maxlength="180" placeholder="Ex.: Indústria Horizonte"></label>
+<label>CNPJ (opcional)<input name="cnpj" maxlength="18" placeholder="00.000.000/0000-00"></label><label>Setor ou atividade<input name="sector" maxlength="180" placeholder="Ex.: manutenção industrial"></label>
+<label>Quantidade de trabalhadores<input name="headcount" type="number" min="0" placeholder="Não informado"></label><label>Descrição do estabelecimento<textarea name="description" maxlength="5000" rows="4" placeholder="Atividades, unidades, instalações e observações iniciais..."></textarea></label>
+<button class="btn primary" type="submit">Cadastrar empresa →</button></form></section></div>{% endblock %}

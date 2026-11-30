@@ -1,0 +1,93 @@
+"""Single-process durable queue for the local consultant.
+
+A claim is committed before an external call, and database side effects/cursor
+commit together. Interrupted jobs are paused on startup rather than replaying
+an uncertain paid/external call. No external publication tools exist.
+"""
+from __future__ import annotations
+from threading import Thread, Event as ThreadEvent
+from uuid import uuid4
+from sqlalchemy import select,text
+from .models import ConsultationJob, Company, Event
+from .consultation import AI_TOOLS, run_tool
+
+class JobConflict(ValueError): pass
+
+
+def lock(db):
+    db.rollback();db.execute(text('BEGIN IMMEDIATE'))
+
+
+def find(db,cid,jid):
+    job=db.get(ConsultationJob,jid)
+    if not job or job.company_id!=cid: raise JobConflict('Trabalho inexistente nesta empresa')
+    return job
+
+
+def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False):
+    token=uuid4().hex
+    with factory() as db:
+        lock(db);job=find(db,cid,jid)
+        if job.cursor!=cursor or job.cursor>=len(job.steps) or job.status in ('cancelado','executando') or (job.status=='na fila' and not queued) or (queued and job.status!='na fila'):
+            raise JobConflict('Etapa já executada, ocupada ou trabalho encerrado')
+        tool=job.steps[cursor]
+        job.run_token=token;job.status='executando';job.last_error='';job.automatic=queued;db.commit()
+    def finish(db,job,result):
+        if job.run_token!=token or job.status!='executando' or job.cursor!=cursor: raise JobConflict('Execução cancelada ou alterada; resultado descartado')
+        job.results=[*job.results,result];job.cursor+=1;job.run_token=None
+        job.status='aguardando revisão' if job.cursor==len(job.steps) else ('na fila' if queued else 'em andamento')
+        db.add(Event(company_id=cid,user_id=actor,action='executar',entity='trabalho',entity_id=jid,details=tool));db.commit()
+    try:
+        if tool in AI_TOOLS or tool in ('pesquisa','pesquisa_empresa','perfil_dados','bi_auto','normas_fontes'):
+            # Read-only computation: don't hold a SQLite write lock over the model request.
+            with factory() as db:
+                job=find(db,cid,jid)
+                if job.run_token!=token: raise JobConflict('Execução cancelada')
+                result=run_tool(db,db.get(Company,cid),job,tool,folder)
+            with factory() as db:
+                lock(db);job=find(db,cid,jid);finish(db,job,result)
+        else:
+            with factory() as db:
+                lock(db);job=find(db,cid,jid)
+                if job.run_token!=token: raise JobConflict('Execução cancelada')
+                result=run_tool(db,db.get(Company,cid),job,tool,folder);finish(db,job,result)
+        return ''
+    except Exception as exc:
+        msg=str(exc)[:700] if isinstance(exc,(ValueError,KeyError,TypeError)) else f'Falha interna ({type(exc).__name__}); consulte diagnóstico local'
+        with factory() as db:
+            lock(db);job=find(db,cid,jid)
+            if job.run_token==token:
+                job.run_token=None;job.status='pausado';job.last_error=msg
+                db.add(Event(company_id=cid,user_id=actor,action='pausar por falha',entity='trabalho',entity_id=jid,details=f'{tool}: {type(exc).__name__}'));db.commit()
+        return msg
+
+
+class Worker:
+    def __init__(self,factory,folder):
+        self.factory=factory;self.folder=folder;self.stop=ThreadEvent();self.wake=ThreadEvent();self.thread=None
+    def start(self):
+        # Local server is single-instance. No automatic replay after crash/shutdown.
+        self.stop.clear();self.wake.clear()
+        with self.factory() as db:
+            lock(db)
+            for job in db.scalars(select(ConsultationJob).where(ConsultationJob.status.in_(['na fila','executando']))):
+                job.status='pausado';job.run_token=None;job.last_error='Servidor reiniciado. Confira a última etapa e autorize a retomada; nenhuma chamada é repetida automaticamente.'
+            db.commit()
+        self.thread=Thread(target=self.loop,daemon=True,name='sgi-job-worker');self.thread.start()
+    def loop(self):
+        while not self.stop.is_set():
+            try:
+                with self.factory() as db:
+                    job=db.scalar(select(ConsultationJob).where(ConsultationJob.status=='na fila').order_by(ConsultationJob.id))
+                    item=(job.company_id,job.id,job.cursor,job.queued_by) if job else None
+                if item:
+                    try: next_step(self.factory,self.folder,*item,queued=True)
+                    except JobConflict: pass
+                    continue
+            except Exception:
+                # Keep worker alive; persistent queue is visible, no success is fabricated.
+                pass
+            self.wake.wait(.5);self.wake.clear()
+    def shutdown(self):
+        self.stop.set();self.wake.set()
+        if self.thread:self.thread.join(timeout=2)

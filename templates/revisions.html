@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block title %}Revisões documentais{% endblock %}{% block path %}{{ company.name }} / Revisões{% endblock %}
+{% block content %}<div class="eyebrow">GESTÃO DOCUMENTAL CONTROLADA</div><h1>Histórico de revisões</h1>
+<p class="lead">{{ doc.title }} · Arquivos antigos continuam disponíveis e vínculos com evidências anteriores são preservados.</p>
+<div class="two-col wide-left"><section class="panel"><div class="panel-head"><h2>Histórico imutável dos arquivos</h2><span class="count">{{ versions|length }} revisão(ões)</span></div>
+<div class="table-wrap"><table><thead><tr><th>Revisão</th><th>Arquivo</th><th>Integridade</th><th>Acesso</th></tr></thead><tbody>
+{% for d in versions %}<tr><td><strong>{{ d.edition }}</strong><small>Sequência {{ d.revision_index }} {% if d.is_current %}· atual{% else %}· substituída{% endif %}</small></td><td>{{ d.filename }}<small>{{ d.created_at.strftime('%d/%m/%Y %H:%M') }}</small></td><td><small>SHA-256: {{ d.sha256 }}</small></td><td><a href="/empresas/{{ company.id }}/documentos/{{ d.id }}/baixar">Baixar</a></td></tr>{% endfor %}
+</tbody></table></div><p class="subtext">A aplicação verifica o SHA-256 do arquivo antes de entregá-lo. O histórico é local e não constitui assinatura digital.</p></section>
+<section class="panel"><h2>Registrar nova revisão</h2>
+{% if doc.is_current %}<form class="form-stack" method="post" enctype="multipart/form-data" action="/empresas/{{ company.id }}/documentos/{{ doc.id }}/revisoes"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label>Novo arquivo *<input type="file" name="file" required accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.png,.jpg,.jpeg"><small>Máximo {{ max_mb }} MB</small></label>
+<label>Identificador da nova revisão *<input name="edition" maxlength="60" required placeholder="Ex.: 02 ou 2026-R2"></label>
+<label>Motivo da revisão *<textarea name="note" rows="4" required maxlength="1500" placeholder="O que mudou, por quê e quem solicitou?"></textarea></label>
+<button class="btn primary">Registrar nova revisão →</button></form>
+{% else %}<div class="notice">Esta revisão já foi substituída. Abra a revisão atual para anexar uma nova versão.</div><a class="btn secondary" href="/empresas/{{ company.id }}/documentos/{{ versions[0].id }}/revisoes">Abrir revisão atual</a>{% endif %}</section></div>
+<p><a href="/empresas/{{ company.id }}/documentos">← Voltar ao acervo documental</a></p>{% endblock %}

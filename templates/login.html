@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block title %}Entrar{% endblock %}{% block path %}Acesso{% endblock %}
+{% block content %}<div class="auth-wrap"><div class="eyebrow">ACESSO AO WORKSPACE</div><h1>Bom trabalho começa aqui.</h1><p class="lead">Acesse seus atendimentos, documentos, análises e entregáveis.</p>
+{% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+<form method="post" class="panel form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Usuário<input name="username" required autocomplete="username"></label><label>Senha<input type="password" name="password" required autocomplete="current-password"></label>
+<button class="btn primary" type="submit">Entrar <span>→</span></button></form></div>{% endblock %}

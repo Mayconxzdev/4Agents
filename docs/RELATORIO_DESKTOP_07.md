@@ -1,0 +1,12 @@
+# Portal SGI Desktop 0.7 — estado verificado em 24/11/2026
+
+- Aplicativo compilado, abertura e encerramento verificados em Windows. Atalho ABRIR_PORTAL.cmd atualizado; ABRIR_PORTAL_06.cmd preservado.
+- ZIP de distribuição: ENTREGA/Portal_SGI_Desktop_07_Windows_x64.zip (146723414 bytes, 839 arquivos, integridade ZIP verificada; SHA-256 F34882C395216388ACD99CE1F4FF34113334EFB6B8F53AEC170C91D586E6125F).
+- Regressão: 76 testes aprovados em 123,19 s, 1 aviso de depreciação; 10 testes finais direcionados aprovados em 4,73 s (3 já integrantes da regressão, 7 adicionais). Não foi executada uma nova regressão integral após a última alteração do verificador.
+- qa07_final_local: Vesper e Vent Rio, bases isoladas de homologação, oito etapas compostas concluídas por empresa. Cada uma: quatro capturas de site, doze capturas normativas, 36 NRs identificadas e séries simuladas conferidas. Execução total 110,60 s. Arquivos em docs/qa07_final_local. Nenhum indicador é dado operacional real.
+- qa_industrial_07: Vesper qualidade, segurança e dados tecnicamente concluídos na rodada inicial. Auditoria de conteúdo identificou mapa superficial e referência INMETRO 115:2026 não sustentada. O verificador novo detecta a divergência; não comprova exatidão factual geral. Curso Vesper pausado por ReadTimeout após 242,5 s. Não homologado. Rodada inicial da Vent Rio com IA não concluída no momento do fechamento; não contabilizada como aprovada.
+- Pesquisa pública de NRs: catálogo oficial com 36 referências e 6 PDFs recuperados. Sites: capturas públicas, não evidência de certificação nem operações internas verificadas. ISO exige autorização adequada.
+- Cursos extensos: geração por unidade com validação de esquema, testada com resposta simulada; desempenho e qualidade com modelo real ainda não homologados. Provedores de nuvem configuráveis, sem credencial externa real testada. Ollama/modelos não acompanham o ZIP.
+- Interface nativa: pesquisa empresarial, planejamento automático, revisão/acervo, critérios autorizados, verificações de auditoria, formulários e configuração IA. Os testes do executável verificaram abertura, não reexecutaram todos os cenários nele. Ainda faltam edição/versionamento abrangentes, homologação pedagógica/normativa e aceitação integral dos quatro agentes no notebook do cliente.
+
+Conclusão: versão funcional ampliada para uso assistido e demonstração. Não declarar como entrega comercial integral dos quatro agentes.

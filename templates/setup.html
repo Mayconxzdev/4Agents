@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block title %}Primeiro acesso{% endblock %}{% block path %}Configuração inicial{% endblock %}
+{% block content %}<div class="auth-wrap"><div class="eyebrow">BEM-VINDO AO PORTAL SGI</div><h1>Configure o seu espaço</h1><p class="lead">Crie a conta administradora local. Não existe senha padrão. Seus dados ficam no computador.</p>
+{% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+<form method="post" class="panel form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Usuário<input name="username" minlength="3" maxlength="40" placeholder="consultor" required autocomplete="username"></label>
+<label>Senha forte<input type="password" name="password" minlength="12" required autocomplete="new-password"><small>Mínimo 12 caracteres. Guarde-a em local seguro.</small></label>
+<button class="btn primary" type="submit">Criar meu espaço <span>→</span></button></form></div>{% endblock %}

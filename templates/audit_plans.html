@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block title %}Planos de auditoria{% endblock %}{% block path %}{{ company.name }} / Planos de auditoria{% endblock %}
+{% block content %}<div class="eyebrow">AUDITORIA INTERNA · PLANEJAMENTO E EXECUÇÃO</div><h1>Planos de auditoria</h1><p class="lead">Defina objetivo, escopo, auditor e critérios de verificação. Avaliações são registradas e encerradas exclusivamente pelo profissional responsável.</p>
+<div class="two-col wide-left"><section class="panel"><div class="panel-head"><h2>Auditorias planejadas</h2><span class="count">{{ plans|length }} plano(s)</span></div>
+{% for p in plans %}<article class="finding"><div class="record-heading"><div><strong><a href="/empresas/{{ company.id }}/auditoria/planos/{{ p.id }}">#{{ p.id }} · {{ p.title }}</a></strong><small>{{ p.auditor }} · {{ p.scheduled_for or 'Sem data' }}</small></div><span class="pill">{{ p.status }}</span></div><p>{{ p.objective }}</p><small>{{ p.scope }}</small></article>
+{% else %}<div class="empty">Sem plano de auditoria registrado.</div>{% endfor %}
+<p><a class="btn secondary" href="/empresas/{{ company.id }}/auditoria">Ver achados e ações</a></p></section>
+<section class="panel"><h2>Novo plano</h2><form method="post" class="form-stack" action="/empresas/{{ company.id }}/auditoria/planos"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<label>Nome da auditoria *<input name="title" required maxlength="200"></label><label>Objetivo *<textarea name="objective" required rows="3"></textarea></label>
+<label>Escopo: unidade, processos e limites *<textarea name="scope" required rows="3"></textarea></label>
+<label>Critérios controlados, edições e fontes<textarea name="criteria" rows="3"></textarea></label>
+<label>Auditor responsável *<input name="auditor" required maxlength="120"></label>
+<label>Data planejada<input type="date" name="scheduled_for"></label>
+<label>Perguntas de verificação *<textarea name="checklist" rows="9" required placeholder="Existe evidência de revisão de processos? | Procedimento interno PR-01\nHá registros de inspeção? | Plano interno de inspeções"></textarea>
+<small>Uma linha por verificação: pergunta | critério. Use fontes autorizadas. Até 60 verificações.</small></label>
+<button class="btn primary">Criar plano e checklist →</button></form></section></div>{% endblock %}

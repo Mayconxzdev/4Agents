@@ -1,0 +1,22 @@
+{
+  "observacao": "Links públicos conferidos via pesquisa em 23/11/2026; os arquivos PDF NÃO foram baixados nem submetidos ao sistema na sessão de execução por bloqueio de rede da máquina de testes. Não use documentos ISO protegidos sem licença.",
+  "fontes": [
+    {
+      "id": "incra_raint_2025", "nome": "INCRA - Relatório Anual de Atividades de Auditoria Interna 2025", "tipo": "PDF",
+      "url": "https://www.gov.br/incra/pt-br/acesso-a-informacao/auditorias/AUDITORIAINTERNARELATRIOANUALDEATIVIDADESEXERCCIODE2025.pdf/@@display-file/file",
+      "verificacoes": ["extração das páginas e quadros", "pesquisa de recomendações", "rastreabilidade de origem", "revisão humana sem presumir conformidade"]
+    },
+    {
+      "id": "mte_nr01_2025", "nome": "Ministério do Trabalho e Emprego - NR 01 versão oficial disponível no portal", "tipo": "PDF",
+      "url": "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/nr-01-atualizada-2025-i-1.pdf",
+      "verificacoes": ["versão e datas de vigência", "fonte oficial", "extração de seções", "nunca emitir parecer automático de aplicabilidade"]
+    },
+    {
+      "id": "anvisa_biosseguranca", "nome": "Anvisa - Biossegurança e manutenção de equipamentos em laboratório", "tipo": "PDF",
+      "url": "https://www.gov.br/anvisa/pt-br/centraisdeconteudo/publicacoes/servicosdesaude/publicacoes/modulo-1-biosseguranca-e-manutencao-de-equipamentos-em-laboratorio-de-microbiologia-clinica/@@download/file",
+      "verificacoes": ["analisar procedimentos como referência", "teste de tabelas", "treinamento exige revisão técnica e fontes autorizadas"]
+    }
+  ],
+  "amostra_csv_publica": "https://github.com/ipp-dados/analise_primeira_infancia/blob/staging_main/dados_locais/populacao/ripsa_populacao_rio.csv",
+  "licenca_ia": "Não enviar conteúdo de fontes externas para provedores de IA sem autorização e base legal/licença aplicáveis."
+}

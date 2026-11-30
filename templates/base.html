@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>{% block title %}Portal SGI{% endblock %} · Portal SGI</title>
+<link rel="stylesheet" href="/static/main.css"><script defer src="/static/main.js"></script></head>
+<body>
+<div class="shell">
+<aside class="sidebar" id="mobile-navigation">
+  <div class="brand"><div class="brandmark">S</div><div><strong>PORTAL SGI</strong><small>Consultoria inteligente</small></div></div>
+  <div class="nav-caption">ESPAÇO DE TRABALHO</div>
+  <nav aria-label="Navegação principal">
+    <a href="/" class="navitem"><span>◈</span> Visão geral</a>
+    <a href="/empresas" class="navitem"><span>▤</span> Empresas</a>
+    <a href="/configuracao" class="navitem"><span>⚙</span> Configurações</a>
+    <a href="/historico" class="navitem"><span>◷</span> Histórico</a>
+  </nav>
+  {% if company %}
+  <div class="nav-caption truncate" title="{{ company.name }}">{{ company.name }}</div>
+  <nav aria-label="Áreas da empresa">
+    <a class="navitem" href="/empresas/{{ company.id }}"><span>▧</span> Atendimento</a>
+    <a class="navitem" href="/empresas/{{ company.id }}/trabalhos"><span>✦</span> Novo trabalho / Histórico</a>
+    <a class="navitem" href="/empresas/{{ company.id }}/documentos"><span>▣</span> Documentos</a>
+    <details class="nav-advanced"><summary>Áreas de revisão</summary>
+    <a class="navitem" href="/empresas/{{ company.id }}/orquestrador"><span>✧</span> Coordenador</a>
+    <a class="navitem" href="/empresas/{{ company.id }}/criterios"><span>☷</span> Critérios e avaliações</a>
+    <a class="navitem" href="/empresas/{{ company.id }}/diagnostico"><span>◫</span> Diagnóstico</a>
+    <a class="navitem" href="/empresas/{{ company.id }}/evidencias"><span>⌕</span> Pesquisa de evidências</a>
+    <a class="navitem" href="/empresas/{{ company.id }}/nrs"><span>◇</span> Triagem de NRs</a>
+    <a class="navitem" href="/empresas/{{ company.id }}/auditoria/planos"><span>☑</span> Planos de auditoria</a>
+    <a class="navitem" href="/empresas/{{ company.id }}/auditoria"><span>✓</span> Achados e ações</a>
+    <a class="navitem" href="/empresas/{{ company.id }}/formularios"><span>⊞</span> Formulários</a>
+    <a class="navitem" href="/empresas/{{ company.id }}/indicadores"><span>▥</span> Indicadores</a>
+    <a class="navitem" href="/empresas/{{ company.id }}/cursos"><span>◉</span> Cursos</a>
+    <a class="navitem" href="/assistente/{{ company.id }}"><span>✳</span> Assistente de IA</a>
+    </details>
+  </nav>{% endif %}
+  <div class="aside-bottom"><div class="online-dot"></div><div class="aside-text">Dados armazenados localmente<small>Sem envio automático para nuvem</small></div></div>
+</aside>
+<div class="main-area">
+  <header class="topbar"><button type="button" class="mobile-brand" id="toggle-menu" aria-expanded="false" aria-controls="mobile-navigation">☰ Menu</button><div class="top-path">PORTAL SGI <span class="slash">/</span> {% block path %}Visão geral{% endblock %}</div>
+    <div class="top-actions">{% if user_id %}<form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="text-btn">Sair <span>↗</span></button></form>{% endif %}</div></header>
+  <main class="page">{% block content %}{% endblock %}</main>
+  <footer class="footer">Portal SGI · núcleo local 0.5 <span>Diagnósticos e triagens exigem revisão profissional.</span></footer>
+</div></div>
+</body></html>

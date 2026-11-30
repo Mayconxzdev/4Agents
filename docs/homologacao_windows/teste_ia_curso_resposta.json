@@ -1,0 +1,44 @@
+{
+  "title": "Treinamento Introductorio para Equipe Administrativa: Registros e Rastreabilidade",
+  "audience": "Equipe administrativa",
+  "objectives": "Conhecer os princípios básicos de registros e rastreabilidade, identificar lacunas em registros, aplicar protocolos para solicitar confirmação quando dados faltam, e entender que ausência de evidência não é prova de descumprimento.",
+  "prerequisites": "Conhecimento básico de processos administrativos e familiaridade com sistemas de registro internos.",
+  "duration_hours": 1,
+  "modules": [
+    {
+      "title": "Princípios Básicos de Registros",
+      "content": "Registros devem identificar origem, data, escopo, responsável e revisão. Quando dados faltam, registre a lacuna e solicite confirmação. A ausência de evidência não é prova de descumprimento.",
+      "source_ids": [1]
+    },
+    {
+      "title": "Exercícios Práticos de Rastreabilidade",
+      "content": "Exemplo 1: Identifique as lacunas em um registro de aprovação de documento. Exemplo 2: Simule a solicitação de confirmação para dados faltantes. Exercício: Crie um registro completo com todos os campos necessários.",
+      "source_ids": [1]
+    }
+  ],
+  "questions": [
+    {
+      "question": "Quais informações devem ser registradas em um documento para garantir rastreabilidade?",
+      "answer": "Origem, data, escopo, responsável e revisão. Quando dados faltam, registre a lacuna e solicite confirmação.",
+      "rationale": "De acordo com o material próprio fictício, registros devem identificar essas informações. A ausência de evidência não é prova de descumprimento, portanto, lacunas devem ser registradas e confirmadas.",
+      "source_ids": [1]
+    },
+    {
+      "question": "O que deve ser feito quando um registro não contiver dados necessários?",
+      "answer": "Registre a lacuna e solicite confirmação ao responsável pelo registro.",
+      "rationale": "O material próprio fictício indica que quando falta dado, registre a lacuna e solicite confirmação. A ausência de evidência não é prova de descumprimento, mas lacunas devem ser tratadas com cuidado.",
+      "source_ids": [1]
+    },
+    {
+      "question": "Por que a ausência de evidência não é considerada prova de descumprimento?",
+      "answer": "Porque a ausência de evidência não implica necessariamente que houve descumprimento, mas pode indicar lacunas que devem ser corrigidas.",
+      "rationale": "O material próprio fictício afirma que 'ausencia de evidencia nao prova descumprimento'. Isso significa que a falta de registros completos não é uma prova de que algo foi feito de forma incorreta.",
+      "source_ids": [1]
+    }
+  ],
+  "promotional_text": "Aprenda como criar registros completos e rastreáveis para garantir transparência e eficiência na equipe administrativa. Este treinamento introdutorio de 1 hora ensina princípios essenciais e exercícios práticos para aplicar imediatamente.",
+  "uncertainties": [
+    "Como identificar se uma lacuna é crítica ou não para o processo administrativo.",
+    "Quais critérios devem ser usados para solicitar confirmação em casos de dados faltantes."
+  ]
+}

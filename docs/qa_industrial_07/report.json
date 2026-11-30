@@ -1,0 +1,183 @@
+[
+  {
+    "company": "Vesper",
+    "objective": "qualidade",
+    "status": "aguardando revisão",
+    "steps": [
+      "diagnostico",
+      "matriz",
+      "processos",
+      "analise",
+      "auditoria",
+      "perfil_dados"
+    ],
+    "cursor": 6,
+    "error": "",
+    "planning_notes": null,
+    "seconds": 236.55,
+    "files": [
+      "LEIA-ME.txt",
+      "relatorio-geral.docx",
+      "resultados.json",
+      "01-diagnostico/relatorio.docx",
+      "02-matriz/relatorio.docx",
+      "03-processos/relatorio.docx",
+      "04-analise/relatorio.docx",
+      "05-auditoria/relatorio.docx",
+      "06-perfil_dados/relatorio.docx",
+      "05-auditoria/checklist-auditoria.xlsx"
+    ]
+  },
+  {
+    "company": "Vesper",
+    "objective": "seguranca",
+    "status": "aguardando revisão",
+    "steps": [
+      "pesquisa",
+      "nrs"
+    ],
+    "cursor": 2,
+    "error": "",
+    "planning_notes": null,
+    "seconds": 4.69,
+    "files": [
+      "LEIA-ME.txt",
+      "relatorio-geral.docx",
+      "resultados.json",
+      "01-pesquisa/relatorio.docx",
+      "02-nrs/relatorio.docx",
+      "02-nrs/matriz-nrs.xlsx"
+    ]
+  },
+  {
+    "company": "Vesper",
+    "objective": "dados",
+    "status": "aguardando revisão",
+    "steps": [
+      "diagnostico",
+      "perfil_dados",
+      "bi_auto"
+    ],
+    "cursor": 3,
+    "error": "",
+    "planning_notes": null,
+    "seconds": 0.52,
+    "files": [
+      "LEIA-ME.txt",
+      "relatorio-geral.docx",
+      "resultados.json",
+      "01-diagnostico/relatorio.docx",
+      "02-perfil_dados/relatorio.docx",
+      "03-bi_auto/relatorio.docx",
+      "03-bi_auto/estatisticas.xlsx",
+      "03-bi_auto/serie-01.xlsx",
+      "03-bi_auto/serie-02.xlsx",
+      "03-bi_auto/serie-03.xlsx",
+      "03-bi_auto/serie-04.xlsx"
+    ]
+  },
+  {
+    "company": "Vesper",
+    "objective": "treinamento",
+    "status": "pausado",
+    "steps": [
+      "curso"
+    ],
+    "cursor": 0,
+    "error": "IA não concluiu: ollama-local: ReadTimeout",
+    "planning_notes": null,
+    "seconds": 242.5
+  },
+  {
+    "company": "Vent Rio",
+    "objective": "qualidade",
+    "status": "aguardando revisão",
+    "steps": [
+      "diagnostico",
+      "matriz",
+      "processos",
+      "analise",
+      "auditoria",
+      "perfil_dados",
+      "formulario"
+    ],
+    "cursor": 7,
+    "error": "",
+    "planning_notes": null,
+    "seconds": 317.47,
+    "files": [
+      "LEIA-ME.txt",
+      "relatorio-geral.docx",
+      "resultados.json",
+      "01-diagnostico/relatorio.docx",
+      "02-matriz/relatorio.docx",
+      "03-processos/relatorio.docx",
+      "04-analise/relatorio.docx",
+      "05-auditoria/relatorio.docx",
+      "06-perfil_dados/relatorio.docx",
+      "07-formulario/relatorio.docx",
+      "05-auditoria/checklist-auditoria.xlsx",
+      "07-formulario/formulario-preenchivel.docx"
+    ]
+  },
+  {
+    "company": "Vent Rio",
+    "objective": "seguranca",
+    "status": "aguardando revisão",
+    "steps": [
+      "pesquisa",
+      "nrs"
+    ],
+    "cursor": 2,
+    "error": "",
+    "planning_notes": null,
+    "seconds": 4.06,
+    "files": [
+      "LEIA-ME.txt",
+      "relatorio-geral.docx",
+      "resultados.json",
+      "01-pesquisa/relatorio.docx",
+      "02-nrs/relatorio.docx",
+      "02-nrs/matriz-nrs.xlsx"
+    ]
+  },
+  {
+    "company": "Vent Rio",
+    "objective": "dados",
+    "status": "aguardando revisão",
+    "steps": [
+      "diagnostico",
+      "perfil_dados",
+      "bi_auto"
+    ],
+    "cursor": 3,
+    "error": "",
+    "planning_notes": null,
+    "seconds": 0.51,
+    "files": [
+      "LEIA-ME.txt",
+      "relatorio-geral.docx",
+      "resultados.json",
+      "01-diagnostico/relatorio.docx",
+      "02-perfil_dados/relatorio.docx",
+      "03-bi_auto/relatorio.docx",
+      "03-bi_auto/estatisticas.xlsx",
+      "03-bi_auto/serie-01.xlsx",
+      "03-bi_auto/serie-02.xlsx",
+      "03-bi_auto/serie-03.xlsx",
+      "03-bi_auto/serie-04.xlsx"
+    ]
+  },
+  {
+    "company": "Vent Rio",
+    "objective": "treinamento",
+    "status": "pausado",
+    "steps": [
+      "curso"
+    ],
+    "cursor": 0,
+    "error": "IA não concluiu: ollama-local: ReadTimeout",
+    "planning_notes": null,
+    "seconds": 241.99
+  }
+]

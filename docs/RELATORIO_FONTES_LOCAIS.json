@@ -1,0 +1,47 @@
+{
+  "resultado": [
+    {
+      "id": "incra_raint_2025",
+      "url": "https://www.gov.br/incra/pt-br/acesso-a-informacao/auditorias/AUDITORIAINTERNARELATRIOANUALDEATIVIDADESEXERCCIODE2025.pdf/@@display-file/file",
+      "status": "baixado",
+      "sha256": "47f2d4890fdd54a3a05dc1c9f0c77250fc09f8a56776a1a8531154df268c22e0",
+      "bytes": 139372,
+      "trechos_indexados": 43,
+      "indice_status": "indexado por página",
+      "amostra_de_localizacoes": [
+        "página 1",
+        "página 2"
+      ]
+    },
+    {
+      "id": "mte_nr01_2025",
+      "url": "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/nr-01-atualizada-2025-i-1.pdf",
+      "status": "baixado",
+      "sha256": "43021891bbec045ec5642eb512ca52a87a3df42edec1abb24cd923b84a4fef5a",
+      "bytes": 384321,
+      "trechos_indexados": 62,
+      "indice_status": "indexado por página",
+      "amostra_de_localizacoes": [
+        "página 1",
+        "página 2",
+        "página 3"
+      ]
+    },
+    {
+      "id": "anvisa_biosseguranca",
+      "url": "https://www.gov.br/anvisa/pt-br/centraisdeconteudo/publicacoes/servicosdesaude/publicacoes/modulo-1-biosseguranca-e-manutencao-de-equipamentos-em-laboratorio-de-microbiologia-clinica/@@download/file",
+      "status": "baixado",
+      "sha256": "0c61b1c138d30f0d28ae984de2e2bc17f01062294233cfdf1dd0cdb48cea8ca5",
+      "bytes": 1985302,
+      "trechos_indexados": 111,
+      "indice_status": "parcial: limite de extração",
+      "amostra_de_localizacoes": [
+        "página 1",
+        "página 3",
+        "página 4",
+        "página 5"
+      ]
+    }
+  ],
+  "ressalva": "Indexação não garante correspondência com norma nem conferência de tabelas; verificar manualmente."
+}

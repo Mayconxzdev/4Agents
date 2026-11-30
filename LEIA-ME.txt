@@ -1,0 +1,5 @@
+﻿PORTAL SGI - DESKTOP
+Abra ABRIR_PORTAL.cmd para iniciar a interface nativa sem senha.
+A versao anterior foi preservada em ENTREGA e no atalho ABRIR_PORTAL_WEB_LEGADO.cmd.
+Veja docs\PORTAL_NATIVE_LEIA-ME.txt e docs\RELATORIO_NATIVE.md.
+Nao apague os dados em %USERPROFILE%\.portal_sgi.

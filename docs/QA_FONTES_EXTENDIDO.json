@@ -1,0 +1,17 @@
+[
+  {
+    "arquivo": "anvisa_biosseguranca.pdf",
+    "paginas": 48,
+    "resultado_resumo": "{'status': 'parcial', 'issues': ['página 2 escassa; OCR pendente', 'página 8 escassa; OCR pendente', 'página 47 escassa; OCR pendente'], 'passages': 111, 'ocr_pages': 0, 'characters': 93015}"
+  },
+  {
+    "arquivo": "incra_raint_2025.pdf",
+    "paginas": 11,
+    "resultado_resumo": "{'status': 'indexado', 'issues': [], 'passages': 43, 'ocr_pages': 0, 'characters': 40446}"
+  },
+  {
+    "arquivo": "mte_nr01_2025.pdf",
+    "paginas": 21,
+    "resultado_resumo": "{'status': 'indexado', 'issues': [], 'passages': 62, 'ocr_pages': 0, 'characters': 53282}"
+  }
+]

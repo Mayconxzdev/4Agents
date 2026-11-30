@@ -1,0 +1,11 @@
+{
+  "status": "parcial",
+  "issues": [
+    "página 2 sem texto",
+    "página 8 sem texto",
+    "página 47 sem texto"
+  ],
+  "passages": 111,
+  "ocr_pages": 3,
+  "characters": 93015
+}

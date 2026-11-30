@@ -1,0 +1,32 @@
+PORTAL SGI DESKTOP — Guia rápido
+
+1. Extraia a pasta completa. Abra PortalSGI.exe. Não separe a pasta _internal.
+2. A janela nativa abre diretamente, sem conta, senha, navegador ou servidor HTTP.
+3. Em + Empresa, pesquise nome ou CNPJ. Confira a filial e complemente o contexto.
+4. Escolha um dos quatro objetivos na Visão geral.
+5. Descreva o que quer receber e adicione os documentos. O OCR é local.
+6. Se necessário, autorize IA local e configure as opções específicas do trabalho.
+7. Execute, acompanhe o progresso e baixe o ZIP de materiais para revisão.
+
+Cadastro: Fichário (busca por nome), Data Stone (alternativa) e BrasilAPI (consulta cadastral).
+Dados públicos de terceiros, não certidões da Receita. A busca transmite apenas a consulta
+informada, e não documentos nem dados internos. Confira a fonte e a situação cadastral.
+Fonte Data Stone: https://www.datastone.com.br/consulta
+Fichário: https://fichario.app/api
+BrasilAPI: https://brasilapi.com.br/docs
+
+IA: o Portal tenta detectar modelos do Ollama que já estejam instalados. O Ollama e
+os modelos não acompanham o executável. Se não houver IA, cadastro, OCR, diagnóstico
+básico, triagem de NRs, auditoria básica e cálculos continuam disponíveis.
+Para redação de cursos, procedimentos e formulários, autorize as fontes e disponibilize
+um modelo local compatível. A qualidade e a velocidade dependem do modelo e do hardware.
+Não há envio automático para nuvem nem download automático de modelos.
+
+Dados: %USERPROFILE%\.portal_sgi. Sem senha do aplicativo, a segurança depende
+da conta Windows e das permissões locais. Evite contas Windows compartilhadas.
+Não apague a pasta de dados; salve backups em Configurações.
+
+Todos os resultados são rascunhos para revisão. O Portal não substitui
+avaliação profissional de ISO/SST e não inclui cópia integral de normas ISO.
+A pesquisa normativa é restrita a fontes selecionadas; não há cobertura legal
+universal, BI arbitrário ou garantia de qualidade pedagógica de cursos longos.

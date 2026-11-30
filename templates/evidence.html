@@ -1,0 +1,10 @@
+{% extends 'base.html' %}{% block title %}Pesquisa de evidências{% endblock %}{% block path %}{{ company.name }} / Evidências{% endblock %}
+{% block content %}<div class="eyebrow">RASTREABILIDADE DE FONTE</div><h1>Pesquisa de evidências</h1>
+<p class="lead">Pesquise trechos do acervo atual. Os resultados mostram arquivo, localização, edição e hash SHA-256; apenas documentos desta empresa são consultados.</p>
+<section class="panel"><form method="get" class="search-form"><label for="query">Termos encontrados no mesmo trecho</label><input id="query" name="q" value="{{ q }}" maxlength="150" placeholder="Ex.: registros de manutenção" required><button class="btn primary" type="submit">Pesquisar</button></form>
+<p>{{ total }} trecho(s) indexado(s). Revisões substituídas não aparecem na pesquisa.</p>
+<form method="post" action="/empresas/{{ company.id }}/evidencias/reindexar"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="btn secondary">Indexar documentos antigos ainda não processados</button></form></section>
+{% if q %}<section class="panel"><h2>{{ results|length }} resultado(s) para “{{ q }}”</h2>
+{% for r in results %}<article class="panel" style="margin:12px 0"><h3>{{ r.title }}</h3><p><strong>{{ r.location }}</strong> · Edição {{ r.edition }} · {{ r.confidentiality }}</p><p>{{ r.snippet }}</p><small>SHA-256: {{ r.sha256 }}</small><p><a href="/empresas/{{ company.id }}/documentos/{{ r.document_id }}/baixar">Baixar arquivo e conferir o trecho</a></p></article>
+{% else %}<p>Nenhum trecho localizado. Isso não prova ausência da informação ou descumprimento de requisito.</p>{% endfor %}</section>{% endif %}
+<div class="notice">ⓘ A pesquisa é lexical, não semântica: não interpreta conformidade, não substitui OCR nem a revisão do documento original. O envio inicial indexa até 60 páginas. Use Indexação ampliada no documento para ampliar a cobertura e OCR local.</div>{% endblock %}

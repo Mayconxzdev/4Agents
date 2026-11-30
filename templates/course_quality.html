@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block title %}Qualidade do material{% endblock %}{% block path %}{{ company.name }} / Cursos / Verificação{% endblock %}
+{% block content %}<div class="eyebrow">CRITÉRIOS OBJETIVOS PARA REVISÃO</div><h1>Verificação de qualidade do curso</h1>
+<p class="lead">{{ course.title }} — {{ quality.state }}</p><section class="panel"><h2>{{ quality.passed }} de {{ quality.total }} critérios estruturais atendidos</h2>
+<div class="table-wrap"><table><thead><tr><th>Verificação</th><th>Estado</th><th>Próxima ação</th></tr></thead><tbody>
+{% for check in quality.checks %}<tr><td>{{ check.label }}</td><td>{{ 'Informações cadastradas' if check.passed else 'Pendente' }}</td><td>{{ check.action }}</td></tr>{% endfor %}
+</tbody></table></div></section><div class="notice">ⓘ {{ quality.disclaimer }}</div>
+<p><a class="btn secondary" href="/empresas/{{ company.id }}/cursos">Voltar aos cursos</a></p>
+{% endblock %}
