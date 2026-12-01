@@ -212,19 +212,22 @@ def test_update_company_website_and_cloud_presets(tmp_path):
         res = s.update_company_website(cid, 'https://example.com/')
         assert res == 'https://example.com/'
 
+        from sgi.adaptive_ai import CLOUD_PRESETS
+
         presets = s.cloud_providers()
         names = [p['name'] for p in presets]
-        assert names == ['Gemini', 'Groq', 'OpenAI', 'OpenRouter']
+        assert names == [p['name'] for p in CLOUD_PRESETS]
+        assert {'Google Gemini', 'OpenAI', 'Anthropic (Claude)', 'Groq', 'OpenRouter', 'DeepSeek'} <= set(names)
         for p in presets:
             assert p['base_url'].startswith('https://')
-            assert p['default_model'] in p['models']
+            assert 'default_model' not in p and 'models' not in p
 
         with pytest.raises(ValueError):
-            s.test_cloud_connection('https://unknown.example/v1', 'model-x', 'sk-test')
+            s.test_cloud_connection('http://unknown.example/v1', 'model-x', 'sk-test')
         with pytest.raises(ValueError):
             s.test_cloud_connection('https://api.openai.com/v1', 'bad model name!', 'sk-test')
         with pytest.raises(ValueError):
-            s.test_cloud_connection('https://api.openai.com/v1', 'gpt-4.1-mini', '')
+            s.test_cloud_connection('https://api.openai.com/v1', 'gpt-5', '')
     finally:
         s.close()
 

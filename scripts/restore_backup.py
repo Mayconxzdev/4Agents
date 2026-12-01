@@ -13,10 +13,15 @@ import re
 import shutil
 import socket
 import sqlite3
+import sys
 import tempfile
 import zipfile
+from hashlib import sha256
+if __package__ in (None, ''):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from sgi.documents import ALLOWED_EXTENSIONS, MAX_UPLOAD
 
-ALLOWED = re.compile(r"uploads/[0-9a-f]{32}\.(pdf|docx|txt|md|csv|xlsx|png|jpg|jpeg)$")
+ALLOWED = re.compile(r'uploads/[0-9a-f]{32}(?:' + '|'.join(map(re.escape, sorted(ALLOWED_EXTENSIONS))) + r')$')
 MAX_BACKUP_UNCOMPRESSED = 2 * 1024**3
 
 
@@ -41,7 +46,8 @@ def restore(archive:Path,folder:Path, confirm:bool=False, check_server:bool=True
             name=entry.filename
             if name not in ("portal_sgi.sqlite3", "LEIA_ME.txt") and not ALLOWED.fullmatch(name):
                 raise ValueError(f"Caminho inesperado no backup: {name}")
-            if entry.file_size>MAX_BACKUP_UNCOMPRESSED: raise ValueError("Arquivo grande demais")
+            if entry.file_size>(MAX_UPLOAD if name.startswith('uploads/') else MAX_BACKUP_UNCOMPRESSED):
+                raise ValueError("Arquivo grande demais")
         if sum(e.file_size for e in entries)>MAX_BACKUP_UNCOMPRESSED:
             raise ValueError("Backup grande demais; restauração interrompida")
         with tempfile.TemporaryDirectory() as temp:
@@ -60,6 +66,12 @@ def restore(archive:Path,folder:Path, confirm:bool=False, check_server:bool=True
                 expected={'users','companies','documents','requirements','events'}
                 tables={row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                 if not expected.issubset(tables): raise ValueError("Não é um banco Portal SGI válido")
+                for name, digest in db.execute('SELECT DISTINCT storage_name, sha256 FROM documents'):
+                    if not ALLOWED.fullmatch('uploads/' + name):
+                        raise ValueError('Nome de anexo inválido no banco de backup')
+                    attachment = staging / 'uploads' / name
+                    if not attachment.is_file() or sha256(attachment.read_bytes()).hexdigest() != digest:
+                        raise ValueError('Backup incompleto ou com anexo alterado')
             folder.mkdir(parents=True,exist_ok=True)
             # Old files are preserved in a recovery snapshot on the same volume.
             recovery=folder/f"before_restore_{datetime.now().strftime('%Y%m%d_%H%M%S')}"

@@ -1192,17 +1192,15 @@ def create_app(data_dir: str | Path | None = None, testing: bool = False) -> Fas
     def configure_ollama(request:Request,model:str=Form(''),db:Session=Depends(db_conn),user:User=Depends(auth)):
         if environment_override():raise HTTPException(409,'Configuração por ambiente tem precedência')
         try:
-            with httpx.Client(timeout=5,follow_redirects=False,trust_env=False) as client:
-                response=client.get('http://127.0.0.1:11434/api/tags');response.raise_for_status()
-                records=response.json()['models']
-            models=[m['name'] for m in records if isinstance(m.get('name'),str) and len(m['name'])<=150 and not m['name'].endswith('-cloud') and ':cloud' not in m['name']]
-            if not models:raise ValueError('Nenhum modelo local instalado')
+            from .adaptive_ai import model_inventory
+            models=[m['name'] for m in model_inventory() if m['role']=='texto' and m['fits']]
+            if not models:raise ValueError('Nenhum modelo de texto local compatível instalado')
             if not model:
                 return render(request,'ollama_models.html',models=models,error='')
             if model not in models:raise ValueError('Modelo não instalado localmente')
             existing=load_provider_settings(folder)
             candidate={'name':'ollama-local','base_url':'http://127.0.0.1:11434/v1','model':model,'key_env':'SGI_LOCAL_API_KEY','local':True,'api_style':'ollama'}
-            updated=[p for p in existing if p['name']!='ollama-local']+[candidate];configured_providers(explicit=updated);save_provider_settings(folder,updated)
+            updated=[p for p in existing if p['name']!='ollama-local' and not p.get('discovered')]+[candidate];configured_providers(explicit=updated);save_provider_settings(folder,updated)
             event(db,user,None,'configurar','provedor IA',None,'ollama-local');db.commit();return go('/configuracao')
         except (httpx.HTTPError,ValueError,KeyError,TypeError,OSError) as exc:
             return render(request,'ollama_models.html',models=[],error='Não foi possível detectar/configurar Ollama local: '+(str(exc)[:300] if isinstance(exc,ValueError) else type(exc).__name__))

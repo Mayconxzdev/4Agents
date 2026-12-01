@@ -1,6 +1,7 @@
 """Extração local e geração de entregáveis corporativos. Sem IA e sem publicação externa."""
 from __future__ import annotations
-from io import BytesIO
+import csv
+from io import BytesIO, StringIO
 from pathlib import Path
 import re
 from xml.sax.saxutils import escape
@@ -25,6 +26,193 @@ MIME_PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presen
 MIME_PDF = "application/pdf"
 
 
+def _clean_md_cell(value) -> str:
+    if value is None:
+        return ""
+    text = re.sub(r"[\r\n\t]+", " ", str(value))
+    text = " ".join(text.split())
+    return text.replace("|", "\\|")
+
+
+def _normalize_table_rows(rows) -> list[list[str]]:
+    cleaned: list[list[str]] = []
+    for row in rows or []:
+        cells = [_clean_md_cell(c) for c in row]
+        if any(cells):
+            cleaned.append(cells)
+    if not cleaned:
+        return []
+    last_nonempty = 0
+    for row in cleaned:
+        for idx, cell in enumerate(row):
+            if cell:
+                last_nonempty = max(last_nonempty, idx + 1)
+    if last_nonempty <= 0:
+        return []
+    return [
+        [row[i] if i < len(row) else "" for i in range(last_nonempty)]
+        for row in cleaned
+    ]
+
+
+def format_markdown_table(rows) -> str:
+    """Format a 2D sequence of cells as clean GitHub-style Markdown table."""
+    norm = _normalize_table_rows(rows)
+    if not norm:
+        return ""
+    ncols = len(norm[0])
+    header = "| " + " | ".join(norm[0]) + " |"
+    separator = "| " + " | ".join("---" for _ in range(ncols)) + " |"
+    lines = [header, separator]
+    for row in norm[1:]:
+        lines.append("| " + " | ".join(row) + " |")
+    return "\n".join(lines)
+
+
+def iter_markdown_table_chunks(rows, *, max_chars: int = 950) -> list[str]:
+    """Split large tables into valid Markdown table chunks, repeating header + separator."""
+    norm = _normalize_table_rows(rows)
+    if not norm:
+        return []
+    ncols = len(norm[0])
+    header = "| " + " | ".join(norm[0]) + " |"
+    separator = "| " + " | ".join("---" for _ in range(ncols)) + " |"
+    head_block = f"{header}\n{separator}"
+    if len(norm) == 1:
+        return [head_block]
+
+    chunks: list[str] = []
+    current_lines = [header, separator]
+    current_len = len(head_block)
+    for row in norm[1:]:
+        line = "| " + " | ".join(row) + " |"
+        if len(current_lines) > 2 and current_len + 1 + len(line) > max_chars:
+            chunks.append("\n".join(current_lines))
+            current_lines = [header, separator, line]
+            current_len = len(head_block) + 1 + len(line)
+        else:
+            current_lines.append(line)
+            current_len += 1 + len(line)
+    if len(current_lines) > 2:
+        chunks.append("\n".join(current_lines))
+    return chunks
+
+
+def parse_csv_rows(raw: bytes) -> list[list[str]]:
+    text = raw.decode("utf-8-sig", errors="replace")
+    sample = text[:8192]
+    try:
+        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel
+    return list(csv.reader(StringIO(text), dialect))
+
+
+def _split_layout_columns(line: str) -> list[str]:
+    stripped = line.strip()
+    if not stripped:
+        return []
+    if "\t" in stripped:
+        parts = [p.strip() for p in stripped.split("\t")]
+        if len([p for p in parts if p]) >= 2:
+            return parts
+    if re.search(r"\s{3,}", stripped):
+        return [p.strip() for p in re.split(r"\s{3,}", stripped)]
+    if re.search(r"\s{2,}", stripped):
+        return [p.strip() for p in re.split(r"\s{2,}", stripped)]
+    return [stripped]
+
+
+def _is_tabular_candidate(line: str) -> list[str] | None:
+    stripped = line.strip()
+    if not stripped:
+        return None
+    if "\t" in stripped or re.search(r"\s{3,}", stripped):
+        cols = _split_layout_columns(stripped)
+        return cols if len(cols) >= 2 else None
+    if re.search(r"\s{2,}", stripped):
+        cols = [p.strip() for p in re.split(r"\s{2,}", stripped)]
+        if len(cols) >= 2 and all(len(c) <= 60 for c in cols):
+            return cols
+    return None
+
+
+def _align_sparse_table_rows(raw_lines: list[str], split_rows: list[list[str]]) -> list[list[str]]:
+    counts = [len(r) for r in split_rows]
+    if len(set(counts)) == 1:
+        return split_rows
+    # Align by column start offsets from the widest/header row when inner cells may be blank.
+    ref_idx = max(range(len(split_rows)), key=lambda i: len(split_rows[i]))
+    ref_line = raw_lines[ref_idx].rstrip()
+    spans = [m.start() for m in re.finditer(r"\S+(?: \S+)*", ref_line)]
+    if len(spans) < 2:
+        return split_rows
+    aligned: list[list[str]] = []
+    for line in raw_lines:
+        row_cells = [""] * len(spans)
+        for m in re.finditer(r"\S+(?: \S+)*", line.rstrip()):
+            pos = m.start()
+            col = 0
+            for idx, start in enumerate(spans):
+                if pos >= max(0, start - 2):
+                    col = idx
+            row_cells[col] = (row_cells[col] + " " + m.group()).strip()
+        aligned.append(row_cells)
+    return aligned
+
+
+def format_layout_text_with_markdown_tables(text: str) -> str:
+    """Convert aligned multi-column blocks from PDF layout extraction into Markdown tables."""
+    if not text or not text.strip():
+        return ""
+    lines = text.splitlines()
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        cols = _is_tabular_candidate(lines[i])
+        if cols is not None:
+            j = i
+            run_raw: list[str] = []
+            run_cols: list[list[str]] = []
+            while j < len(lines):
+                c = _is_tabular_candidate(lines[j])
+                if c is None:
+                    break
+                run_raw.append(lines[j])
+                run_cols.append(c)
+                j += 1
+            if len(run_cols) >= 2:
+                aligned = _align_sparse_table_rows(run_raw, run_cols)
+                md = format_markdown_table(aligned)
+                if md:
+                    out.append(md)
+                    i = j
+                    continue
+        cleaned = " ".join(lines[i].split())
+        if cleaned:
+            out.append(cleaned)
+        i += 1
+    return "\n".join(out)
+
+
+def extract_pdf_page_markdown(page) -> str:
+    """Extract PDF page text preserving tables as Markdown when layout spacing is present."""
+    layout_text = ""
+    try:
+        layout_text = page.extract_text(extraction_mode="layout") or ""
+    except Exception:
+        layout_text = ""
+    if layout_text.strip():
+        formatted = format_layout_text_with_markdown_tables(layout_text)
+        if formatted.strip():
+            return formatted
+    try:
+        raw_text = page.extract_text() or ""
+    except Exception:
+        raw_text = ""
+    return format_layout_text_with_markdown_tables(raw_text)
+
+
 def extract_content(filename: str, content: bytes) -> tuple[str, str]:
     """(text,status) stored locally; bounded output for memory safety."""
     ext = Path(filename).suffix.lower()
@@ -33,7 +221,7 @@ def extract_content(filename: str, content: bytes) -> tuple[str, str]:
     try:
         if ext == ".pdf":
             reader = PdfReader(BytesIO(content))
-            text = "\n".join((p.extract_text() or "") for p in reader.pages[:60])
+            text = "\n\n".join(filter(None, (extract_pdf_page_markdown(p) for p in reader.pages[:60])))
             if not text.strip():
                 return "", "PDF sem texto: requer OCR"
             if len(reader.pages) > 60 or len(text) > 200000:
@@ -41,9 +229,12 @@ def extract_content(filename: str, content: bytes) -> tuple[str, str]:
             return text, "extraído"
         if ext == ".docx":
             doc = Docx(BytesIO(content))
-            text = "\n".join(p.text for p in doc.paragraphs)
-            for table in doc.tables:
-                text += "\n" + "\n".join(" | ".join(c.text for c in row.cells) for row in table.rows)
+            parts = [p.text for p in doc.paragraphs if p.text.strip()]
+            for idx, table in enumerate(doc.tables, 1):
+                md = format_markdown_table([[c.text for c in row.cells] for row in table.rows])
+                if md:
+                    parts.append(f"Tabela {idx}:\n{md}")
+            text = "\n\n".join(parts)
             return text[:200000], "extraído"
         if ext == ".pptx":
             prs = Presentation(BytesIO(content))
@@ -56,8 +247,9 @@ def extract_content(filename: str, content: bytes) -> tuple[str, str]:
                             if p.text.strip():
                                 lines.append(p.text.strip())
                     if getattr(shape, "has_table", False) and shape.table:
-                        for row in shape.table.rows:
-                            lines.append(" | ".join((c.text or "").strip() for c in row.cells))
+                        md = format_markdown_table([[c.text or "" for c in row.cells] for row in shape.table.rows])
+                        if md:
+                            lines.append(md)
                 if slide.has_notes_slide and slide.notes_slide and slide.notes_slide.notes_text_frame:
                     notes = "\n".join(p.text.strip() for p in slide.notes_slide.notes_text_frame.paragraphs if p.text.strip())
                     if notes:
@@ -66,19 +258,31 @@ def extract_content(filename: str, content: bytes) -> tuple[str, str]:
                     break
             text = "\n".join(lines)[:200000]
             return (text, "extraído") if text.strip() else ("", "apresentação sem texto")
-        if ext in (".txt", ".md", ".csv"):
+        if ext == ".csv":
+            rows = parse_csv_rows(content[:200000])
+            md = format_markdown_table(rows)
+            if md:
+                return md[:200000], "extraído"
+            return content.decode("utf-8-sig", errors="replace")[:200000], "extraído"
+        if ext in (".txt", ".md"):
             return content.decode("utf-8-sig", errors="replace")[:200000], "extraído"
         if ext == ".xlsx":
             wb = load_workbook(BytesIO(content), read_only=True, data_only=True)
-            lines = []
-            for ws in wb.worksheets[:12]:
-                lines.append(f"PLANILHA: {ws.title}")
-                for row in ws.iter_rows(max_row=1200, max_col=40, values_only=True):
-                    lines.append(" | ".join("" if c is None else str(c) for c in row))
-                    if sum(len(s) for s in lines) > 200000:
-                        break
-            wb.close()
-            return "\n".join(lines)[:200000], "extraído"
+            blocks = []
+            total = 0
+            try:
+                for ws in wb.worksheets[:12]:
+                    rows = list(ws.iter_rows(max_row=1200, max_col=40, values_only=True))
+                    md = format_markdown_table(rows)
+                    if md:
+                        block = f"PLANILHA: {ws.title}\n{md}"
+                        blocks.append(block)
+                        total += len(block)
+                        if total > 200000:
+                            break
+            finally:
+                wb.close()
+            return "\n\n".join(blocks)[:200000], "extraído"
     except Exception as exc:
         return "", f"falha na extração: {type(exc).__name__}"
     return "", "não suportado"

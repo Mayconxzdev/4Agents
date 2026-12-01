@@ -120,6 +120,27 @@ def profile_for_schema(schema: type, options: dict[str, Any] | None = None) -> T
     )
 
 
+def order_providers(providers, profile):
+    """Honor configured/pinned providers and rank discovered Ollama models per task."""
+    def priority(provider):
+        if not provider['local']:
+            return (2, 0.0, 0, 0, 0)
+        if provider.get('preferred'):
+            return (0, 0.0, 0, 0, 0)
+        if not provider.get('discovered'):
+            return (0, 1.0, 0, 0, 0)
+        size = int(provider.get('size') or 0)
+        rank_score = float(provider.get('rank_score') or 0.0)
+        if profile.kind == 'planning':
+            return (1, float(size), -rank_score, 0, 0)
+        capabilities = set(provider.get('capabilities') or [])
+        cap_count = len(capabilities & {'tools', 'thinking', 'vision'})
+        ctx = int(provider.get('context_length') or 0)
+        return (1, -rank_score, -cap_count, -ctx, -size)
+
+    return sorted(providers, key=priority)
+
+
 def _notify(
     on_progress: Callable[[str, int, str], Any] | None,
     stage: str,
@@ -143,13 +164,7 @@ def _check_cancelled(is_cancelled: Callable[[], bool] | None) -> None:
 def _format_error(exc: BaseException) -> str:
     if isinstance(exc, httpx.HTTPStatusError):
         code = exc.response.status_code if exc.response is not None else 0
-        body = ""
-        if exc.response is not None:
-            try:
-                body = exc.response.text.strip().replace("\n", " ")[:180]
-            except Exception:
-                body = ""
-        return f"HTTP {code}: {body}" if body else f"HTTP {code}: {exc}"
+        return f"HTTP {code} recebido do provedor"
     if isinstance(exc, ValidationError):
         errs = exc.errors()
         if errs:
@@ -212,6 +227,10 @@ def _stream_ollama(
     is_cancelled: Callable[[], bool] | None,
     on_progress: Callable[[str, int, str], Any] | None,
 ) -> str:
+    from .adaptive_ai import cloud_ollama_model, ensure_local_ollama_tag
+    if cloud_ollama_model({'name': provider['model']}):
+        raise ValueError('Modelo remoto do Ollama bloqueado no modo local.')
+    ensure_local_ollama_tag(client, provider['model'], provider['base_url'])
     endpoint = provider["base_url"].rstrip("/").removesuffix("/v1") + "/api/chat"
     body = {
         "model": provider["model"],
@@ -228,65 +247,86 @@ def _stream_ollama(
     }
     headers = {"Authorization": "Bearer " + key}
     _check_cancelled(is_cancelled)
-    _notify(on_progress, "conectando", 15, provider["name"])
+    _notify(on_progress, "conectando", 15, provider['model'] if provider.get('discovered') else provider['name'])
 
-    if not profile.stream:
-        response = client.post(endpoint, headers=headers, json=body)
-        response.raise_for_status()
-        _check_cancelled(is_cancelled)
-        answer = response.json()
-        if answer.get("done_reason") == "length":
-            raise ValueError("O modelo atingiu seu limite de geração")
-        raw = answer["message"]["content"]
-        if not isinstance(raw, str) or len(raw) > MAX_OUTPUT_CHARS:
-            raise ValueError("Resposta inválida ou excessiva")
-        return raw
-
-    parts: list[str] = []
-    total_chars = 0
-    done_reason = None
-    last_report_at = 0.0
-    last_report_chars = 0
-
-    with client.stream("POST", endpoint, headers=headers, json=body) as response:
-        if response.status_code >= 400:
-            try:
-                response.read()
-            except Exception:
-                pass
+    def _run_ollama_once(req_body: dict[str, Any]) -> tuple[str | None, bool]:
+        if not profile.stream:
+            response = client.post(endpoint, headers=headers, json=req_body)
+            if response.status_code == 400 and "think" in req_body and "think" in (response.text or "").lower():
+                return None, True
             response.raise_for_status()
-        for line in response.iter_lines():
             _check_cancelled(is_cancelled)
-            text = line.strip()
-            if not text:
-                continue
-            chunk = json.loads(text)
-            if chunk.get("error"):
-                raise ValueError(f"Erro do Ollama: {chunk['error']}")
-            piece = chunk.get("message", {}).get("content")
-            if isinstance(piece, str) and piece:
-                parts.append(piece)
-                total_chars += len(piece)
-                if total_chars > MAX_OUTPUT_CHARS:
-                    raise ValueError("Resposta inválida ou excessiva")
-                now = time.monotonic()
-                if total_chars - last_report_chars >= 200 or now - last_report_at >= 0.6:
-                    # Estimate progress smoothly between 20% and 85% based on character budget.
-                    est_budget = max(800, profile.max_tokens * 3)
-                    pct = 20 + min(65, int(65 * total_chars / est_budget))
-                    _notify(on_progress, "gerando", pct, provider["name"])
-                    last_report_at = now
-                    last_report_chars = total_chars
-            if chunk.get("done"):
-                done_reason = chunk.get("done_reason")
-                break
+            answer = response.json()
+            if answer.get("done_reason") == "length":
+                raise ValueError("O modelo atingiu seu limite de geração")
+            raw_text = answer["message"]["content"]
+            if not isinstance(raw_text, str) or len(raw_text) > MAX_OUTPUT_CHARS:
+                raise ValueError("Resposta inválida ou excessiva")
+            return raw_text, False
 
-    if done_reason == "length":
-        raise ValueError("O modelo atingiu seu limite de geração")
-    raw = "".join(parts)
-    if not raw or len(raw) > MAX_OUTPUT_CHARS:
-        raise ValueError("Resposta inválida ou excessiva")
-    return raw
+        parts: list[str] = []
+        total_chars = 0
+        done_reason = None
+        last_report_at = 0.0
+        last_think_at = 0.0
+        last_report_chars = 0
+        provider_label = provider['model'] if provider.get('discovered') else provider['name']
+
+        with client.stream("POST", endpoint, headers=headers, json=req_body) as response:
+            if response.status_code >= 400:
+                err_body = ""
+                try:
+                    err_body = response.read().decode("utf-8", errors="ignore")
+                except Exception:
+                    pass
+                if response.status_code == 400 and "think" in req_body and "think" in err_body.lower():
+                    return None, True
+                response.raise_for_status()
+            for line in response.iter_lines():
+                _check_cancelled(is_cancelled)
+                text = line.strip()
+                if not text:
+                    continue
+                chunk = json.loads(text)
+                if chunk.get("error"):
+                    raise ValueError(f"Erro do Ollama: {chunk['error']}")
+                msg_obj = chunk.get("message") or {}
+                think_piece = msg_obj.get("thinking")
+                if isinstance(think_piece, str) and think_piece:
+                    now = time.monotonic()
+                    if now - last_think_at >= 0.6:
+                        _notify(on_progress, "raciocinando", 18, provider_label)
+                        last_think_at = now
+                piece = msg_obj.get("content")
+                if isinstance(piece, str) and piece:
+                    parts.append(piece)
+                    total_chars += len(piece)
+                    if total_chars > MAX_OUTPUT_CHARS:
+                        raise ValueError("Resposta inválida ou excessiva")
+                    now = time.monotonic()
+                    if total_chars - last_report_chars >= 200 or now - last_report_at >= 0.6:
+                        # Estimate progress smoothly between 20% and 85% based on character budget.
+                        est_budget = max(800, profile.max_tokens * 3)
+                        pct = 20 + min(65, int(65 * total_chars / est_budget))
+                        _notify(on_progress, "gerando", pct, provider_label)
+                        last_report_at = now
+                        last_report_chars = total_chars
+                if chunk.get("done"):
+                    done_reason = chunk.get("done_reason")
+                    break
+
+        if done_reason == "length":
+            raise ValueError("O modelo atingiu seu limite de geração")
+        raw_text = "".join(parts)
+        if not raw_text or len(raw_text) > MAX_OUTPUT_CHARS:
+            raise ValueError("Resposta inválida ou excessiva")
+        return raw_text, False
+
+    raw, retry_without_think = _run_ollama_once(body)
+    if retry_without_think:
+        fallback_body = {k: v for k, v in body.items() if k != "think"}
+        raw, _ = _run_ollama_once(fallback_body)
+    return raw or ""
 
 
 def _stream_compatible(
@@ -301,13 +341,16 @@ def _stream_compatible(
     response_format_mode: str = "auto",
 ) -> str:
     endpoint = provider["base_url"].rstrip("/") + "/chat/completions"
+    host = urlparse(provider['base_url']).hostname
+    budget_field = 'max_completion_tokens' if host in {'api.groq.com', 'api.openai.com'} else 'max_tokens'
     body: dict[str, Any] = {
         "model": provider["model"],
         "messages": messages,
-        "temperature": profile.temperature,
-        "max_tokens": profile.max_tokens,
+        budget_field: profile.max_tokens,
         "stream": profile.stream,
     }
+    if host not in JSON_SCHEMA_HOSTS | {'api.groq.com'}:
+        body['temperature'] = profile.temperature
     resp_fmt = _compatible_response_format(provider["base_url"], schema, response_format_mode)
     if resp_fmt is not None:
         body["response_format"] = resp_fmt
@@ -401,6 +444,220 @@ def _stream_compatible(
     return raw
 
 
+def _stream_openai_responses(client, provider, key, messages, schema, profile,
+                             is_cancelled, on_progress, format_mode):
+    endpoint = provider['base_url'].rstrip('/') + '/responses'
+    body = {'model': provider['model'], 'input': messages, 'max_output_tokens': profile.max_tokens,
+            'store': False, 'stream': profile.stream}
+    if format_mode == 'auto':
+        body['text'] = {'format': {'type': 'json_schema', 'name': schema.__name__,
+                                  'schema': schema.model_json_schema(), 'strict': False}}
+    elif format_mode == 'json_object':
+        body['text'] = {'format': {'type': 'json_object'}}
+    _check_cancelled(is_cancelled)
+    _notify(on_progress, 'conectando', 15, provider['name'])
+    parts = []
+    size = 0
+    completed = False
+    with client.stream('POST', endpoint, headers={'Authorization': 'Bearer ' + key}, json=body) as response:
+        if response.is_error:
+            response.read()
+            response.raise_for_status()
+        if not profile.stream or 'application/json' in response.headers.get('content-type', ''):
+            response.read()
+            payload = response.json()
+            completed = payload.get('status') == 'completed'
+            parts = [part['text'] for item in payload.get('output', [])
+                     for part in item.get('content', []) if part.get('type') == 'output_text']
+        else:
+            last_update = time.monotonic()
+            for line in response.iter_lines():
+                _check_cancelled(is_cancelled)
+                if not line.startswith('data:') or line[5:].strip() == '[DONE]':
+                    continue
+                event = json.loads(line[5:])
+                kind = event.get('type')
+                if kind == 'response.output_text.delta':
+                    piece = event['delta']
+                    parts.append(piece)
+                    size += len(piece)
+                    if size > MAX_OUTPUT_CHARS:
+                        raise ValueError('Resposta inválida ou excessiva')
+                    if time.monotonic() - last_update > .6:
+                        pct = 20 + min(65, int(65 * size / max(800, profile.max_tokens * 3)))
+                        _notify(on_progress, 'gerando', pct, provider['name'])
+                        last_update = time.monotonic()
+                elif kind == 'response.completed':
+                    completed = True
+                    break
+                elif kind in {'response.failed', 'response.incomplete', 'response.output_text.refusal', 'error'}:
+                    break
+    _check_cancelled(is_cancelled)
+    raw = ''.join(parts)
+    if not completed or not raw or len(raw) > MAX_OUTPUT_CHARS:
+        raise ValueError('O provedor não entregou uma resposta de texto completa.')
+    return raw
+
+
+def _extract_anthropic_content(payload: dict[str, Any]) -> str:
+    if payload.get("stop_reason") == "max_tokens":
+        raise ValueError("O modelo atingiu seu limite de geração")
+    parts: list[str] = []
+    for block in payload.get("content") or []:
+        if not isinstance(block, dict):
+            continue
+        if block.get("type") == "tool_use" and isinstance(block.get("input"), dict):
+            return json.dumps(block["input"], ensure_ascii=False)
+        if block.get("type") == "text" and isinstance(block.get("text"), str):
+            parts.append(block["text"])
+    return "".join(parts)
+
+
+def _stream_anthropic(
+    client: httpx.Client,
+    provider: dict[str, Any],
+    key: str,
+    messages: list[dict[str, str]],
+    schema: type,
+    profile: TaskProfile,
+    is_cancelled: Callable[[], bool] | None,
+    on_progress: Callable[[str, int, str], Any] | None,
+    format_mode: str = "auto",
+) -> str:
+    base = provider["base_url"].rstrip("/")
+    endpoint = (base + "/messages") if base.endswith("/v1") else (base + "/v1/messages")
+
+    system_parts: list[str] = []
+    chat_messages: list[dict[str, str]] = []
+    for msg in messages:
+        role = msg.get("role")
+        content = msg.get("content", "")
+        if role == "system":
+            if content:
+                system_parts.append(content)
+        else:
+            chat_messages.append({"role": role or "user", "content": content})
+
+    body: dict[str, Any] = {
+        "model": provider["model"],
+        "messages": chat_messages,
+        "max_tokens": profile.max_tokens,
+        "temperature": profile.temperature,
+        "stream": profile.stream,
+    }
+    if system_parts:
+        body["system"] = "\n\n".join(system_parts)
+
+    if format_mode == "auto":
+        tool_name = "structured_response"
+        body["tools"] = [
+            {
+                "name": tool_name,
+                "description": f"Retorna a resposta estruturada conforme o esquema {getattr(schema, '__name__', 'Response')}.",
+                "input_schema": schema.model_json_schema(),
+            }
+        ]
+        body["tool_choice"] = {"type": "tool", "name": tool_name}
+
+    headers = {
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+    }
+    _check_cancelled(is_cancelled)
+    _notify(on_progress, "conectando", 15, provider["name"])
+
+    if not profile.stream:
+        response = client.post(endpoint, headers=headers, json=body)
+        response.raise_for_status()
+        _check_cancelled(is_cancelled)
+        raw = _extract_anthropic_content(response.json())
+        if not raw or len(raw) > MAX_OUTPUT_CHARS:
+            raise ValueError("Resposta inválida ou excessiva")
+        return raw
+
+    parts: list[str] = []
+    fallback_tool_input: dict[str, Any] | None = None
+    total_chars = 0
+    stop_reason = None
+    last_report_at = 0.0
+    last_report_chars = 0
+
+    with client.stream("POST", endpoint, headers=headers, json=body) as response:
+        if response.status_code >= 400:
+            try:
+                response.read()
+            except Exception:
+                pass
+            response.raise_for_status()
+
+        ctype = (response.headers.get("content-type") or "").lower()
+        if "application/json" in ctype and "event-stream" not in ctype:
+            raw_bytes = response.read()
+            _check_cancelled(is_cancelled)
+            raw = _extract_anthropic_content(json.loads(raw_bytes.decode("utf-8")))
+            if not raw or len(raw) > MAX_OUTPUT_CHARS:
+                raise ValueError("Resposta inválida ou excessiva")
+            return raw
+
+        for line in response.iter_lines():
+            _check_cancelled(is_cancelled)
+            text = line.strip()
+            if not text or text.startswith(":") or text.startswith("event:"):
+                continue
+            if text.startswith("data:"):
+                data_str = text[5:].strip()
+                if data_str == "[DONE]":
+                    break
+                event = json.loads(data_str)
+            else:
+                event = json.loads(text)
+
+            etype = event.get("type")
+            if etype == "error":
+                err = event.get("error") or {}
+                raise ValueError(f"Erro Anthropic: {err.get('message') or err}")
+            if etype == "content_block_start":
+                block = event.get("content_block") or {}
+                if block.get("type") == "tool_use" and isinstance(block.get("input"), dict) and block["input"]:
+                    fallback_tool_input = block["input"]
+            elif etype == "content_block_delta":
+                delta = event.get("delta") or {}
+                dtype = delta.get("type")
+                piece = ""
+                if dtype == "input_json_delta":
+                    piece = delta.get("partial_json") or ""
+                elif dtype == "text_delta":
+                    piece = delta.get("text") or ""
+                if isinstance(piece, str) and piece:
+                    parts.append(piece)
+                    total_chars += len(piece)
+                    if total_chars > MAX_OUTPUT_CHARS:
+                        raise ValueError("Resposta inválida ou excessiva")
+                    now = time.monotonic()
+                    if total_chars - last_report_chars >= 200 or now - last_report_at >= 0.6:
+                        est_budget = max(800, profile.max_tokens * 3)
+                        pct = 20 + min(65, int(65 * total_chars / est_budget))
+                        _notify(on_progress, "gerando", pct, provider["name"])
+                        last_report_at = now
+                        last_report_chars = total_chars
+            elif etype == "message_delta":
+                delta = event.get("delta") or {}
+                if delta.get("stop_reason"):
+                    stop_reason = delta["stop_reason"]
+            elif etype == "message_stop":
+                break
+
+    if stop_reason == "max_tokens":
+        raise ValueError("O modelo atingiu seu limite de geração")
+    raw = "".join(parts)
+    if not raw and fallback_tool_input is not None:
+        raw = json.dumps(fallback_tool_input, ensure_ascii=False)
+    if not raw or len(raw) > MAX_OUTPUT_CHARS:
+        raise ValueError("Resposta inválida ou excessiva")
+    return raw
+
+
 def _invoke_with_retries(
     client: httpx.Client,
     provider: dict[str, Any],
@@ -420,7 +677,10 @@ def _invoke_with_retries(
     attempts: list[dict[str, Any]],
     attempt_kind: str,
 ) -> str:
-    native = provider.get("api_style") == "ollama"
+    style = provider.get("api_style", "compatible")
+    native = style == "ollama"
+    responses = style == "openai-responses"
+    anthropic = style == "anthropic"
     rf_mode = "auto"
     attempt_idx = 0
 
@@ -439,6 +699,21 @@ def _invoke_with_retries(
                     profile,
                     is_cancelled,
                     on_progress,
+                )
+            elif responses:
+                raw = _stream_openai_responses(client, provider, key, messages, schema, profile,
+                                               is_cancelled, on_progress, rf_mode)
+            elif anthropic:
+                raw = _stream_anthropic(
+                    client,
+                    provider,
+                    key,
+                    messages,
+                    schema,
+                    profile,
+                    is_cancelled,
+                    on_progress,
+                    format_mode=rf_mode,
                 )
             else:
                 raw = _stream_compatible(
@@ -488,7 +763,10 @@ def _invoke_with_retries(
                 and exc.response is not None
                 and exc.response.status_code == 400
                 and rf_mode != "none"
-                and any(tok in err_text.lower() for tok in ("response_format", "json_schema", "json_object"))
+                and any(
+                    tok in exc.response.text.lower()[:2048]
+                    for tok in ("response_format", "text.format", "json_schema", "json_object", "tool_choice", "input_schema", "tools")
+                )
             ):
                 attempts.append(
                     {
@@ -502,7 +780,7 @@ def _invoke_with_retries(
                         "error": err_text,
                     }
                 )
-                rf_mode = "json_object" if rf_mode == "auto" else "none"
+                rf_mode = "none" if anthropic else ("json_object" if rf_mode == "auto" else "none")
                 continue
 
             attempts.append(
@@ -582,7 +860,10 @@ def route_call(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Execute a structured model call across local-first/cloud providers with streaming and resilience."""
     active_profile = profile or profile_for_schema(schema, options)
-    ordered = sorted(providers, key=lambda p: not p["local"])
+    ordered = order_providers(providers, active_profile)
+    retry_after = options.get('retry_after_provider')
+    if retry_after:
+        ordered.sort(key=lambda p: (not p['local'], p['name'] == retry_after))
     schema_json = schema.model_json_schema()
 
     system = (
@@ -601,10 +882,11 @@ def route_call(
     errors: list[str] = []
     attempts: list[dict[str, Any]] = []
 
-    _notify(on_progress, "preparando", 5, ordered[0]["name"] if ordered else "")
+    _notify(on_progress, "preparando", 5, ordered[0]["model"] if ordered else "")
 
     for idx, p in enumerate(ordered):
         _check_cancelled(is_cancelled)
+        model_label = p['model']
         policy_blocked = not p["local"] and (
             active_profile.local_only
             or options.get("local_only")
@@ -679,7 +961,7 @@ def route_call(
                     attempts=attempts,
                     attempt_kind="primary",
                 )
-                _notify(on_progress, "validando", 92, p["name"])
+                _notify(on_progress, "validando", 92, model_label)
                 repaired = False
                 try:
                     data = _validate_output(schema, raw, sources)
@@ -690,7 +972,7 @@ def route_call(
                     attempts[-1]["ok"] = False
                     attempts[-1]["error"] = val_err
                     _check_cancelled(is_cancelled)
-                    _notify(on_progress, "reparando_json", 88, p["name"])
+                    _notify(on_progress, "reparando_json", 88, model_label)
                     allowed_ids = sorted({int(s["id"]) for s in sources if isinstance(s, dict) and "id" in s})
                     valid_ids_hint = (
                         f" IDs de fontes válidos disponíveis: {allowed_ids}."
@@ -729,7 +1011,7 @@ def route_call(
                         attempts=attempts,
                         attempt_kind="repair",
                     )
-                    _notify(on_progress, "validando", 95, p["name"])
+                    _notify(on_progress, "validando", 95, model_label)
                     try:
                         data = _validate_output(schema, repaired_raw, sources)
                         repaired = True
@@ -738,7 +1020,7 @@ def route_call(
                         attempts[-1]["error"] = _format_error(rep_exc)
                         raise
 
-                _notify(on_progress, "concluido", 100, p["name"])
+                _notify(on_progress, "concluido", 100, model_label)
                 return data, {
                     "provider": p["name"],
                     "model": p["model"],

@@ -46,6 +46,52 @@ def get_secret(folder,key_ref,local):
     return os.environ.get(key_ref,'local' if local else '')
 
 
+def delete_secret(folder,name):
+    if folder is None or not name or sys.platform!='win32':return
+    try:windows_vault().delete_password(vault_service(folder),name)
+    except Exception:pass
+
+
+def get_local_mode(folder):
+    """Return the persisted local model selection mode ('auto' or 'pinned')."""
+    default={'mode':'auto','preferred_model':''}
+    if folder is None:return default
+    path=Path(folder)/'ai_preferences.json'
+    if not path.is_file():return default
+    try:
+        data=json.loads(path.read_text(encoding='utf-8'))
+    except (OSError,ValueError,TypeError):
+        return default
+    if not isinstance(data,dict):return default
+    mode=str(data.get('mode') or 'auto').strip().lower()
+    preferred=str(data.get('preferred_model') or '').strip()
+    if mode not in ('auto','pinned') or (mode=='pinned' and not preferred):
+        return default
+    return {'mode':mode,'preferred_model':preferred if mode=='pinned' else ''}
+
+
+def set_local_mode(folder,mode='auto',preferred_model=''):
+    """Persist local model selection mode ('auto' or 'pinned') atomically."""
+    mode=(mode or 'auto').strip().lower()
+    preferred=(preferred_model or '').strip()
+    if mode not in ('auto','pinned'):
+        raise ValueError("Modo local inválido. Use 'auto' ou 'pinned'.")
+    if mode=='pinned' and not preferred:
+        raise ValueError('Informe o modelo preferido para fixar a execução local.')
+    if mode=='auto':
+        preferred=''
+    payload={'mode':mode,'preferred_model':preferred}
+    target_dir=Path(folder)
+    target_dir.mkdir(parents=True,exist_ok=True)
+    path=target_dir/'ai_preferences.json'
+    fd,tmp=tempfile.mkstemp(prefix='ai-prefs-',suffix='.tmp',dir=target_dir)
+    try:
+        with os.fdopen(fd,'w',encoding='utf-8') as f:json.dump(payload,f,ensure_ascii=False,indent=2)
+        os.replace(tmp,path)
+    finally:Path(tmp).unlink(missing_ok=True)
+    return payload
+
+
 def environment_override():return bool(os.environ.get('SGI_PROVIDERS_JSON') or (os.environ.get('SGI_AI_BASE_URL') and os.environ.get('SGI_AI_MODEL')))
 
 

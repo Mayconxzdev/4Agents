@@ -5,7 +5,7 @@ from __future__ import annotations
 import json, os, re, hashlib, difflib, inspect
 from typing import Literal
 from urllib.parse import urlparse
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, create_model
 from sqlalchemy import select
 import httpx
 from .models import (
@@ -45,8 +45,21 @@ class Strict(BaseModel):
 
 class IntentPlan(Strict):
     objectives: list[Literal['qualidade', 'seguranca', 'dados', 'treinamento']] = Field(min_length=1, max_length=4)
-    form: bool
-    procedure: bool
+    form: bool = False
+    procedure: bool = False
+    tools: list[Literal[
+        'pesquisa_empresa', 'pesquisa', 'normas_fontes', 'diagnostico', 'perfil_dados',
+        'bi_auto', 'indicadores', 'matriz', 'processos', 'analise', 'nrs',
+        'auditoria', 'nc_5w2h', 'procedimento', 'formulario', 'curso', 'sintese_executiva',
+    ]] = Field(default_factory=list, max_length=16)
+    course_hours: float | None = Field(default=None, gt=0, le=40)
+    nc_5w2h: bool = False
+    synthesis: bool = False
+
+
+class CoordinatorPlan(IntentPlan):
+    """Structured AI coordinator plan for natural-language multiagent requests."""
+    rationale: str = Field(default='', max_length=400)
 
 
 class Plan(Strict):
@@ -103,6 +116,16 @@ class AssessmentItem(Strict):
 class AssessmentDraft(Strict):
     items: list[AssessmentItem] = Field(min_length=1, max_length=30)
     uncertainties: list[str] = Field(max_length=30)
+
+
+def assessment_schema(criterion_ids):
+    ids = tuple(criterion_ids)
+    item = create_model('AssessmentItem', __base__=AssessmentItem,
+                        criterion_id=(Literal[ids], ...),
+                        observation=(str, Field(min_length=20, max_length=800)),
+                        next_action=(str, Field(min_length=15, max_length=400)))
+    return create_model('AssessmentDraft', __base__=AssessmentDraft,
+                        items=(list[item], Field(min_length=len(ids), max_length=len(ids))))
 
 
 class ProcessItem(Strict):
@@ -219,14 +242,87 @@ def configured_providers(folder=None, *, explicit=None):
             raise ValueError('Provedor local deve usar loopback')
         if not p['local'] and (u.scheme != 'https' or loop):
             raise ValueError('Provedor externo exige HTTPS')
-        if p.get('api_style', 'compatible') not in ('compatible', 'ollama'):
+        if p.get('api_style', 'compatible') not in ('compatible', 'ollama', 'openai-responses', 'anthropic'):
             raise ValueError('Protocolo de IA inválido')
         if p.get('api_style') == 'ollama' and (not p['local'] or u.path.rstrip('/') not in ('', '/v1')):
             raise ValueError('Ollama nativo exige endereço local raiz ou /v1')
+        if p.get('api_style') == 'openai-responses' and (p['local'] or u.hostname != 'api.openai.com'):
+            raise ValueError('O protocolo Responses exige o endpoint oficial da OpenAI')
         if any(q['name'] == p['name'] for q in checked):
             raise ValueError('Nome de provedor duplicado')
         checked.append(p)
     return checked
+
+
+def plan_with_ai(
+    objective: str,
+    prompt: str,
+    *,
+    docs=None,
+    criteria=None,
+    metric: dict | None = None,
+    research: bool = False,
+    site: str = '',
+    folder=None,
+    providers: list[dict] | None = None,
+    company=None,
+    options: dict | None = None,
+    call_fn=None,
+    client_factory=httpx.Client,
+):
+    """Run structured AI coordinator planning (CoordinatorPlan) on any natural-language request."""
+    prompt_clean = (prompt or '').strip()
+    if not prompt_clean:
+        return None
+    base_opts = dict(options or {})
+    if call_fn is None:
+        try:
+            configured = providers if providers is not None else configured_providers(folder)
+        except ValueError:
+            return None
+        local_only = base_opts.get('local_only', True)
+        usable = [p for p in configured if (p.get('local') or not local_only)]
+        if not usable:
+            return None
+        plan_opts = {
+            'providers': [p['name'] for p in usable],
+            'provider_snapshot': {p['name']: provider_signature(p) for p in usable},
+            '_data_dir': folder,
+            'local_only': local_only,
+            'source_ai_authorized': True,
+            'task_profile': 'planning',
+        }
+    else:
+        plan_opts = {**base_opts, 'task_profile': 'planning'}
+
+    from types import SimpleNamespace
+    target_company = company if company is not None else SimpleNamespace(external_ai_allowed=False)
+    has_sheets = any(str(getattr(d, 'filename', '')).lower().endswith(('.csv', '.xlsx')) for d in (docs or []))
+    tools_desc = '\n'.join(f'- {k}: {v}' for k, v in TOOLS.items())
+    planner_prompt = (
+        'Você é o coordenador de planejamento do Portal SGI. Analise livremente o pedido em linguagem natural '
+        'e selecione APENAS os objetivos e ferramentas realmente solicitados como entregáveis '
+        '(temas citados apenas como assunto dentro de um treinamento não devem gerar entregas separadas).\n'
+        f'Objetivo inicial selecionado na interface: {objective}\n'
+        f'Contexto disponível: documentos={len(docs or [])}, planilhas={has_sheets}, '
+        f'criterios_iso={len(criteria or [])}, metrica_configurada={bool((metric or {}).get("document_id"))}, '
+        f'pesquisa_publica={bool(research)}, site={bool(site)}.\n'
+        f'Ferramentas disponíveis:\n{tools_desc}\n'
+        'Se o pedido solicitar curso/treinamento/capacitação e mencionar carga horária (mesmo por extenso, '
+        'como "quatro horas", "meio período", "um dia inteiro"), preencha course_hours em horas decimais (1 a 40). '
+        'Marque nc_5w2h=true quando pedir plano de ação 5W2H/não conformidades e synthesis=true para pedidos '
+        'multiagente ou consolidação executiva.\n'
+        f'Pedido do consultor: {prompt_clean}'
+    )
+    runner = call_fn or call_model
+    try:
+        if call_fn is not None:
+            result, _ = runner(CoordinatorPlan, planner_prompt, [], plan_opts, target_company)
+        else:
+            result, _ = runner(CoordinatorPlan, planner_prompt, [], plan_opts, target_company, client_factory=client_factory)
+        return CoordinatorPlan.model_validate(result).model_dump()
+    except (ValueError, RuntimeError, httpx.HTTPError, OSError, TypeError):
+        return None
 
 
 def call_model(schema, prompt, sources, options, company, *, client_factory=httpx.Client, profile=None, is_cancelled=None, on_progress=None):
@@ -240,14 +336,20 @@ def call_model(schema, prompt, sources, options, company, *, client_factory=http
     if not selected:
         raise ValueError('Nenhum provedor selecionado para este trabalho')
     providers = [p for p in providers if p['name'] in selected]
-    if options.get('provider_snapshot') is not None and any(options['provider_snapshot'].get(p['name']) != provider_signature(p) for p in providers):
+    snapshot = options.get('provider_snapshot')
+    changed = [p for p in providers if snapshot is not None and snapshot.get(p['name']) != provider_signature(p)]
+    if options.get('native_context') and snapshot is not None:
+        providers = [p for p in providers if p not in changed]
+        if not providers:
+            raise ValueError('Os modelos autorizados para este trabalho ficaram indisponíveis; prepare um novo trabalho.')
+    elif changed:
         raise ValueError('Configuração de provedor mudou; prepare um novo trabalho')
-    if len(providers) != len(set(selected)):
+    elif len(providers) != len(set(selected)):
         raise ValueError('Provedor selecionado não existe mais')
     from .ai_router import route_call
     cancel_cb = is_cancelled if is_cancelled is not None else options.get('_is_cancelled')
     progress_cb = on_progress if on_progress is not None else options.get('_on_progress')
-    read_timeout = float(options.get('read_timeout') or (180.0 if any(p.get('local') for p in providers) else 45.0))
+    read_timeout = float(options.get('read_timeout') or (240.0 if any(p.get('local') for p in providers) else 45.0))
     call_timeout = httpx.Timeout(connect=10.0, read=read_timeout, write=30.0, pool=10.0)
     return route_call(
         schema,
@@ -284,6 +386,27 @@ _STOPWORDS = {'para', 'com', 'uma', 'dos', 'das', 'que', 'por', 'sobre', 'este',
 
 def _query_terms(text: str) -> set[str]:
     return set(re.findall(r'\w{3,}', normalize(text or ''))) - _STOPWORDS
+
+
+def _prompt_sources(documents, research, query, *, max_sources=12):
+    words = _query_terms(query)
+    seen_text = set()
+    ranked_research = []
+    for source in research:
+        normalized = normalize(source['text'])
+        if normalized in seen_text:
+            continue
+        seen_text.add(normalized)
+        title = normalize(source['title'])
+        relevance = sum(word in normalized for word in words) + sum(word in title for word in words)
+        if relevance or not documents:
+            ranked_research.append((relevance, source))
+    ranked_research.sort(key=lambda row: row[0], reverse=True)
+    public = [source for _, source in ranked_research]
+    public_reserve = min(len(public), max(1, max_sources // 3))
+    private = documents[:max_sources - public_reserve]
+    return [dict(source, text=source['text'][:900])
+            for source in private + public[:max_sources - len(private)]]
 
 
 def select_sources(db, docs, query, semantic_model=None, *, query_focus=''):
@@ -539,7 +662,8 @@ def _compact_step_result(tool_name: str, result_entry: dict) -> dict | None:
     if tool_name == 'procedimento':
         return {
             'title': data.get('title', ''),
-            'sections': [s.get('heading', '') for s in (data.get('sections') or [])[:12]],
+            'sections': [{'heading': s.get('heading', ''), 'text': (s.get('text') or '')[:320]}
+                         for s in (data.get('sections') or [])[:8]],
         }
     if tool_name == 'formulario':
         return {
@@ -560,6 +684,9 @@ def build_job_context(job, tool: str) -> dict:
     """Cooperative handoff bus: builds compact structured context from upstream job.results for `tool`."""
     from .autonomy import TOOL_METADATA
     results = list(getattr(job, 'results', None) or [])
+    planned = getattr(job, 'steps', None) or []
+    if tool in planned:
+        results = results[:planned.index(tool)]
     if tool == 'sintese_executiva':
         allowed_upstream = None
     else:
@@ -576,9 +703,10 @@ def build_job_context(job, tool: str) -> dict:
             continue
         if allowed_upstream is not None and src_tool not in allowed_upstream:
             continue
-        compact = _compact_step_result(src_tool, entry)
-        if compact is not None:
-            handoff[src_tool] = compact
+        if entry.get('review_state') != 'requer_correcao':
+            compact = _compact_step_result(src_tool, entry)
+            if compact is not None:
+                handoff[src_tool] = compact
         if src_tool == 'matriz':
             for row in (entry.get('data') or {}).get('rows') or []:
                 authorized_parts.append(f"{row.get('reference', '')} {row.get('edition', '')} {row.get('code', '')}")
@@ -588,7 +716,15 @@ def build_job_context(job, tool: str) -> dict:
                     authorized_parts.append(str(row.get('code', '')))
         elif src_tool in ('normas_fontes', 'pesquisa'):
             for cap in (entry.get('data') or {}).get('captures') or []:
-                authorized_parts.append(f"{cap.get('nr_code', '')} {cap.get('title', '')}")
+                link_titles = ' '.join(
+                    str(lnk.get('title', ''))
+                    for lnk in (cap.get('candidate_text_links') or [])
+                    if isinstance(lnk, dict)
+                )
+                authorized_parts.append(
+                    f"{cap.get('nr_code', '')} {cap.get('title', '')} "
+                    f"{cap.get('latest_portaria', '')} {cap.get('official_version', '')} {link_titles}"
+                )
         if entry.get('quality_warnings'):
             upstream_warnings.append({
                 'tool': src_tool,
@@ -596,18 +732,32 @@ def build_job_context(job, tool: str) -> dict:
                 'warnings': list(entry['quality_warnings']),
             })
 
-    summary_text = ''
+    def shrink(value, text_limit, item_limit):
+        if isinstance(value, str):
+            return value[:text_limit]
+        if isinstance(value, list):
+            return [shrink(v, text_limit, item_limit) for v in value[:item_limit]]
+        if isinstance(value, dict):
+            return {k: shrink(v, text_limit, item_limit) for k, v in value.items() if v or v == 0}
+        return value
+
+    summary = {}
     if handoff:
-        raw_json = json.dumps(handoff, ensure_ascii=False)
-        if len(raw_json) > 6000:
-            raw_json = raw_json[:5980] + '...[truncado]'
-        summary_text = raw_json
+        limit = (5900 - sum(len(key) + 5 for key in handoff)) // len(handoff)
+        for key, value in handoff.items():
+            for text_limit, item_limit in ((900, 12), (300, 6), (140, 3), (72, 2)):
+                part = shrink(value, text_limit, item_limit)
+                if len(json.dumps(part, ensure_ascii=False)) <= limit:
+                    break
+            else:
+                part = {'resumo': json.dumps(part, ensure_ascii=False)[:limit//2]}
+            summary[key] = part
 
     return {
         'tool': tool,
         'upstream_tools': list(handoff.keys()),
         'handoff': handoff,
-        'summary_text': summary_text,
+        'summary_text': json.dumps(summary, ensure_ascii=False) if summary else '',
         'authorized_hints': '\n'.join(p for p in authorized_parts if p.strip()),
         'upstream_warnings': upstream_warnings,
     }
@@ -733,9 +883,14 @@ def _run_with_quality_gate(schema, prompt, sources, opts, company, *, authorized
     from .quality_gate import review_generated
     runner = call_fn or call_model
     result, meta = runner(schema, prompt, sources, opts, company)
-    if post_validate is not None:
-        post_validate(result)
-    warnings = review_generated(result, sources, authorized)
+    try:
+        if post_validate is not None:
+            post_validate(result)
+        warnings = review_generated(result, sources, authorized)
+    except ValueError as exc:
+        if not opts.get('native_context'):
+            raise
+        warnings = [str(exc)]
     if not warnings:
         return result, meta, [], 'aguardando revisão', {
             'attempts': 1,
@@ -755,7 +910,10 @@ def _run_with_quality_gate(schema, prompt, sources, opts, company, *, authorized
         'mantenha referências válidas em source_ids, conteúdo substancial sem duplicação, '
         'soma de minutos coerente com duration_hours e paridade 1:1 entre questões e gabarito.'
     )
-    retry_result, retry_meta = runner(schema, retry_prompt, sources, opts, company)
+    # Keep warm local Ollama model on corrective retry instead of cold-swapping to secondary models.
+    use_other_provider = bool(opts.get('native_context') and not meta.get('local'))
+    retry_options = {**opts, 'retry_after_provider': meta.get('provider')} if use_other_provider else opts
+    retry_result, retry_meta = runner(schema, retry_prompt, sources, retry_options, company)
     if post_validate is not None:
         post_validate(retry_result)
     retry_warnings = review_generated(retry_result, sources, authorized)
@@ -871,18 +1029,20 @@ def _resolve_query_focus(opts: dict, tool: str, request_text: str) -> str:
     return query_focus_for(tool, request_text)
 
 
-def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=None):
+def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=None, save_course_checkpoint=None):
     opts = {**job.options, '_data_dir': folder}
     if is_cancelled is not None:
         opts['_is_cancelled'] = is_cancelled
     if on_progress is not None:
         opts['_on_progress'] = on_progress
     docs = resolve_docs(db, company.id, opts.get('document_ids', []), folder, current=tool != 'revisoes')
-    semantic_model = os.environ.get('SGI_SEMANTIC_MODEL') if tool in AI_TOOLS and opts.get('source_ai_authorized') else None
+    from .adaptive_ai import embedding_model
+    semantic_model = embedding_model(folder) if tool in AI_TOOLS and opts.get('source_ai_authorized') else None
     query_focus = _resolve_query_focus(opts, tool, job.request_text)
     sources = select_sources(db, docs, job.request_text, semantic_model, query_focus=query_focus)
     job_ctx = build_job_context(job, tool)
 
+    research_sources = []
     if opts.get('research_as_source') and tool not in ('pesquisa', 'pesquisa_empresa', 'normas_fontes'):
         words = _query_terms(f'{query_focus} {job.request_text}')
         for ri, r in enumerate(job.results, 1):
@@ -895,7 +1055,7 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
                         blocks.append((n, line[:1150]))
                 ranked = sorted(blocks, key=lambda p: -sum(w in normalize(p[1]) for w in words))[:5]
                 for n, body in ranked:
-                    sources.append({
+                    research_sources.append({
                         'id': -(ri * 10000000 + i * 1000000 + n),
                         'document_id': None,
                         'title': capture['title'],
@@ -906,8 +1066,10 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
                         'confidentiality': 'público',
                         'source_url': capture['url'],
                     })
-        if len(sources) > 30:
-            sources = sources[:20] + sources[-10:]
+    if tool in AI_TOOLS and opts.get('native_context'):
+        sources = _prompt_sources(sources, research_sources, f'{query_focus} {job.request_text}')
+    elif research_sources:
+        sources = _prompt_sources(sources, research_sources, f'{query_focus} {job.request_text}', max_sources=30)
 
     base = {
         'tool': tool,
@@ -999,6 +1161,8 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
             if any(not c.ai_allowed for c in criteria):
                 raise ValueError('Há critérios sem autorização de uso por IA')
             payload = [{'id': c.id, 'reference': c.reference, 'edition': c.edition, 'code': c.code, 'summary': c.summary, 'provenance': c.provenance} for c in criteria]
+            native = opts.get('native_context')
+            ids = [c.id for c in criteria]
             handoff_block = ('\nContexto cooperativo de etapas anteriores (JobContext): ' + job_ctx['summary_text']) if job_ctx['summary_text'] else ''
             prompt = (
                 job.request_text
@@ -1006,6 +1170,9 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
                 + json.dumps(payload, ensure_ascii=False)
                 + handoff_block
             )
+            if native:
+                prompt += (f'\nEsta etapa trata apenas dos critérios informados. Gere exatamente {len(ids)} '
+                           f'item(ns), um para cada ID em {ids}, sem repetições. Use observações e ações concisas.')
 
             def _validate_assessment(res):
                 if {r['criterion_id'] for r in res['items']} != {c.id for c in criteria} or len(res['items']) != len(criteria):
@@ -1013,10 +1180,10 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
 
             authorized_text = json.dumps(payload, ensure_ascii=False) + '\n' + job_ctx['authorized_hints']
             result, meta, warnings, review_state, qg_meta = _run_with_quality_gate(
-                AssessmentDraft,
+                assessment_schema(ids) if native else AssessmentDraft,
                 prompt,
                 sources,
-                {**opts, 'local_only': True},
+                {**opts, 'local_only': True, **({'max_tokens': max(768, min(4096, len(ids) * 500))} if native else {})},
                 company,
                 authorized=authorized_text,
                 post_validate=_validate_assessment,
@@ -1059,6 +1226,7 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
             if prev.get('tool') == 'normas_fontes':
                 catalog = prev['data']['catalog']
                 captured = {c['nr_code']: c for c in prev['data']['captures']}
+                resolve_rev = getattr(nr_investigation, 'resolve_rule_revision', None)
                 for row in nr_rows:
                     if row['code'] in catalog:
                         row['source'] = catalog[row['code']]['url']
@@ -1067,6 +1235,14 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
                         row['captured_at'] = c['retrieved_at']
                         row['candidate_text_links'] = c['candidate_text_links']
                         row['source_hash'] = c['sha256_html']
+                        if c.get('updated_at'):
+                            row['updated_at'] = c['updated_at']
+                        if c.get('latest_portaria'):
+                            row['latest_portaria'] = c['latest_portaria']
+                        if c.get('official_version'):
+                            row['official_version'] = c['official_version']
+                        if callable(resolve_rev):
+                            row['rule_revision'] = resolve_rev(row['code'], c)
         payload_data = {
             'rows': nr_rows,
             'source': OFFICIAL,
@@ -1140,7 +1316,7 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         instructions = (
             'Gere rascunhos objetivos de achados/não conformidades e planos de ação corretiva 5W2H completos '
             '(What, Why, Where, When, Who, How, How much) estritamente ancorados nas evidências, critérios e achados recebidos. '
-            'Não invente normas, portarias ou não conformidades sem base; marque hipóteses e incertezas explicitamente.'
+            'Não invente normas, edições/anos (ex.: ISO 9001:2015), portarias ou não conformidades que não estejam literalmente nas fontes recebidas; marque hipóteses e incertezas explicitamente.'
         )
         context_parts = []
         if opts.get('native_context'):
@@ -1253,7 +1429,7 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
             'procedimento': 'Redija objetivo, escopo, responsabilidades, sequência operacional, registros e critérios de revisão.',
             'curso': 'Desenvolva unidades com explicações, exemplos, exercícios e perguntas fundamentadas. Não declare habilitação ou certificação.',
             'formulario': 'Crie campos preenchíveis e validações de coleta; não afirme que inspeção foi realizada.',
-            'processos': 'Para um diagnóstico empresarial amplo, mapeie 3 a 6 processos distintos quando houver base; não confunda temas com processos. Detalhe entradas, saídas, responsáveis hipotéticos, riscos e indicadores sugeridos. Declare as operações anunciadas no site como autodeclarações, nunca como processos internos verificados. Não invente certificados, edições de normas, equipamentos instalados ou resultados. Marque informações desconhecidas e hipóteses.',
+            'processos': 'Para um diagnóstico empresarial amplo, mapeie 3 a 6 processos distintos quando houver base; não confunda temas com processos. Detalhe entradas, saídas, responsáveis hipotéticos, riscos e indicadores sugeridos. Declare as operações anunciadas no site como autodeclarações, nunca como processos internos verificados. Não invente certificados, edições/anos de normas (ex.: ISO 9001:2015) ausentes das fontes, equipamentos instalados ou resultados. Marque informações desconhecidas e hipóteses.',
         }[tool]
         context_parts = []
         if opts.get('native_context'):
@@ -1271,8 +1447,39 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
             post_validate = lambda res: validate_schema(res['fields'])
 
         if tool == 'curso' and opts.get('native_context'):
-            from .course_builder import build_course
-            runner = lambda _schema, p, srcs, o, comp: build_course(p, srcs, o, comp, call_model)
+            from .course_builder import build_course, hours_requested
+
+            course_prompt_text = job.request_text + '\n' + instructions + context
+            if opts.get('course_hours') and hours_requested(job.request_text) is None:
+                course_prompt_text += f'\nCarga horária solicitada pelo planejamento: {float(opts["course_hours"]):g} horas.'
+
+            def runner(_schema, course_prompt, course_sources, course_opts, course_company):
+                fingerprint = hashlib.sha256(json.dumps(
+                    [course_prompt, course_sources, course_opts.get('provider_snapshot')],
+                    sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+                saved = (course_opts.get('course_checkpoints') or {}).get(fingerprint)
+                callback = (lambda state: save_course_checkpoint(fingerprint, state)) if save_course_checkpoint else None
+                return build_course(course_prompt, course_sources, course_opts, course_company, call_model,
+                                    checkpoint=saved, on_checkpoint=callback)
+
+            result, metadata, warnings, review_state, qg_meta = _run_with_quality_gate(
+                schema,
+                course_prompt_text,
+                sources,
+                opts,
+                company,
+                authorized=job_ctx['authorized_hints'],
+                call_fn=runner,
+                post_validate=post_validate,
+            )
+            base.update({
+                'data': result,
+                'model': metadata,
+                'review_state': review_state,
+                'quality_warnings': warnings,
+                'quality_gate': qg_meta,
+            })
+            return base
         else:
             runner = call_model
 

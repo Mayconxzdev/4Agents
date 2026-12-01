@@ -56,7 +56,7 @@ def fetch_public(url, *, client_factory=httpx.Client, max_redirects=3):
     encoding = 'utf-8'
     with client_factory(timeout=httpx.Timeout(18, connect=5), follow_redirects=False, trust_env=False) as c:
         for hop in range(max_redirects + 1):
-            with c.stream('GET', current_url, headers={'Accept': 'text/html', 'User-Agent': 'PortalSGI/0.7'}) as r:
+            with c.stream('GET', current_url, headers={'Accept': 'text/html', 'User-Agent': 'PortalSGI'}) as r:
                 if r.status_code in (301, 302, 303, 307, 308) and r.headers.get('location'):
                     if hop >= max_redirects:
                         raise ValueError('Limite de redirecionamentos seguros excedido.')
@@ -126,7 +126,7 @@ def company_research(url, *, client_factory=httpx.Client, max_pages=8):
         rendered = render_site(root_url)
         if rendered:
             captures.extend(rendered)
-        elif urlsplit(root_url).hostname in ('vesper.ind.br', 'www.vesper.ind.br', 'ventrio.ind.br', 'www.ventrio.ind.br'):
+        elif root['partial']:
             errors.append('Conteúdo dinâmico não capturado; somente HTML/metadados.')
     except Exception as exc:
         errors.append('Renderização opcional: ' + type(exc).__name__)
@@ -196,7 +196,7 @@ TOOL_METADATA = {
     },
     'nrs': {
         'agent': 'agente_02_sst',
-        'depends_on': ['pesquisa_empresa', 'diagnostico', 'normas_fontes', 'pesquisa'],
+        'depends_on': ['pesquisa_empresa', 'diagnostico', 'normas_fontes', 'pesquisa', 'processos'],
         'consumes': ['pesquisa_empresa', 'diagnostico', 'normas_fontes', 'pesquisa', 'processos'],
         'query_focus': 'seguranca saude ocupacional nr maquinas eletricidade altura epi pgr pcmso',
     },
@@ -208,8 +208,8 @@ TOOL_METADATA = {
     },
     'nc_5w2h': {
         'agent': 'agente_01_iso',
-        'depends_on': ['auditoria', 'analise', 'matriz', 'nrs'],
-        'consumes': ['diagnostico', 'processos', 'matriz', 'analise', 'auditoria', 'nrs'],
+        'depends_on': ['auditoria', 'analise', 'matriz', 'nrs', 'bi_auto', 'indicadores'],
+        'consumes': ['diagnostico', 'processos', 'matriz', 'analise', 'auditoria', 'nrs', 'bi_auto', 'indicadores'],
         'query_focus': 'nao conformidade achados lacunas causa raiz acao corretiva prazo responsavel 5w2h',
     },
     'procedimento': {
@@ -220,14 +220,14 @@ TOOL_METADATA = {
     },
     'formulario': {
         'agent': 'agente_03_dados',
-        'depends_on': ['diagnostico', 'processos', 'auditoria', 'nrs', 'perfil_dados', 'bi_auto'],
-        'consumes': ['pesquisa_empresa', 'diagnostico', 'processos', 'matriz', 'analise', 'auditoria', 'nrs', 'perfil_dados', 'bi_auto'],
+        'depends_on': ['diagnostico', 'processos', 'auditoria', 'nrs', 'perfil_dados', 'bi_auto', 'indicadores', 'procedimento'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'processos', 'matriz', 'analise', 'auditoria', 'nrs', 'perfil_dados', 'bi_auto', 'indicadores', 'procedimento'],
         'query_focus': 'formulario checklist campos coleta inspecao registro evidencias',
     },
     'curso': {
         'agent': 'agente_04_ensino',
-        'depends_on': ['diagnostico', 'processos', 'matriz', 'analise', 'nrs', 'procedimento'],
-        'consumes': ['pesquisa_empresa', 'diagnostico', 'processos', 'matriz', 'analise', 'nrs', 'procedimento', 'perfil_dados', 'bi_auto'],
+        'depends_on': ['diagnostico', 'processos', 'matriz', 'analise', 'nrs', 'procedimento', 'nc_5w2h', 'formulario', 'bi_auto', 'indicadores'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'processos', 'matriz', 'analise', 'nrs', 'procedimento', 'perfil_dados', 'bi_auto', 'indicadores', 'nc_5w2h', 'formulario'],
         'query_focus': 'treinamento capacitacao objetivos modulos pratica avaliacao competencias',
     },
     'revisoes': {
@@ -276,8 +276,38 @@ def build_step_specs(steps, prompt='', objective='qualidade', groups=None):
     return specs
 
 
-def plan(objective, prompt, docs, criteria, ai, metric, form, procedure, research, site, auto=True, intent=None):
-    """No execution from free-form model output. Explicit capabilities and prerequisites."""
+def _normalize_intent_payload(intent) -> dict | None:
+    if intent is None:
+        return None
+    if hasattr(intent, 'model_dump'):
+        return intent.model_dump()
+    if isinstance(intent, dict):
+        return dict(intent)
+    return None
+
+
+def plan(
+    objective,
+    prompt,
+    docs,
+    criteria,
+    ai,
+    metric,
+    form,
+    procedure,
+    research,
+    site,
+    auto=True,
+    intent=None,
+    *,
+    planner_fn=None,
+    folder=None,
+    providers=None,
+    company=None,
+):
+    """Plan executable steps via AI coordinator (CoordinatorPlan/IntentPlan) when ai=True & auto=True,
+    with clean deterministic fallback only when ai=False or AI planning is unavailable/fails.
+    """
     q = normalize(prompt)
     has_docs = bool(docs)
     sources = has_docs or bool(site) or research
@@ -285,12 +315,65 @@ def plan(objective, prompt, docs, criteria, ai, metric, form, procedure, researc
     def match(*terms):
         return any(re.search(r'(?<!\w)' + re.escape(t) + r'\w*', q) for t in terms)
 
+    if auto and ai and intent is None:
+        if callable(planner_fn):
+            try:
+                intent = planner_fn(objective, prompt, docs, criteria)
+            except (ValueError, RuntimeError, TypeError):
+                intent = None
+        elif folder is not None or providers is not None:
+            from .consultation import plan_with_ai
+            intent = plan_with_ai(
+                objective,
+                prompt,
+                docs=docs,
+                criteria=criteria,
+                metric=metric,
+                research=research,
+                site=site,
+                folder=folder,
+                providers=providers,
+                company=company,
+            )
+
+    intent_data = _normalize_intent_payload(intent)
     groups = {objective}
-    if auto and intent is not None:
-        groups.update(g for g in intent.get('objectives', []) if g in ('qualidade', 'seguranca', 'dados', 'treinamento'))
-        form = form or bool(intent.get('form'))
-        procedure = procedure or bool(intent.get('procedure'))
-    elif auto:
+    explicit_nc = match('5w2h', 'nao conformidade', 'acao corretiva', 'plano de acao', 'achado')
+    explicit_synthesis = match('sintese', 'resumo executivo', 'relatorio executivo', 'consolidado', 'consolidacao')
+    requested_tools: set[str] = set()
+
+    if auto and intent_data is not None:
+        ai_groups = {
+            g for g in (intent_data.get('objectives') or [])
+            if g in ('qualidade', 'seguranca', 'dados', 'treinamento')
+        }
+        if ai_groups:
+            groups = ai_groups
+            if objective == 'treinamento':
+                groups.add('treinamento')
+        form = form or bool(intent_data.get('form'))
+        procedure = procedure or bool(intent_data.get('procedure'))
+        explicit_nc = explicit_nc or bool(intent_data.get('nc_5w2h'))
+        explicit_synthesis = explicit_synthesis or bool(intent_data.get('synthesis'))
+        requested_tools = {str(t) for t in (intent_data.get('tools') or []) if str(t) in TOOL_METADATA}
+        if 'nc_5w2h' in requested_tools:
+            explicit_nc = True
+        if 'sintese_executiva' in requested_tools:
+            explicit_synthesis = True
+        if 'formulario' in requested_tools:
+            form = True
+        if 'procedimento' in requested_tools:
+            procedure = True
+        if 'curso' in requested_tools:
+            groups.add('treinamento')
+        if requested_tools & {'nrs', 'normas_fontes'}:
+            groups.add('seguranca')
+        if requested_tools & {'perfil_dados', 'bi_auto', 'indicadores'}:
+            groups.add('dados')
+        if requested_tools & {'diagnostico', 'matriz', 'processos', 'analise', 'auditoria'}:
+            groups.add('qualidade')
+    if auto:
+        # Complement with explicit keyword signals from prompt (also acts as clean fallback when ai=False or intent=None).
         if objective != 'treinamento' and match('auditoria', 'iso', 'qualidade', 'processos', '5w2h', 'corretiva', 'conformidade'):
             groups.add('qualidade')
         if objective != 'treinamento' and match('nr', 'seguranca', 'sst', 'ocupacional'):
@@ -299,9 +382,6 @@ def plan(objective, prompt, docs, criteria, ai, metric, form, procedure, researc
             groups.add('dados')
         if match('curso', 'treinamento', 'apostila', 'slides'):
             groups.add('treinamento')
-
-    explicit_nc = match('5w2h', 'nao conformidade', 'acao corretiva', 'plano de acao', 'achado')
-    explicit_synthesis = match('sintese', 'resumo executivo', 'relatorio executivo', 'consolidado', 'consolidacao')
 
     steps = []
     missing = []
@@ -357,7 +437,14 @@ def plan(objective, prompt, docs, criteria, ai, metric, form, procedure, researc
             steps += ['curso']
         else:
             missing.append('Curso requer IA e material de referência autorizado.')
-    steps = list(dict.fromkeys(steps))
+    pending = dict.fromkeys(steps)
+    steps = []
+    while pending:
+        tool = next((tool for tool in pending if not pending.keys() & set(TOOL_METADATA[tool]['depends_on'])), None)
+        if tool is None:
+            raise ValueError('O plano contém dependências incompatíveis entre as etapas.')
+        steps.append(tool)
+        del pending[tool]
     if not steps:
         raise ValueError('Não há etapas executáveis: ' + '; '.join(missing))
     if (len(groups) >= 2 and len(steps) >= 2) or (explicit_synthesis and len(steps) >= 1):

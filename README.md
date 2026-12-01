@@ -1,39 +1,42 @@
-# Portal SGI Profissional — v0.5
+# Portal SGI para Windows
 
-Aplicação local de apoio à consultoria de sistemas de gestão, segurança do trabalho, documentos, dados e treinamentos. Esta versão amplia a v0.4 com entrada guiada, Ollama nativo, perfil de dados e entrega em ZIP, mas **não é uma versão comercial homologada nem emite pareceres de conformidade**.
+O Portal reúne a execução de trabalhos de qualidade, segurança e NRs, documentos e indicadores, e capacitação. A interface nativa usa o perfil Windows atual. Os trabalhos e anexos ficam no computador, por empresa.
 
-## Instalação e execução
+## Instalar e abrir
 
-- Windows: instale Python 3.12 ou 3.13, extraia o ZIP, abra `ABRIR_PORTAL_SGI.cmd`. Ele prepara as dependências e abre o navegador após a verificação de saúde. Os arquivos BAT antigos continuam disponíveis. Crie sua senha na primeira execução. A instalação exige internet para dependências.
-- Linux (ambiente utilizado nos testes): `python -m venv .venv`, ative o ambiente, `pip install -r requirements.txt`, `python -m uvicorn sgi.app:app --host 127.0.0.1 --port 8765`.
-- Para testes: instale também `requirements-dev.txt` e execute `python -m pytest -q`. Não execute sobre dados de produção.
-- OCR opcional: instale Tesseract com `por` e `eng`, e Poppler com `pdftoppm` disponíveis no PATH. Confira `tesseract --list-langs`. A instalação destes componentes no Windows ainda é manual. Sem OCR, a extração textual continua disponível e a indexação indica limites.
-- Use apenas em loopback; não exponha o serviço na rede. A aplicação é para operação local individual.
+1. Execute o instalador Windows x64 da pasta `ENTREGA` e abra **Portal SGI** pelo menu Iniciar. Para executar a partir do código-fonte, use `instalar_windows.bat` e `ABRIR_PORTAL.cmd` com Python 3.12 ou superior.
+2. Antes de atualizar uma instalação, faça um backup em **Configurações**. O diretório padrão é `%USERPROFILE%\.portal_sgi`. Use `PORTAL_SGI_DATA` ou `--data-dir` para indicar outra base.
+3. Em **Configurações**, o assistente lista os modelos de texto instalados no Ollama. Para adicionar um modelo, abra o catálogo oficial e cole a tag. Para usar Gemini, Groq, OpenAI ou OpenRouter, atualize o catálogo com a sua chave, escolha o modelo e valide a conexão.
 
-## Atualização
+A seleção local consulta as capacidades reportadas pelo Ollama e reserva memória para o sistema e o contexto. Entre os modelos disponíveis, o Portal prioriza modelos menores para planejamento e considera capacidade e tamanho para redação. Modelos de tradução, embeddings e tags remotas ficam fora da geração local. A busca semântica usa um modelo local de embeddings quando disponível. O Portal registra os modelos usados em cada resultado.
 
-Pare a versão anterior, faça backup pelo sistema e uma cópia independente da pasta de dados, extraia a versão nova em pasta separada e use o mesmo diretório de dados (`PORTAL_SGI_DATA`, se personalizado). A migração é aditiva; não substitua o banco por uma base de demonstração. Valide numa cópia antes de usar dados reais. Não volte à versão antiga sobre o banco já migrado; restaure a cópia anterior.
+O catálogo da nuvem vem do provedor. A escolha do modelo e a autorização de envio são explícitas. As chaves ficam no cofre do Windows, fora dos backups. A configuração local por variáveis de ambiente continua disponível para serviços compatíveis, como o LM Studio.
 
-## Fluxo recomendado
+## Executar e revisar um trabalho
 
-1. Cadastre ou selecione a empresa e importe os documentos. Em Documentos, execute a indexação ampliada (OCR se necessário) e confira se o resultado é completo ou parcial.
-2. Em Critérios, registre critérios próprios ou cujo uso esteja autorizado, identificando fonte, edição e código. Não use normas ISO em IA sem autorização adequada.
-3. Em Configuração, opcionalmente adicione um modelo local compatível com a API OpenAI, como um modelo já instalado no Ollama ou LM Studio. Para provedor externo, use credencial própria e verifique custos, privacidade e limites. Nenhum provedor é gratuito ou habilitado por garantia. As chaves ficam em variável de ambiente ou cofre Windows; nunca as inclua no ZIP.
-4. Na Central de trabalhos, escolha um dos quatro objetivos, descreva a demanda e selecione materiais e autorizações. O sistema prepara as ferramentas; o modo avançado permanece disponível. A IA pode sugerir o plano, mas não executa sem aprovação. Também é possível selecionar as ferramentas sem IA.
-5. Confira o plano; execute uma etapa ou coloque o trabalho na fila. Acompanhe pelo detalhe do trabalho, pause/cancele ou retome. Uma chamada incerta interrompida não é repetida automaticamente.
-6. Revise as fontes, resultados e limitações. Incorpore explicitamente os rascunhos de cursos/formulários gerados pela IA. Baixe todos os materiais em ZIP, inclusive os sete arquivos de curso quando gerados, ou exporte separadamente. O ZIP não aprova os rascunhos.
-7. Para indicadores, selecione o CSV/XLSX no acervo e informe aba, colunas, operação e unidade. O modo guiado sugere colunas; datas ISO e DD/MM/AAAA são aceitas; percentuais usam a soma dos numeradores sobre a soma dos denominadores.
+Cadastre a empresa, escolha os anexos que você pode usar e descreva as entregas. Um pedido pode reunir diagnóstico, auditoria, investigação de NRs, indicadores, procedimento, formulário e curso. A fila encadeia os resultados, permite pausar e retomar e preserva as unidades já produzidas de um curso longo. O histórico mostra as etapas e dá acesso ao ZIP e aos materiais editáveis.
 
-## O que mudou
+Verifique as fontes e revise os rascunhos antes de usá-los. Cadastre critérios ISO somente quando houver autorização para o conteúdo. A triagem de NRs e os materiais gerados exigem revisão profissional. A qualidade visual, técnica e pedagógica faz parte do aceite.
 
-- Central de trabalhos com 12 tipos de ferramenta, planejamento estruturado, fila persistente, retomada, confirmação e revisão.
-- Indexação ampliada e OCR local, com localização de evidências e indicação de processamento parcial.
-- Catálogo de triagem de NRs e critérios autorizados, matriz de evidências e avaliação humana.
-- Indicadores determinísticos de CSV/XLSX, formulários condicionais, exportação CSV e evidência documental vinculada.
-- Rascunhos estruturados de procedimentos, cursos e formulários por IA configurada; revisão de cursos com preservação de versões, exportação individual de procedimento.
-- Pesquisa restrita a fontes públicas previamente cadastradas e captura com hash/data; não é busca geral na web.
-- Controle de autorização, escopo de fontes, citações verificadas, configuração de provedores e fallback restrito.
+**Configurações → Restaurar backup em nova pasta** valida o banco e os anexos antes de abrir uma cópia. Use a própria interface para testar a restauração do backup em uma base separada.
 
-## Limites desta entrega
+## Testes e compilação
 
-Veja `docs/RELATORIO_V05.md` e `docs/GUIA_ACEITE_V05.md`. Os relatórios da v0.1–v0.3 e o roadmap anterior são históricos e não descrevem integralmente a versão atual. Testes de integração com IA utilizam respostas HTTP controladas. A sondagem real isolada do Ollama no Windows é relatada separadamente; não equivale à execução integral do aplicativo. Instalação do projeto no Windows, navegador real, hardware do cliente, revisão especializada e aceite comercial permanecem pendentes. Os cinco áudios não estão integralmente disponíveis nesta sessão. Use os quatro pacotes reconstruídos da conversa como escopo provisório, não como contrato definitivo.
+Execute no Windows com as dependências de desenvolvimento. A versão web é mantida como legado em `ABRIR_PORTAL_WEB_LEGADO.cmd`.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -c constraints-windows-py312.txt -r requirements-desktop.txt -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
+.\scripts\build_windows.ps1 -Installer
+```
+
+O instalador envolve Inno Setup. A captura de conteúdo dinâmico usa Playwright e um navegador compatível já instalado. A aplicação continua extraindo HTML quando o navegador estiver indisponível.
+
+Para repetir um atendimento com Ollama, fontes públicas e base isolada:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/homologar_portal.py --example vent-rio --hours 2
+.\.venv\Scripts\python.exe scripts/homologar_portal.py --example vesper --hours 8
+```
+
+Os exemplos geram planilhas, manuais e critérios de teste. O script aceita `--manifest` para usar documentos autorizados em outra base. O JSON final registra as etapas concluídas, os modelos usados, as fontes, o encadeamento e os resultados das verificações técnicas. Consulte [o relatório histórico da v1.0](docs/RELATORIO_V10_HOMOLOGACAO.md) para a rodada anterior.

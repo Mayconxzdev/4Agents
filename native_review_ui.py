@@ -21,17 +21,96 @@ from PySide6.QtWidgets import (
     QTabWidget,
     QProgressBar,
     QFrame,
+    QRadioButton,
+    QButtonGroup,
+    QTableWidget,
+    QTableWidgetItem,
+    QHeaderView,
+    QAbstractItemView,
+    QGroupBox,
 )
-from PySide6.QtCore import QUrl, QThread, Signal
+from PySide6.QtCore import Qt, QTimer, QUrl, QThread, Signal
 from PySide6.QtGui import QDesktopServices
 from sgi import native_review as review
-from sgi.adaptive_ai import recommendation, ram_gib, configure_cloud, installed
+from sgi.adaptive_ai import ram_gib, installed, model_inventory, validate_local_model_id
+
+_CAPABILITY_LABELS = {
+    'completion': 'texto',
+    'thinking': 'raciocínio',
+    'vision': 'visão',
+    'tools': 'ferramentas',
+    'embedding': 'embedding',
+}
+
+
+def _format_capabilities(caps) -> str:
+    """Translate Ollama capability tokens into readable Portuguese tags."""
+    items = []
+    for cap in (caps or []):
+        label = _CAPABILITY_LABELS.get(str(cap).lower(), str(cap))
+        if label and label not in items:
+            items.append(label)
+    return ', '.join(items) or '—'
+
+
+def _format_size(size_bytes, param_size: str = '') -> str:
+    """Format model disk size and optional parameter count."""
+    parts = []
+    if param_size:
+        parts.append(str(param_size))
+    if size_bytes and size_bytes > 0:
+        gib = size_bytes / (2 ** 30)
+        if gib >= 1.0:
+            parts.append(f'{gib:.1f} GiB')
+        else:
+            parts.append(f'{size_bytes / (2 ** 20):.0f} MiB')
+    return ' · '.join(parts) or '—'
+
+
+def _format_context_length(ctx) -> str:
+    """Format integer context window size for display."""
+    if not ctx or not isinstance(ctx, (int, float)) or ctx <= 0:
+        return '—'
+    return f'{int(ctx):,}'.replace(',', '.')
+
+
+def _format_hardware_summary(service) -> str:
+    """Build hardware summary string using hardware_profile() with ram_gib() fallback."""
+    profile = None
+    if hasattr(service, 'hardware_profile'):
+        try:
+            profile = service.hardware_profile()
+        except Exception:
+            profile = None
+    if isinstance(profile, dict):
+        ram = float(profile.get('ram_gib') or ram_gib() or 0.0)
+        gpus = profile.get('gpus') or []
+        gpu_parts = []
+        for g in gpus:
+            if isinstance(g, dict):
+                gname = (g.get('name') or 'GPU').strip()
+                vram = g.get('vram_gib')
+                if vram is None and g.get('memory_mb'):
+                    vram = float(g['memory_mb']) / 1024.0
+                if vram and float(vram) > 0:
+                    gpu_parts.append(f'{gname} ({float(vram):.1f} GiB VRAM)')
+                else:
+                    gpu_parts.append(gname)
+            elif g:
+                gpu_parts.append(str(g))
+        if not gpu_parts and profile.get('gpu_name'):
+            vram = float(profile.get('vram_gib') or 0.0)
+            gpu_parts.append(f"{profile['gpu_name']} ({vram:.1f} GiB VRAM)" if vram > 0 else str(profile['gpu_name']))
+        elif not gpu_parts and float(profile.get('vram_gib') or 0.0) > 0:
+            gpu_parts.append(f"GPU ({float(profile['vram_gib']):.1f} GiB VRAM)")
+        gpu_txt = ', '.join(gpu_parts) if gpu_parts else 'Integrada / CPU (sem VRAM dedicada)'
+        ram_txt = f'{ram:.1f} GiB' if ram > 0 else 'Não informada'
+        return f'Hardware detectado: RAM {ram_txt} · GPU: {gpu_txt}'
+    memory = ram_gib()
+    return f'Memória deste computador: {memory:.1f} GiB' if memory else 'Hardware: verificação indisponível'
 
 _ANSI_RE = re.compile(r'\x1b\[[0-9;?]*[A-Za-z]')
 _PCT_RE = re.compile(r'(\d{1,3})\s*%')
-ALLOWED_LOCAL_MODELS = ('qwen3:1.7b', 'qwen3:4b', 'qwen3:8b')
-EMBEDDING_MODEL = 'nomic-embed-text:latest'
-ALLOWED_PULL_MODELS = ALLOWED_LOCAL_MODELS + (EMBEDDING_MODEL,)
 
 
 def find_ollama_executable() -> str | None:
@@ -92,10 +171,11 @@ class OllamaPullWorker(QThread):
         if not exe or not Path(exe).is_file():
             self.failed.emit('Ollama não foi encontrado neste computador. Instale o Ollama pelo site oficial primeiro.')
             return
-        for model in self.models:
-            if model not in ALLOWED_PULL_MODELS:
-                self.failed.emit(f'Modelo não permitido: {model}')
-                return
+        try:
+            self.models = [validate_local_model_id(model) for model in self.models]
+        except ValueError as exc:
+            self.failed.emit(str(exc))
+            return
         total_models = max(1, len(self.models))
         completed: list[str] = []
         flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
@@ -292,311 +372,684 @@ def incorporate_dialog(win,cid,jid):
     b.accepted.connect(lambda:perform(win,d,commit,lambda:win.job(cid,jid)));d.exec()
 
 def cloud_dialog(win):
-    d,f,b=dialog(win,'Provedor externo autorizado')
-    presets=win.s.cloud_providers()
-    base=QComboBox()
-    for p in presets:
-        base.addItem(p['name'],p['base_url'])
-    model=QComboBox();model.setEditable(True)
-    secret=QLineEdit();secret.setEchoMode(QLineEdit.Password)
-    status=QLabel('Selecione o provedor, escolha ou digite o modelo e teste a conexão antes de salvar.');status.setWordWrap(True)
-    def sync_models(*_):
-        idx=base.currentIndex()
-        preset=presets[idx] if 0<=idx<len(presets) else None
-        model.clear()
-        if preset:
-            for m in preset['models']:model.addItem(m)
-            model.setCurrentText(preset['default_model'])
-    base.currentIndexChanged.connect(sync_models)
-    sync_models()
-    test_btn=QPushButton('Testar conexão')
-    def run_test():
-        test_btn.setEnabled(False)
-        status.setText('Testando conexão com o provedor...')
-        url=base.currentData();mdl=model.currentText().strip();key=secret.text().strip()
-        def ok(res):
-            try:
-                test_btn.setEnabled(True)
-                status.setText(f"Conexão validada: {res['model']} ({res['latency_ms']} ms).")
-            except RuntimeError:pass
-        def fail(msg):
-            try:
-                test_btn.setEnabled(True)
-                status.setText('Falha no teste: '+msg)
-            except RuntimeError:pass
-        win.async_run(lambda:win.s.test_cloud_connection(url,mdl,key),ok,'Testando provedor em nuvem...',fail)
-    test_btn.clicked.connect(run_test)
-    f.addRow('Provedor',base);f.addRow('Identificador do modelo',model);f.addRow('Chave própria',secret)
-    f.addRow('',test_btn);f.addRow('Status',status)
-    info=QLabel('Chave guardada no cofre do Windows. A nuvem só é usada quando autorizada por trabalho e não recebe arquivos privados. Tarifas e retenção dependem do provedor.');info.setWordWrap(True);f.addRow(info)
-    b.accepted.connect(lambda:perform(win,d,lambda:configure_cloud(win.s.folder,base.currentData(),model.currentText().strip(),secret.text().strip()),win.settings));d.exec()
+    ai_setup_wizard(win, initial_tab=1).exec()
+
 
 def ai_setup_wizard(win, initial_tab: int = 0):
-    """Friendly AI configuration wizard supporting local Ollama pull with real progress and cloud providers."""
+    """Unified wizard for local Ollama models, live catalog discovery, and cloud/custom APIs."""
     d = QDialog(win)
     d.setWindowTitle('Assistente de configuração de IA')
-    d.resize(700, 560)
+    d.resize(880, 680)
     outer = QVBoxLayout(d)
-    outer.setSpacing(12)
-
-    memory = ram_gib()
-    recommended = recommendation(memory)
-    summary = win.s.configured_ai_summary()
-    ollama_exe = find_ollama_executable()
+    outer.setSpacing(10)
+    closed = False
+    worker = None
+    syncing_mode = False
 
     header = QFrame()
     header.setObjectName('hero')
     hl = QVBoxLayout(header)
     hl.setContentsMargins(16, 12, 16, 12)
-    hl.setSpacing(4)
-    title_lbl = QLabel('Configure a inteligência do Portal SGI')
-    title_lbl.setObjectName('cardtitle')
-    hl.addWidget(title_lbl)
-    ram_text = f'RAM detectada: {memory:.1f} GiB · Modelo local recomendado: {recommended}' if memory > 0 else f'Modelo local recomendado: {recommended}'
-    hl.addWidget(QLabel(ram_text))
-    active_parts = []
-    if summary['local']:
-        active_parts.append('Local: ' + ', '.join(summary['local']))
-    if summary['cloud']:
-        active_parts.append('Nuvem: ' + ', '.join(summary['cloud']))
-    active_lbl = QLabel('Configuração atual: ' + (' | '.join(active_parts) if active_parts else 'Nenhuma IA configurada ainda'))
-    active_lbl.setObjectName('sub')
-    active_lbl.setWordWrap(True)
-    hl.addWidget(active_lbl)
+    title = QLabel('Modelos de inteligência artificial')
+    title.setObjectName('cardtitle')
+    hl.addWidget(title)
+    hardware_label = QLabel(_format_hardware_summary(win.s))
+    hardware_label.setWordWrap(True)
+    hl.addWidget(hardware_label)
+    active = QLabel()
+    active.setObjectName('sub')
+    active.setWordWrap(True)
+    hl.addWidget(active)
     outer.addWidget(header)
 
+    def refresh_status():
+        summary = win.s.configured_ai_summary()
+        parts = []
+        if summary['local']:
+            mode_tag = f" [fixo: {summary['preferred_model']}]" if summary.get('local_mode') == 'pinned' and summary.get('preferred_model') else ' [automático]'
+            parts.append('Local: ' + ', '.join(summary['local']) + mode_tag)
+        if summary['cloud']:
+            parts.append('Nuvem: ' + ', '.join(summary['cloud']))
+        active.setText(' · '.join(parts) or 'Configure um modelo para redação, análise técnica e cursos.')
+
+    refresh_status()
     tabs = QTabWidget()
     outer.addWidget(tabs, 1)
 
-    # --- Tab 1: Local AI (Ollama) ---
+    # ── Aba 0: IA Local (Ollama) ─────────────────────────────────────────────
+    local_scroll = QScrollArea()
+    local_scroll.setWidgetResizable(True)
     local_tab = QWidget()
     lt = QVBoxLayout(local_tab)
     lt.setSpacing(10)
-    lt.addWidget(QLabel('A IA local roda no seu computador sem custos por uso e mantém documentos confidenciais 100% privados.'))
+    local_scroll.setWidget(local_tab)
 
+    local_status = QLabel('Verificando os modelos instalados no Ollama…')
+    local_status.setWordWrap(True)
+    lt.addWidget(local_status)
+
+    refresh_btn = QPushButton('Detectar instalados')
+    catalog_btn = QPushButton('Abrir no navegador')
+    catalog_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl('https://ollama.com/search')))
+    download_ollama = QPushButton('Instalar Ollama')
+    download_ollama.clicked.connect(lambda: QDesktopServices.openUrl(QUrl('https://ollama.com/download/windows')))
+    local_actions = QHBoxLayout()
+    for action in (refresh_btn, catalog_btn, download_ollama):
+        local_actions.addWidget(action)
+    local_actions.addStretch()
+    lt.addLayout(local_actions)
+
+    # Installed models table with real capabilities
+    local_table = QTableWidget(0, 6)
+    local_table.setHorizontalHeaderLabels(['Modelo', 'Papel', 'Capacidades', 'Contexto', 'Tamanho', 'Compatível'])
+    local_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+    local_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+    local_table.setSelectionMode(QAbstractItemView.SingleSelection)
+    local_table.verticalHeader().setVisible(False)
+    local_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+    local_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
+    local_table.setMinimumHeight(130)
+    local_table.setMaximumHeight(190)
+    lt.addWidget(local_table)
+
+    # Explicit mode selector: Auto vs Pinned preferred model
+    mode_box = QGroupBox('Modo de escolha do modelo local')
+    ml = QVBoxLayout(mode_box)
+    mode_group = QButtonGroup(d)
+    mode_auto_radio = QRadioButton('Automático (escolhe o melhor modelo para cada tarefa)')
+    mode_pinned_radio = QRadioButton('Fixar modelo preferido')
+    mode_group.addButton(mode_auto_radio)
+    mode_group.addButton(mode_pinned_radio)
+    pinned_row = QHBoxLayout()
+    pinned_row.addWidget(mode_pinned_radio)
+    pinned_model_combo = QComboBox()
+    pinned_model_combo.setMinimumWidth(220)
+    apply_mode_btn = QPushButton('Aplicar modo')
+    pinned_row.addWidget(pinned_model_combo, 1)
+    pinned_row.addWidget(apply_mode_btn)
+    ml.addWidget(mode_auto_radio)
+    ml.addLayout(pinned_row)
+    lt.addWidget(mode_box)
+
+    def sync_mode_controls():
+        nonlocal syncing_mode
+        syncing_mode = True
+        try:
+            mode_info = win.s.local_mode() if hasattr(win.s, 'local_mode') else {'mode': 'auto', 'preferred_model': ''}
+            is_pinned = mode_info.get('mode') == 'pinned'
+            preferred = mode_info.get('preferred_model', '')
+            mode_pinned_radio.setChecked(is_pinned)
+            mode_auto_radio.setChecked(not is_pinned)
+            pinned_model_combo.setEnabled(is_pinned)
+            if preferred:
+                idx = pinned_model_combo.findText(preferred)
+                if idx >= 0:
+                    pinned_model_combo.setCurrentIndex(idx)
+                elif pinned_model_combo.count() == 0:
+                    pinned_model_combo.addItem(preferred)
+        finally:
+            syncing_mode = False
+
+    def apply_local_mode():
+        if syncing_mode:
+            return
+        is_pinned = mode_pinned_radio.isChecked()
+        pinned_model_combo.setEnabled(is_pinned)
+        preferred = pinned_model_combo.currentText().strip() if is_pinned else ''
+        if is_pinned and not preferred:
+            local_status.setText('Selecione um modelo instalado para fixar como preferido.')
+            return
+        try:
+            win.s.set_local_mode('pinned' if is_pinned else 'auto', preferred)
+        except Exception as exc:
+            local_status.setText(str(exc))
+            return
+        refresh_status()
+        summary = win.s.configured_ai_summary()
+        win.ai_ready(summary.get('local', win.ai_models))
+        if is_pinned:
+            local_status.setText(f'Modo fixo ativado: {preferred} será priorizado nas tarefas.')
+        else:
+            local_status.setText('Modo automático ativado: o Portal escolhe o melhor modelo por tarefa.')
+
+    mode_auto_radio.toggled.connect(lambda checked: apply_local_mode() if checked else None)
+    mode_pinned_radio.toggled.connect(lambda checked: (pinned_model_combo.setEnabled(checked), apply_local_mode() if (checked and pinned_model_combo.currentText().strip()) else None))
+    apply_mode_btn.clicked.connect(apply_local_mode)
+    sync_mode_controls()
+
+    # Live Ollama catalog search inside wizard
+    cat_box = QGroupBox('Buscar novos modelos ao vivo no catálogo Ollama (ollama.com)')
+    cl = QVBoxLayout(cat_box)
+    cat_search_row = QHBoxLayout()
+    catalog_query = QLineEdit()
+    catalog_query.setPlaceholderText('Pesquisar no catálogo Ollama (ex.: qwen, llama, vision, tools)...')
+    catalog_sort = QComboBox()
+    catalog_sort.addItem('Mais populares', 'popular')
+    catalog_sort.addItem('Mais recentes', 'newest')
+    catalog_search_btn = QPushButton('Buscar catálogo')
+    cat_search_row.addWidget(catalog_query, 1)
+    cat_search_row.addWidget(catalog_sort)
+    cat_search_row.addWidget(catalog_search_btn)
+    cl.addLayout(cat_search_row)
+
+    catalog_status = QLabel('Digite um termo ou clique em "Buscar catálogo" para consultar modelos em tempo real.')
+    catalog_status.setObjectName('sub')
+    catalog_status.setWordWrap(True)
+    cl.addWidget(catalog_status)
+
+    catalog_results = QTableWidget(0, 4)
+    catalog_results.setHorizontalHeaderLabels(['Modelo', 'Tamanhos / Tags', 'Capacidades', 'Descrição'])
+    catalog_results.setEditTriggers(QAbstractItemView.NoEditTriggers)
+    catalog_results.setSelectionBehavior(QAbstractItemView.SelectRows)
+    catalog_results.setSelectionMode(QAbstractItemView.SingleSelection)
+    catalog_results.verticalHeader().setVisible(False)
+    catalog_results.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
+    catalog_results.setMinimumHeight(120)
+    catalog_results.setMaximumHeight(175)
+    cl.addWidget(catalog_results)
+
+    tag_pick_row = QHBoxLayout()
+    tag_pick_row.addWidget(QLabel('Tag selecionada do catálogo:'))
+    catalog_tag_combo = QComboBox()
+    catalog_tag_combo.setMinimumWidth(180)
+    tag_pick_row.addWidget(catalog_tag_combo)
+    tag_pick_row.addStretch()
+    cl.addLayout(tag_pick_row)
+    lt.addWidget(cat_box)
+
+    # Pull / Download section
     local_form = QFormLayout()
     local_model = QComboBox()
-    model_descriptions = {
-        'qwen3:1.7b': 'qwen3:1.7b — Leve (recomendado até 12 GiB de RAM)',
-        'qwen3:4b': 'qwen3:4b — Equilibrado (recomendado entre 12 e 24 GiB de RAM)',
-        'qwen3:8b': 'qwen3:8b — Mais capaz (recomendado acima de 24 GiB de RAM)',
-    }
-    for m in ALLOWED_LOCAL_MODELS:
-        local_model.addItem(model_descriptions[m], m)
-    rec_idx = local_model.findData(recommended)
-    if rec_idx >= 0:
-        local_model.setCurrentIndex(rec_idx)
-    local_form.addRow('Modelo principal', local_model)
-
-    include_embed = QCheckBox(f'Baixar também busca semântica local ({EMBEDDING_MODEL})')
-    include_embed.setChecked(True)
-    local_form.addRow('Busca semântica', include_embed)
+    local_model.setEditable(True)
+    local_model.setInsertPolicy(QComboBox.NoInsert)
+    local_model.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    local_model.lineEdit().setPlaceholderText('Digite, cole ou clique em um modelo acima para baixar')
+    local_form.addRow('Modelo Ollama (tag)', local_model)
     lt.addLayout(local_form)
-
-    ollama_status = QLabel(
-        'Ollama detectado neste computador.' if ollama_exe else 'Ollama não detectado. Clique em "Baixar Ollama" abaixo para instalar primeiro.'
-    )
-    ollama_status.setObjectName('sub')
-    ollama_status.setWordWrap(True)
-    lt.addWidget(ollama_status)
 
     pull_bar = QProgressBar()
     pull_bar.setRange(0, 100)
-    pull_bar.setValue(0)
-    pull_bar.setFormat('%p%')
+    pull_bar.hide()
     lt.addWidget(pull_bar)
-
-    pull_status = QLabel('Pronto para baixar e ativar o modelo selecionado.')
-    pull_status.setObjectName('sub')
+    pull_status = QLabel('Selecione um modelo do catálogo ao vivo ou informe a tag para baixar.')
     pull_status.setWordWrap(True)
+    pull_status.setObjectName('sub')
     lt.addWidget(pull_status)
-
-    local_actions = QHBoxLayout()
-    pull_btn = QPushButton('Baixar e ativar modelo local')
+    pull_actions = QHBoxLayout()
+    pull_btn = QPushButton('Baixar modelo')
     pull_btn.setObjectName('primary')
     cancel_pull_btn = QPushButton('Cancelar download')
-    cancel_pull_btn.setEnabled(False)
-    download_ollama_btn = QPushButton('Baixar Ollama (site oficial)')
-    download_ollama_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl('https://ollama.com/download/windows')))
-    local_actions.addWidget(pull_btn)
-    local_actions.addWidget(cancel_pull_btn)
-    local_actions.addStretch()
-    local_actions.addWidget(download_ollama_btn)
-    lt.addLayout(local_actions)
-    lt.addStretch()
+    cancel_pull_btn.hide()
+    pull_actions.addWidget(pull_btn)
+    pull_actions.addWidget(cancel_pull_btn)
+    pull_actions.addStretch()
+    lt.addLayout(pull_actions)
 
-    worker_holder: dict[str, OllamaPullWorker | None] = {'worker': None}
+    def _populate_local_table(records):
+        local_table.setRowCount(0)
+        for row_idx, rec in enumerate(records):
+            local_table.insertRow(row_idx)
+            caps_txt = _format_capabilities(rec.get('capabilities'))
+            ctx_txt = _format_context_length(rec.get('context_length'))
+            size_txt = _format_size(rec.get('size'), rec.get('parameter_size', ''))
+            fits_txt = 'Sim' if rec.get('fits') else ('Remoto' if rec.get('role') == 'remoto' else 'Acima da memória')
+            vals = [
+                rec.get('name', ''),
+                rec.get('role', ''),
+                caps_txt,
+                ctx_txt,
+                size_txt,
+                fits_txt,
+            ]
+            for col_idx, val in enumerate(vals):
+                local_table.setItem(row_idx, col_idx, QTableWidgetItem(str(val)))
+
+    def on_local_table_clicked(row_idx, _col_idx):
+        item = local_table.item(row_idx, 0)
+        if item and item.text():
+            local_model.setEditText(item.text())
+            idx = pinned_model_combo.findText(item.text())
+            if idx >= 0 and mode_pinned_radio.isChecked():
+                pinned_model_combo.setCurrentIndex(idx)
+
+    local_table.cellClicked.connect(on_local_table_clicked)
+
+    def inventory_ready(records):
+        if closed:
+            return
+        _populate_local_table(records)
+        tag = local_model.currentText().strip()
+        local_model.clear()
+        eligible = [row['name'] for row in records if row.get('role') == 'texto' and row.get('fits')]
+        local_model.addItems(eligible)
+        local_model.setCurrentIndex(-1)
+        local_model.setEditText(tag)
+
+        nonlocal syncing_mode
+        syncing_mode = True
+        try:
+            prev_pinned = pinned_model_combo.currentText().strip()
+            pinned_model_combo.clear()
+            pinned_model_combo.addItems(eligible)
+            mode_info = win.s.local_mode() if hasattr(win.s, 'local_mode') else {}
+            target_pinned = mode_info.get('preferred_model') or prev_pinned
+            if target_pinned:
+                idx = pinned_model_combo.findText(target_pinned)
+                if idx >= 0:
+                    pinned_model_combo.setCurrentIndex(idx)
+        finally:
+            syncing_mode = False
+
+        if eligible:
+            local_status.setText(f'{len(eligible)} modelo(s) de texto compatível(is) encontrado(s) no Ollama.')
+        else:
+            local_status.setText('Nenhum modelo de texto compatível instalado. Use a busca ao vivo abaixo para baixar.')
+        refresh_btn.setEnabled(True)
+
+    def inventory_failed(_):
+        if not closed:
+            local_status.setText('O Ollama não respondeu. Abra o Ollama ou instale-o e tente novamente.')
+            refresh_btn.setEnabled(True)
+
+    def scan(apply=False, downloaded=None):
+        refresh_btn.setEnabled(False)
+        local_status.setText('Verificando os modelos instalados no Ollama…')
+
+        def ready(records):
+            inventory_ready(records)
+            if closed:
+                return
+            if apply:
+                def activated(models):
+                    win.ai_ready(models)
+                    if not closed:
+                        refresh_status()
+                        sync_mode_controls()
+                        if downloaded:
+                            matching = [row for row in records if row['name'] in downloaded]
+                            if any(name in models for name in downloaded):
+                                pull_status.setText('Download concluído. Modelo disponível para os trabalhos.')
+                            elif matching and matching[0]['role'] == 'busca semântica':
+                                pull_status.setText('Download concluído. Modelo disponível para busca semântica.')
+                            else:
+                                pull_status.setText('Download concluído. Confira a função e a memória exigida pelo modelo.')
+                win.async_run(lambda: win.s.discover_ai(records), activated, 'Atualizando modelos locais...', inventory_failed)
+        win.async_run(model_inventory, ready, 'Verificando modelos locais...', inventory_failed)
+
+    def run_catalog_search():
+        query = catalog_query.text().strip()
+        sort_by = catalog_sort.currentData() or 'popular'
+        catalog_search_btn.setEnabled(False)
+        catalog_status.setText('Consultando catálogo ao vivo em ollama.com…')
+
+        def ready(entries):
+            if closed:
+                return
+            catalog_search_btn.setEnabled(True)
+            catalog_results.setRowCount(0)
+            catalog_tag_combo.clear()
+            rows = list(entries or [])
+            for row_idx, entry in enumerate(rows):
+                catalog_results.insertRow(row_idx)
+                name = str(entry.get('name') or '')
+                sizes = [str(s) for s in (entry.get('sizes') or entry.get('tags') or []) if s]
+                caps_txt = _format_capabilities(entry.get('capabilities'))
+                desc = str(entry.get('description') or '')
+                item0 = QTableWidgetItem(name)
+                item0.setData(Qt.UserRole, entry)
+                catalog_results.setItem(row_idx, 0, item0)
+                catalog_results.setItem(row_idx, 1, QTableWidgetItem(', '.join(sizes) or 'latest'))
+                catalog_results.setItem(row_idx, 2, QTableWidgetItem(caps_txt))
+                catalog_results.setItem(row_idx, 3, QTableWidgetItem(desc))
+            if rows:
+                catalog_status.setText(f'{len(rows)} modelo(s) encontrados ao vivo. Clique em uma linha para selecionar a tag.')
+            else:
+                catalog_status.setText('Nenhum modelo encontrado para esse filtro.')
+
+        def failed(message):
+            if not closed:
+                catalog_search_btn.setEnabled(True)
+                catalog_status.setText(f'Não foi possível consultar o catálogo ao vivo: {message}')
+
+        win.async_run(lambda: win.s.search_ollama_catalog(query=query, sort=sort_by), ready, 'Buscando no catálogo Ollama...', failed)
+
+    def on_catalog_row_clicked(row_idx, _col_idx):
+        item = catalog_results.item(row_idx, 0)
+        if not item:
+            return
+        entry = item.data(Qt.UserRole) or {}
+        name = str(entry.get('name') or item.text() or '').strip()
+        if not name:
+            return
+        sizes = [str(s) for s in (entry.get('sizes') or entry.get('tags') or []) if s]
+        tags = [t if ':' in t else f'{name}:{t}' for t in sizes] or [name]
+        catalog_tag_combo.clear()
+        catalog_tag_combo.addItems(tags)
+        local_model.setEditText(tags[0])
+
+    catalog_results.cellClicked.connect(on_catalog_row_clicked)
+    catalog_tag_combo.activated.connect(lambda _idx: local_model.setEditText(catalog_tag_combo.currentText()) if catalog_tag_combo.currentText() else None)
+    catalog_search_btn.clicked.connect(run_catalog_search)
+    catalog_query.returnPressed.connect(run_catalog_search)
 
     def start_pull():
-        models_to_pull = [local_model.currentData()]
-        if include_embed.isChecked():
-            models_to_pull.append(EMBEDDING_MODEL)
+        nonlocal worker
+        try:
+            name = validate_local_model_id(local_model.currentText().strip())
+        except ValueError as exc:
+            pull_status.setText(str(exc))
+            return
+        worker = OllamaPullWorker([name], parent=d)
         pull_btn.setEnabled(False)
-        cancel_pull_btn.setEnabled(True)
         local_model.setEnabled(False)
-        include_embed.setEnabled(False)
         pull_bar.setValue(0)
-        pull_status.setText('Conectando ao Ollama...')
+        pull_bar.show()
+        cancel_pull_btn.show()
+        pull_status.setText('Conectando ao Ollama…')
 
-        worker = OllamaPullWorker(models_to_pull, parent=d)
-        worker_holder['worker'] = worker
-
-        def on_progress(pct: int, msg: str):
-            pull_bar.setValue(pct)
-            pull_status.setText(msg)
-
-        def on_done(downloaded: list):
-            worker_holder['worker'] = None
+        def unlock():
+            if closed:
+                return
             pull_btn.setEnabled(True)
-            cancel_pull_btn.setEnabled(False)
             local_model.setEnabled(True)
-            include_embed.setEnabled(True)
-            pull_bar.setValue(100)
-            pull_status.setText('Download concluído: ' + ', '.join(downloaded) + '. Ativando no Portal...')
+            cancel_pull_btn.hide()
 
-            def after_detect(models):
-                win.ai_ready(models)
-                try:
-                    pull_status.setText('IA local ativada: ' + (', '.join(models) or ', '.join(downloaded)))
-                    active_lbl.setText('Configuração atual: Local: ' + (', '.join(models) or ', '.join(downloaded)))
-                except RuntimeError:
-                    pass
-            win.async_run(win.s.discover_ai, after_detect, 'Detectando IA local...')
+        def done(downloaded):
+            unlock()
+            if not closed:
+                pull_bar.setValue(100)
+                pull_status.setText('Download concluído. Verificando a função do modelo…')
+                scan(apply=True, downloaded=downloaded)
 
-        def on_fail(msg: str):
-            worker_holder['worker'] = None
-            pull_btn.setEnabled(True)
-            cancel_pull_btn.setEnabled(False)
-            local_model.setEnabled(True)
-            include_embed.setEnabled(True)
-            pull_status.setText('Não concluído: ' + msg)
+        def fail(message):
+            unlock()
+            if not closed:
+                pull_bar.hide()
+                pull_status.setText(message)
 
-        worker.progress.connect(on_progress)
-        worker.finished_ok.connect(on_done)
-        worker.failed.connect(on_fail)
+        def progress(percent, message):
+            pull_bar.setValue(percent)
+            pull_status.setText(message)
+
+        worker.progress.connect(progress)
+        worker.finished_ok.connect(done)
+        worker.failed.connect(fail)
         worker.start()
 
     def cancel_pull():
-        w = worker_holder.get('worker')
-        if w is not None and w.isRunning():
-            w.cancel()
-            pull_status.setText('Cancelando download...')
+        if worker and worker.isRunning():
+            worker.cancel()
+            pull_status.setText('Cancelando download…')
 
+    refresh_btn.clicked.connect(lambda: scan(apply=True))
     pull_btn.clicked.connect(start_pull)
     cancel_pull_btn.clicked.connect(cancel_pull)
-    tabs.addTab(local_tab, 'IA Local (Ollama)')
+    tabs.addTab(local_scroll, 'IA Local (Ollama)')
 
-    # --- Tab 2: Cloud AI ---
+    # ── Aba 1: IA em Nuvem / API Compatível ──────────────────────────────────
+    cloud_scroll = QScrollArea()
+    cloud_scroll.setWidgetResizable(True)
     cloud_tab = QWidget()
     ct = QVBoxLayout(cloud_tab)
     ct.setSpacing(10)
-    ct.addWidget(QLabel('Configure um ou mais provedores externos (Gemini, Groq, OpenAI ou OpenRouter). A chave fica salva no cofre do Windows.'))
+    cloud_scroll.setWidget(cloud_tab)
 
-    presets = win.s.cloud_providers()
-    cloud_form = QFormLayout()
+    note = QLabel('A chave fica no cofre do Windows. O Portal só envia documentos públicos à nuvem com autorização no trabalho.')
+    note.setWordWrap(True)
+    ct.addWidget(note)
+
+    form = QFormLayout()
     base = QComboBox()
-    for p in presets:
-        base.addItem(p['name'], p['base_url'])
+    for provider in win.s.cloud_providers():
+        base.addItem(provider['name'], provider['base_url'])
+    base.addItem('Outro compatível (URL personalizada / LM Studio / vLLM)', '__custom__')
+
+    custom_url_label = QLabel('URL da API (OpenAI-compatible)')
+    cloud_custom_url = QLineEdit()
+    cloud_custom_url.setPlaceholderText('https://api.exemplo.com/v1 ou http://127.0.0.1:1234/v1')
+    custom_name_label = QLabel('Nome do provedor (opcional)')
+    cloud_custom_name = QLineEdit()
+    cloud_custom_name.setPlaceholderText('ex.: lmstudio, vllm, servidor-interno')
+
     model = QComboBox()
     model.setEditable(True)
+    model.setInsertPolicy(QComboBox.NoInsert)
+    model.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    model.lineEdit().setPlaceholderText('Selecione no catálogo ao vivo ou digite qualquer ID de modelo')
     secret = QLineEdit()
     secret.setEchoMode(QLineEdit.Password)
-    secret.setPlaceholderText('Cole sua chave de API aqui')
-    cloud_status = QLabel('Selecione o provedor, escolha o modelo e clique em "Testar conexão" antes de salvar.')
-    cloud_status.setObjectName('sub')
-    cloud_status.setWordWrap(True)
 
-    def sync_models(*_):
-        idx = base.currentIndex()
-        preset = presets[idx] if 0 <= idx < len(presets) else None
-        model.clear()
-        if preset:
-            for m in preset['models']:
-                model.addItem(m)
-            model.setCurrentText(preset['default_model'])
+    catalog = QPushButton('Atualizar catálogo')
+    test_btn = QPushButton('Testar conexão')
+    save_btn = QPushButton('Validar e salvar')
+    save_btn.setObjectName('primary')
 
-    base.currentIndexChanged.connect(sync_models)
-    sync_models()
-
-    cloud_form.addRow('Provedor', base)
-    cloud_form.addRow('Modelo', model)
-    cloud_form.addRow('Chave de API', secret)
-    ct.addLayout(cloud_form)
-    ct.addWidget(cloud_status)
+    form.addRow('Provedor', base)
+    form.addRow(custom_url_label, cloud_custom_url)
+    form.addRow(custom_name_label, cloud_custom_name)
+    form.addRow('Chave de API', secret)
+    form.addRow('Modelo', model)
+    ct.addLayout(form)
 
     cloud_actions = QHBoxLayout()
-    test_btn = QPushButton('Testar conexão')
-    save_cloud_btn = QPushButton('Salvar provedor em nuvem')
-    save_cloud_btn.setObjectName('primary')
-    cloud_actions.addWidget(test_btn)
-    cloud_actions.addWidget(save_cloud_btn)
+    for action in (catalog, test_btn, save_btn):
+        cloud_actions.addWidget(action)
     cloud_actions.addStretch()
     ct.addLayout(cloud_actions)
 
-    cloud_note = QLabel('A nuvem só é usada quando autorizada por trabalho e nunca recebe documentos marcados como "local".')
-    cloud_note.setObjectName('sub')
-    cloud_note.setWordWrap(True)
-    ct.addWidget(cloud_note)
+    status = QLabel()
+    status.setObjectName('sub')
+    status.setWordWrap(True)
+    ct.addWidget(status)
+
+    saved_box = QGroupBox('Provedores em nuvem / API salvos')
+    saved_layout = QVBoxLayout(saved_box)
+    saved_layout.setSpacing(6)
+    ct.addWidget(saved_box)
     ct.addStretch()
 
-    def run_cloud_test():
-        test_btn.setEnabled(False)
-        cloud_status.setText('Testando conexão com o provedor...')
-        url = base.currentData()
-        mdl = model.currentText().strip()
-        key = secret.text().strip()
+    last_auto_catalog = None
+    cloud_busy_flag = False
+    saved_provider_rows = {}
 
-        def ok(res):
-            try:
-                test_btn.setEnabled(True)
-                cloud_status.setText(f"Conexão validada: {res['model']} ({res['latency_ms']} ms).")
-            except RuntimeError:
-                pass
+    def is_custom_selected() -> bool:
+        return base.currentData() == '__custom__'
 
-        def fail(msg):
-            try:
-                test_btn.setEnabled(True)
-                cloud_status.setText('Falha no teste: ' + msg)
-            except RuntimeError:
-                pass
+    def selected():
+        url = cloud_custom_url.text().strip().rstrip('/') if is_custom_selected() else (base.currentData() or '').rstrip('/')
+        return url, model.currentText().strip(), secret.text().strip()
 
-        win.async_run(lambda: win.s.test_cloud_connection(url, mdl, key), ok, 'Testando provedor em nuvem...', fail)
+    def saved_model():
+        url, _, _ = selected()
+        if not url:
+            return None
+        return next((p for p in win.s.configured_ai_summary()['providers']
+                     if not p.get('discovered') and p.get('api_style') != 'ollama' and p['base_url'].rstrip('/') == url), None)
 
-    def save_cloud():
-        try:
-            saved = configure_cloud(win.s.folder, base.currentData(), model.currentText().strip(), secret.text().strip())
-            cloud_status.setText(f"Provedor salvo: {saved['name']} ({saved['model']}).")
-            refreshed = win.s.configured_ai_summary()
-            parts = []
-            if refreshed['local']:
-                parts.append('Local: ' + ', '.join(refreshed['local']))
-            if refreshed['cloud']:
-                parts.append('Nuvem: ' + ', '.join(refreshed['cloud']))
-            active_lbl.setText('Configuração atual: ' + ' | '.join(parts))
-            win.ai_ready(refreshed['local'])
-        except Exception as exc:
-            QMessageBox.warning(d, 'Confira os dados', str(exc))
+    def update_custom_visibility():
+        custom = is_custom_selected()
+        for w in (custom_url_label, cloud_custom_url, custom_name_label, cloud_custom_name):
+            w.setVisible(custom)
+            w.setEnabled(custom)
 
-    test_btn.clicked.connect(run_cloud_test)
-    save_cloud_btn.clicked.connect(save_cloud)
-    tabs.addTab(cloud_tab, 'IA em Nuvem')
+    def refresh_saved_providers():
+        saved_provider_rows.clear()
+        while saved_layout.count():
+            child = saved_layout.takeAt(0)
+            if child.widget():
+                child.widget().deleteLater()
+        providers = [p for p in win.s.configured_ai_summary()['providers']
+                     if not p.get('local') or (not p.get('discovered') and p.get('api_style') != 'ollama')]
+        if not providers:
+            empty = QLabel('Nenhum provedor externo ou URL personalizada salvo no momento.')
+            empty.setObjectName('sub')
+            saved_layout.addWidget(empty)
+            return
+        for prov in providers:
+            row_w = QWidget()
+            rl = QHBoxLayout(row_w)
+            rl.setContentsMargins(0, 2, 0, 2)
+            pname = prov.get('name', '')
+            info = QLabel(f"{pname} · {prov.get('model', '')} · {prov.get('base_url', '')}")
+            info.setWordWrap(True)
+            rem_btn = QPushButton('Remover')
 
-    if initial_tab in (0, 1):
-        tabs.setCurrentIndex(initial_tab)
+            def _remove(_checked=False, target=pname):
+                try:
+                    win.s.remove_provider(target)
+                except Exception as exc:
+                    status.setText(str(exc))
+                    return
+                refresh_saved_providers()
+                refresh_status()
+                summary = win.s.configured_ai_summary()
+                win.ai_ready(summary.get('local', win.ai_models))
+                sync_model()
+                status.setText(f'Provedor "{target}" removido.')
 
-    # Expose useful widgets on dialog for inspection/testing
+            rem_btn.clicked.connect(_remove)
+            rl.addWidget(info, 1)
+            rl.addWidget(rem_btn)
+            saved_layout.addWidget(row_w)
+            saved_provider_rows[pname] = {'widget': row_w, 'remove_btn': rem_btn}
+
+    def sync_model():
+        update_custom_visibility()
+        saved = saved_model()
+        model.clear()
+        model.setEditText(saved['model'] if saved else '')
+        secret.clear()
+        if is_custom_selected():
+            secret.setPlaceholderText('Chave de API (opcional para LM Studio / vLLM local)')
+            status.setText('Informe a URL da API compatível, consulte o catálogo ou digite o modelo.')
+        else:
+            secret.setPlaceholderText('Use a chave salva ou informe uma nova' if saved else 'Informe a chave fornecida pelo provedor')
+            status.setText('Informe a chave para carregar o catálogo ao vivo ou digite o modelo exato.')
+
+    def cloud_busy(busy):
+        nonlocal cloud_busy_flag
+        cloud_busy_flag = busy
+        if not closed:
+            for control in (base, cloud_custom_url, cloud_custom_name, model, secret, catalog, test_btn, save_btn):
+                control.setEnabled(not busy)
+            if not busy:
+                update_custom_visibility()
+
+    def fetch_catalog():
+        nonlocal last_auto_catalog
+        url, previous, key = selected()
+        if not url:
+            status.setText('Informe a URL do provedor antes de consultar o catálogo.')
+            cloud_custom_url.setFocus()
+            return
+        last_auto_catalog = (url, key)
+        cloud_busy(True)
+        status.setText('Consultando o catálogo ao vivo do provedor…')
+
+        def ready(records):
+            if closed:
+                return
+            cloud_busy(False)
+            model.clear()
+            model.addItems([row['id'] for row in records])
+            model.setCurrentIndex(-1)
+            model.setEditText(previous)
+            status.setText(f'{len(records)} modelo(s) disponíveis. Escolha um e teste a conexão.'
+                           if records else 'O provedor retornou um catálogo vazio. Você pode informar o modelo manualmente.')
+
+        def failed(message):
+            cloud_busy(False)
+            if not closed:
+                status.setText(message + ' Confira a chave/URL ou informe o modelo manualmente.')
+        win.async_run(lambda: win.s.cloud_models(url, key), ready, 'Consultando catálogo...', failed)
+
+    def maybe_auto_fetch_catalog():
+        if closed or cloud_busy_flag:
+            return
+        url, _, key = selected()
+        if url and key and last_auto_catalog != (url, key):
+            fetch_catalog()
+
+    def check_cloud(commit=False):
+        url, name, key = selected()
+        if not url:
+            status.setText('Informe a URL do provedor antes de testar a conexão.')
+            cloud_custom_url.setFocus()
+            return
+        if not name:
+            status.setText('Escolha ou digite um modelo antes de testar a conexão.')
+            model.setFocus()
+            return
+        cloud_busy(True)
+        status.setText('Enviando uma solicitação de teste ao modelo…')
+
+        def ready(result):
+            if closed:
+                return
+            cloud_busy(False)
+            if commit:
+                custom_label = cloud_custom_name.text().strip() if is_custom_selected() else None
+                try:
+                    win.s.save_cloud_provider(url, name, key, name=custom_label or None)
+                except ValueError as exc:
+                    status.setText(str(exc))
+                    return
+                secret.clear()
+                refresh_saved_providers()
+                refresh_status()
+                summary = win.s.configured_ai_summary()
+                win.ai_ready(summary.get('local', win.ai_models))
+                status.setText(f'{name} validado e salvo.')
+            else:
+                status.setText(f"{name} respondeu ao teste em {result['latency_ms']} ms.")
+
+        def failed(message):
+            cloud_busy(False)
+            if not closed:
+                status.setText(message)
+        win.async_run(lambda: win.s.test_cloud_connection(url, name, key), ready, 'Testando modelo...', failed)
+
+    base.currentIndexChanged.connect(lambda _: sync_model())
+    secret.editingFinished.connect(maybe_auto_fetch_catalog)
+    sync_model()
+    refresh_saved_providers()
+    catalog.clicked.connect(fetch_catalog)
+    test_btn.clicked.connect(lambda: check_cloud())
+    save_btn.clicked.connect(lambda: check_cloud(commit=True))
+    tabs.addTab(cloud_scroll, 'IA em Nuvem')
+    tabs.setCurrentIndex(initial_tab if initial_tab in (0, 1) else 0)
+
     d.tabs = tabs
+    d.hardware_label = hardware_label
+    d.active_label = active
+    d.local_status = local_status
+    d.local_table = local_table
+    d.inventory_ready = inventory_ready
+    d.mode_auto_radio = mode_auto_radio
+    d.mode_pinned_radio = mode_pinned_radio
+    d.pinned_model_combo = pinned_model_combo
+    d.apply_mode_btn = apply_mode_btn
+    d.catalog_query = catalog_query
+    d.catalog_sort = catalog_sort
+    d.catalog_search_btn = catalog_search_btn
+    d.catalog_status = catalog_status
+    d.catalog_results = catalog_results
+    d.catalog_tag_combo = catalog_tag_combo
     d.local_model = local_model
-    d.include_embed = include_embed
     d.pull_bar = pull_bar
     d.pull_status = pull_status
     d.pull_btn = pull_btn
     d.cloud_base = base
+    d.cloud_custom_url = cloud_custom_url
+    d.cloud_custom_name = cloud_custom_name
     d.cloud_model = model
     d.cloud_secret = secret
+    d.cloud_catalog = catalog
     d.cloud_test_btn = test_btn
-    d.cloud_save_btn = save_cloud_btn
-    d.cloud_status = cloud_status
+    d.cloud_save_btn = save_btn
+    d.cloud_status = status
+    d.saved_provider_rows = saved_provider_rows
+    d.refresh_saved_providers = refresh_saved_providers
 
     close_box = QDialogButtonBox(QDialogButtonBox.Close)
     close_box.button(QDialogButtonBox.Close).setText('Concluir')
@@ -604,12 +1057,14 @@ def ai_setup_wizard(win, initial_tab: int = 0):
     outer.addWidget(close_box)
 
     def cleanup():
-        w = worker_holder.get('worker')
-        if w is not None and w.isRunning():
-            w.cancel()
-            w.wait(2000)
+        nonlocal closed
+        closed = True
+        if worker and worker.isRunning():
+            worker.cancel()
+            worker.wait(2000)
 
     d.finished.connect(cleanup)
+    QTimer.singleShot(0, lambda: scan() if not closed else None)
     return d
 
 

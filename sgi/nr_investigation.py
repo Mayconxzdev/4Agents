@@ -10,12 +10,14 @@ from .norms import (
     OFFICIAL,
     SCREENING,
     SCREENING_BY_CODE,
+    STRUCTURAL_REVISION,
     cnae_risk_grade,
     evaluate_cipa_rule,
     evaluate_sesmt_rule,
+    format_official_version,
 )
 
-REVISION = '2026-11-30-investigacao-v2'
+REVISION = STRUCTURAL_REVISION
 
 # Topics and possible evidence are intentionally separate from mandatory documents.
 TOPICS = {
@@ -208,14 +210,54 @@ def _match_term(term: str, haystack_norm: str) -> bool:
     return bool(re.search(r'(?<!\w)' + re.escape(t) + r'(?!\w)', haystack_norm))
 
 
-def guidance(code: str) -> dict:
+def _normalize_official_metadata(official_metadata) -> dict[str, dict]:
+    if not official_metadata:
+        return {}
+    if isinstance(official_metadata, dict):
+        if 'official_metadata' in official_metadata and isinstance(official_metadata['official_metadata'], dict):
+            return official_metadata['official_metadata']
+        if 'captures' in official_metadata and isinstance(official_metadata['captures'], list):
+            official_metadata = official_metadata['captures']
+        else:
+            return {str(k).upper(): v for k, v in official_metadata.items() if isinstance(v, dict)}
+    if isinstance(official_metadata, list):
+        mapped: dict[str, dict] = {}
+        for cap in official_metadata:
+            if not isinstance(cap, dict):
+                continue
+            code = str(cap.get('nr_code') or cap.get('code') or '').upper()
+            if not code:
+                continue
+            existing = mapped.get(code)
+            if existing is None or (not existing.get('official_version') and cap.get('official_version')):
+                mapped[code] = cap
+        return mapped
+    return {}
+
+
+def resolve_rule_revision(code: str = '', official_meta: dict | None = None) -> str:
+    """Combine structural investigation revision with dynamic MTE portaria/date metadata."""
+    meta = official_meta or {}
+    version_label = str(meta.get('official_version') or '').strip()
+    if not version_label:
+        version_label = format_official_version(
+            str(meta.get('latest_portaria') or ''),
+            str(meta.get('updated_at') or ''),
+            str(meta.get('retrieved_at') or ''),
+        )
+    if version_label:
+        return f'{REVISION} | MTE: {version_label}'
+    return REVISION
+
+
+def guidance(code: str, *, official_meta: dict | None = None) -> dict:
     n = int(code.split('-')[-1])
     terms, docs = TOPICS[n]
     return {
         'topics': terms.split('; '),
         'candidate_documents': docs.split('; '),
         'reference': OFFICIAL + '/' + INDIVIDUAL[n] if n in INDIVIDUAL else OFFICIAL,
-        'review_revision': REVISION,
+        'review_revision': resolve_rule_revision(code, official_meta),
     }
 
 
@@ -294,12 +336,19 @@ def _cnae_matches_prefix(code: str, prefixes: tuple[str, ...]) -> bool:
     return any(code.startswith(p) for p in prefixes)
 
 
-def discover_candidate_nrs(company_profile, passages_text=None, facts: dict | None = None) -> list[dict]:
+def discover_candidate_nrs(
+    company_profile,
+    passages_text=None,
+    facts: dict | None = None,
+    *,
+    official_metadata: dict | list | None = None,
+) -> list[dict]:
     """Stage 1 deterministic NR discovery using CNAE/GR (NR-04), headcount (NR-04/NR-05),
     company profile text, indexed document passages, and optional declared facts.
     """
     facts = facts or {}
     prof = _extract_profile_fields(company_profile)
+    meta_by_code = _normalize_official_metadata(official_metadata)
 
     # Determine highest applicable Risk Grade across primary and secondary CNAEs.
     risk_grades = [g for code, _ in prof['cnaes'] if (g := cnae_risk_grade(code)) is not None]
@@ -331,7 +380,8 @@ def discover_candidate_nrs(company_profile, passages_text=None, facts: dict | No
     rows: list[dict] = []
 
     for code, title, question in SCREENING:
-        g = guidance(code)
+        nr_official = meta_by_code.get(code.upper()) or {}
+        g = guidance(code, official_meta=nr_official)
         answer = str(facts.get(code, 'não informado')).strip().lower()
         profile_clues = [t for t in g['topics'] if _match_term(t, profile_norm)]
         text_clues = [t for t in g['topics'] if _match_term(t, passages_norm)]
@@ -433,6 +483,12 @@ def discover_candidate_nrs(company_profile, passages_text=None, facts: dict | No
             'documents_to_investigate': g['candidate_documents'],
             'reference': g['reference'],
             'rule_revision': g['review_revision'],
+            'official_version': nr_official.get('official_version') or format_official_version(
+                str(nr_official.get('latest_portaria') or ''),
+                str(nr_official.get('updated_at') or ''),
+            ),
+            'updated_at': str(nr_official.get('updated_at') or ''),
+            'latest_portaria': str(nr_official.get('latest_portaria') or ''),
             'review_required': True,
         })
 
@@ -549,8 +605,28 @@ def audit_nr_document_gaps(nr_rows: list[dict], doc_titles_and_texts, *, only_ca
             'coverage_ratio': coverage,
             'found_documents': found_docs,
             'missing_documents': missing_docs,
+            'rule_revision': row.get('rule_revision', REVISION),
+            'official_version': row.get('official_version', ''),
+            'updated_at': row.get('updated_at', ''),
+            'latest_portaria': row.get('latest_portaria', ''),
             'review_required': True,
         })
+
+    dynamic_revisions = [
+        str(r.get('rule_revision') or '')
+        for r in audited_rows
+        if r.get('official_version') or r.get('updated_at') or r.get('latest_portaria')
+    ]
+    if not dynamic_revisions:
+        dynamic_revisions = [
+            str(r.get('rule_revision') or '')
+            for r in target_rows
+            if '| MTE:' in str(r.get('rule_revision') or '')
+        ]
+    review_rev = dynamic_revisions[0] if len(dynamic_revisions) == 1 else (
+        f'{REVISION} | {len(dynamic_revisions)} NR(s) com versão oficial MTE capturada'
+        if dynamic_revisions else REVISION
+    )
 
     return {
         'rows': audited_rows,
@@ -563,6 +639,6 @@ def audit_nr_document_gaps(nr_rows: list[dict], doc_titles_and_texts, *, only_ca
             'total_found_documents': total_found,
             'total_missing_documents': total_missing,
         },
-        'review_revision': REVISION,
+        'review_revision': review_rev,
         'review_required': True,
     }

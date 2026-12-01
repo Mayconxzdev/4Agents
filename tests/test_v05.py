@@ -66,6 +66,8 @@ def test_native_ollama_enforces_schema_and_loopback(ctx,monkeypatch):
     monkeypatch.setenv('SGI_PROVIDERS_JSON',json.dumps([native]))
     calls=[]
     def handler(req):
+        if req.url.path=='/api/tags':
+            return httpx.Response(200,json={'models':[{'name':native['model']}]})
         payload=json.loads(req.content);calls.append(req.url.path)
         assert req.url.path=='/api/chat' and payload['think'] is False and payload['stream'] is False and payload['format']['type']=='object'
         return httpx.Response(200,json={'done_reason':'stop','message':{'content':'{"tools":["diagnostico"]}'}})

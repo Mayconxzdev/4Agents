@@ -15,7 +15,7 @@ py %PYVER% -m venv .venv
 if errorlevel 1 goto error
 ".venv\Scripts\python.exe" -m pip install --upgrade pip
 if errorlevel 1 goto error
-".venv\Scripts\python.exe" -m pip install -r requirements.txt "PySide6>=6.7,<7"
+".venv\Scripts\python.exe" -m pip install -r requirements-desktop.txt
 if errorlevel 1 goto error
 echo.
 echo Instalacao concluida. Abrindo o Portal SGI via ABRIR_PORTAL.cmd...

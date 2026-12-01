@@ -1,9 +1,10 @@
 """Local desktop service. No HTTP listener and no user password."""
 from pathlib import Path
 from hashlib import sha256
-import os, uuid, mimetypes, sqlite3, tempfile, zipfile
+import os, uuid, mimetypes, sqlite3, tempfile, zipfile, inspect
 from io import BytesIO
 from contextlib import closing
+from urllib.parse import urlparse
 from sqlalchemy import select, func, delete, update
 from .models import (
     Company,
@@ -27,35 +28,33 @@ from .native_exports import export_desktop
 from .analytics import profile
 from .company_lookup import valid_cnpj, normalize_cnpj, _normalize_website
 from .provider_settings import save, environment_override
-from .adaptive_ai import test_provider_connection
+from . import adaptive_ai as _adaptive
+from .adaptive_ai import KNOWN_CLOUD_PROVIDERS, configure_cloud, list_cloud_models, test_provider_connection
 
-CLOUD_PROVIDERS = [
-    {
-        'name': 'Gemini',
-        'base_url': 'https://generativelanguage.googleapis.com/v1beta/openai',
-        'models': ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
-        'default_model': 'gemini-2.5-flash',
-    },
-    {
-        'name': 'Groq',
-        'base_url': 'https://api.groq.com/openai/v1',
-        'models': ['llama-3.3-70b-versatile', 'qwen/qwen3-32b', 'llama-3.1-8b-instant'],
-        'default_model': 'llama-3.3-70b-versatile',
-    },
-    {
-        'name': 'OpenAI',
-        'base_url': 'https://api.openai.com/v1',
-        'models': ['gpt-4.1-mini', 'gpt-4o-mini', 'gpt-4.1'],
-        'default_model': 'gpt-4.1-mini',
-    },
-    {
-        'name': 'OpenRouter',
-        'base_url': 'https://openrouter.ai/api/v1',
-        'models': ['google/gemini-2.5-flash', 'openai/gpt-4.1-mini', 'qwen/qwen3-32b'],
-        'default_model': 'google/gemini-2.5-flash',
-    },
+CLOUD_DISPLAY_NAMES = {
+    'gemini': 'Gemini',
+    'openai': 'OpenAI',
+    'anthropic': 'Anthropic',
+    'groq': 'Groq',
+    'openrouter': 'OpenRouter',
+    'deepseek': 'DeepSeek',
+    'mistral': 'Mistral',
+    'xai': 'xAI',
+    'cerebras': 'Cerebras',
+    'together': 'Together AI',
+}
+DEFAULT_CLOUD_PRESETS = [
+    {'id': 'gemini', 'name': 'Gemini', 'base_url': 'https://generativelanguage.googleapis.com/v1beta/openai', 'api_style': 'compatible'},
+    {'id': 'openai', 'name': 'OpenAI', 'base_url': 'https://api.openai.com/v1', 'api_style': 'openai-responses'},
+    {'id': 'anthropic', 'name': 'Anthropic', 'base_url': 'https://api.anthropic.com/v1', 'api_style': 'anthropic'},
+    {'id': 'groq', 'name': 'Groq', 'base_url': 'https://api.groq.com/openai/v1', 'api_style': 'compatible'},
+    {'id': 'openrouter', 'name': 'OpenRouter', 'base_url': 'https://openrouter.ai/api/v1', 'api_style': 'compatible'},
+    {'id': 'deepseek', 'name': 'DeepSeek', 'base_url': 'https://api.deepseek.com/v1', 'api_style': 'compatible'},
+    {'id': 'mistral', 'name': 'Mistral', 'base_url': 'https://api.mistral.ai/v1', 'api_style': 'compatible'},
+    {'id': 'xai', 'name': 'xAI', 'base_url': 'https://api.x.ai/v1', 'api_style': 'compatible'},
+    {'id': 'cerebras', 'name': 'Cerebras', 'base_url': 'https://api.cerebras.ai/v1', 'api_style': 'compatible'},
+    {'id': 'together', 'name': 'Together AI', 'base_url': 'https://api.together.xyz/v1', 'api_style': 'compatible'},
 ]
-KNOWN_CLOUD_BASES = {p['base_url'] for p in CLOUD_PROVIDERS}
 
 class Service:
     def __init__(self,folder):
@@ -279,13 +278,69 @@ class Service:
         with self.factory() as db:
             d=resolve_docs(db,cid,[did],self.folder)[0]
             return profile((self.folder/'uploads'/d.storage_name).read_bytes(),d.filename,sheet)
-    def discover_ai(self):
+    def discover_ai(self, inventory=None):
         from .adaptive_ai import detect
-        return detect(self.folder)
+        return detect(self.folder, inventory=inventory)
+    def hardware_profile(self):
+        fn = getattr(_adaptive, 'hardware_profile', None)
+        if callable(fn):
+            return fn()
+        ram = float(_adaptive.ram_gib() or 0.0)
+        return {
+            'ram_gib': ram,
+            'gpus': [],
+            'vram_gib': 0.0,
+            'effective_budget_gib': round(max(1.4, ram * 0.35), 2),
+        }
+    def local_inventory(self):
+        return _adaptive.model_inventory()
+    def local_mode(self):
+        fn = getattr(_adaptive, 'get_local_mode', None)
+        if callable(fn):
+            res = fn(self.folder)
+            if isinstance(res, dict):
+                return {'mode': res.get('mode', 'auto'), 'preferred_model': res.get('preferred_model', '')}
+            return {'mode': str(res or 'auto'), 'preferred_model': ''}
+        providers = [p for p in configured_providers(self.folder) if p.get('local')]
+        pinned = next((p['model'] for p in providers if p.get('preferred') or p.get('pinned') or p.get('mode') == 'pinned'), '')
+        return {'mode': 'pinned' if pinned else 'auto', 'preferred_model': pinned}
+    def set_local_mode(self, mode='auto', preferred_model=''):
+        fn = getattr(_adaptive, 'set_local_mode', None)
+        if callable(fn):
+            try:
+                return fn(self.folder, mode=mode, preferred_model=preferred_model)
+            except TypeError:
+                return fn(self.folder, mode, preferred_model)
+        mode = 'pinned' if mode == 'pinned' else 'auto'
+        preferred_model = (preferred_model or '').strip()
+        providers = list(configured_providers(self.folder))
+        updated = []
+        for p in providers:
+            item = dict(p)
+            if item.get('local'):
+                if mode == 'pinned' and preferred_model:
+                    is_pref = (item.get('model') == preferred_model)
+                    item['preferred'] = is_pref
+                    item['mode'] = 'pinned' if is_pref else 'fallback'
+                else:
+                    item.pop('preferred', None)
+                    item['mode'] = 'auto'
+            updated.append(item)
+        if mode == 'pinned' and preferred_model:
+            updated.sort(key=lambda p: (not p.get('local'), not p.get('preferred')))
+        configured_providers(explicit=updated)
+        save(self.folder, updated)
+        return {'mode': mode, 'preferred_model': preferred_model if mode == 'pinned' else ''}
+    def search_ollama_catalog(self, query='', sort='popular'):
+        fn = getattr(_adaptive, 'search_ollama_catalog', None)
+        if not callable(fn):
+            raise ValueError('Busca ao vivo no catálogo Ollama indisponível.')
+        return fn(query=query, sort=sort)
     def configured_ai_summary(self):
         providers=configured_providers(self.folder)
         local=[p['model'] for p in providers if p.get('local')]
         cloud=[f"{p['name']}: {p['model']}" for p in providers if not p.get('local')]
+        mode_info = self.local_mode()
         return {
             'local':local,
             'cloud':cloud,
@@ -293,18 +348,120 @@ class Service:
             'has_local':bool(local),
             'has_cloud':bool(cloud),
             'has_any':bool(local or cloud),
+            'local_mode': mode_info.get('mode', 'auto'),
+            'preferred_model': mode_info.get('preferred_model', ''),
         }
     def cloud_providers(self):
-        return [dict(p, models=list(p['models'])) for p in CLOUD_PROVIDERS]
-    def test_cloud_connection(self,base,model,key):
+        presets = getattr(_adaptive, 'CLOUD_PRESETS', None)
+        out = []
+        seen_urls = set()
+        if isinstance(presets, dict):
+            for key, item in presets.items():
+                if isinstance(item, dict):
+                    base = str(item.get('base_url') or '').rstrip('/')
+                    pid = str(item.get('id') or key)
+                    name = str(item.get('name') or CLOUD_DISPLAY_NAMES.get(pid, pid.title()))
+                    style = str(item.get('api_style') or self._infer_api_style(base))
+                else:
+                    base = str(key).rstrip('/')
+                    pid = str(item)
+                    name = CLOUD_DISPLAY_NAMES.get(pid, pid.title())
+                    style = self._infer_api_style(base)
+                if base and base not in seen_urls:
+                    seen_urls.add(base)
+                    out.append({'id': pid, 'name': name, 'base_url': base, 'api_style': style})
+        elif isinstance(presets, list):
+            for item in presets:
+                if not isinstance(item, dict):
+                    continue
+                base = str(item.get('base_url') or '').rstrip('/')
+                pid = str(item.get('id') or item.get('name') or '').lower()
+                name = str(item.get('name') or CLOUD_DISPLAY_NAMES.get(pid, pid.title()))
+                style = str(item.get('api_style') or self._infer_api_style(base))
+                if base and base not in seen_urls:
+                    seen_urls.add(base)
+                    out.append({'id': pid, 'name': name, 'base_url': base, 'api_style': style})
+        if not out:
+            for item in DEFAULT_CLOUD_PRESETS:
+                base = item['base_url'].rstrip('/')
+                seen_urls.add(base)
+                out.append(dict(item))
+            for base, pid in KNOWN_CLOUD_PROVIDERS.items():
+                norm = base.rstrip('/')
+                if norm not in seen_urls:
+                    seen_urls.add(norm)
+                    out.append({
+                        'id': pid,
+                        'name': CLOUD_DISPLAY_NAMES.get(pid, pid.title()),
+                        'base_url': norm,
+                        'api_style': self._infer_api_style(norm),
+                    })
+        return out
+    @staticmethod
+    def _infer_api_style(base, api_style=None):
+        if api_style:
+            return api_style
+        b = (base or '').strip().rstrip('/').lower()
+        if 'api.anthropic.com' in b:
+            return 'anthropic'
+        return 'compatible'
+    def _cloud_credentials(self, base, key, name=None):
+        from .provider_settings import get_secret
+        norm = (base or '').strip().rstrip('/')
+        saved = None
+        if name:
+            saved = next((p for p in configured_providers(self.folder)
+                          if not p.get('local') and p.get('name') == name), None)
+        if saved is None and norm:
+            saved = next((p for p in configured_providers(self.folder)
+                          if not p.get('local') and p['base_url'].rstrip('/') == norm), None)
+        resolved_key = (key or '').strip() or (get_secret(self.folder, saved['key_env'], False) if saved else '')
+        resolved_name = (name or '').strip() or (saved['name'] if saved else None)
+        return resolved_key, resolved_name
+    def cloud_models(self, base, key=''):
+        base = (base or '').strip().rstrip('/')
+        key, _ = self._cloud_credentials(base, key)
+        return list_cloud_models(base, key)
+    def save_cloud_provider(self, base, model, key='', name=None, api_style=None):
+        base = (base or '').strip().rstrip('/')
+        key, resolved_name = self._cloud_credentials(base, key, name=name)
+        kwargs = {'name': resolved_name}
+        try:
+            sig = inspect.signature(configure_cloud)
+            if 'api_style' in sig.parameters and api_style:
+                kwargs['api_style'] = api_style
+        except (TypeError, ValueError):
+            pass
+        return configure_cloud(self.folder, base, model, key, **kwargs)
+    def remove_provider(self, name):
+        name = (name or '').strip()
+        if not name:
+            raise ValueError('Informe o nome do provedor a remover.')
+        fn = getattr(_adaptive, 'remove_provider', None)
+        if callable(fn):
+            return fn(self.folder, name)
+        existing = list(configured_providers(self.folder))
+        updated = [p for p in existing if p.get('name') != name]
+        if len(updated) == len(existing):
+            raise ValueError('Provedor não encontrado.')
+        configured_providers(explicit=updated)
+        save(self.folder, updated)
+        return True
+    def test_cloud_connection(self, base, model, key='', api_style=None):
         base=(base or '').strip().rstrip('/')
         model=(model or '').strip()
         key=(key or '').strip()
-        if base not in KNOWN_CLOUD_BASES:
-            raise ValueError('Provedor externo não reconhecido.')
+        u = urlparse(base)
+        loop = u.hostname in ('127.0.0.1', 'localhost', '::1')
+        if not u.hostname or u.username or u.password or u.query or u.fragment:
+            raise ValueError('URL de provedor inválida.')
+        if not loop and u.scheme != 'https':
+            raise ValueError('Provedor externo exige HTTPS.')
+        key, _ = self._cloud_credentials(base, key)
         if len(key)>4096:
             raise ValueError('Informe uma chave de API válida.')
-        res=test_provider_connection(base,model,key,api_style='compatible')
+        style = self._infer_api_style(base, api_style)
+        res=test_provider_connection(base,model,key,api_style=style)
         return {
             'ok':True,
             'base_url':base,
@@ -328,12 +485,14 @@ class Service:
             docs=resolve_docs(db,cid,ids,self.folder)
             if procedure and not docs:raise ValueError('Selecione referências para gerar o procedimento.')
             criteria=[x.id for x in db.scalars(select(AuthorizedCriterion).where(AuthorizedCriterion.company_id==cid,AuthorizedCriterion.ai_allowed==True).limit(30))]
-            from .autonomy import plan,public_url
+            from .autonomy import build_step_specs,plan,public_url
             website=(website or '').strip() or (getattr(company,'website','') or '').strip()
             if website:website=public_url(website)
             keys=['mte_catalogo','mte_nr1','mte_nr12','mte_nr4','mte_nr33','mte_nr35'] if research and auto else (['mte_catalogo'] if research else [])
             intent=None;planning_notice=[]
-            if auto and ai and any(x in prompt.lower() for x in (' e também ',' além de ',' depois ',' juntamente ',' ao mesmo tempo ',' em seguida ',';')):
+            if cloud and ai and any(d.confidentiality!='público' for d in docs):
+                raise ValueError('Nuvem bloqueada: há documentos locais/privados selecionados.')
+            if auto and ai:
                 local_config={n:p for n,p in config.items() if p['local']}
                 if local_config:
                     from .consultation import call_model,IntentPlan
@@ -345,9 +504,9 @@ class Service:
             if objective=='treinamento' and 'curso' not in steps:raise ValueError('Curso requer IA e fontes autorizadas.')
             if cloud and ai:
                 if 'analise' in steps:raise ValueError('Critérios autorizados só podem ser processados localmente; desmarque nuvem.')
-                if any(d.confidentiality!='público' for d in docs):raise ValueError('Nuvem bloqueada: há documentos locais/privados selecionados.')
                 company.external_ai_allowed=True
             options={'native_context':True,'objective':objective,'document_ids':ids,'providers':providers,'provider_snapshot':{n:provider_signature(config[n]) for n in providers},'source_ai_authorized':ai,'allow_external':bool(cloud and ai),'facts':{k:v for k,v in (facts or {}).items() if v in ('sim','não')},'metric':metric,'criterion_ids':criteria,'research_keys':keys,'website':website,'research_as_source':bool(keys or website),'planning_notes':missing}
+            options['step_specs']=build_step_specs(steps,prompt,objective)
             job=ConsultationJob(company_id=cid,request_text=prompt,options=options,steps=steps,results=[],status='na fila',automatic=True)
             db.add(job);db.flush();db.add(Event(company_id=cid,action='enfileirar',entity='trabalho',entity_id=job.id,details='Desktop local'));db.commit();jid=job.id
         self.worker.wake.set();return jid
@@ -366,6 +525,8 @@ class Service:
                         'review_state':r.get('review_state',''),
                         'quality_warnings':list(r.get('quality_warnings') or []),
                         'planning_notes':list(r.get('planning_notes') or []),
+                        'models_used':list(dict.fromkeys(m for m in (
+                            (r.get('model') or {}).get('models') or [(r.get('model') or {}).get('model')]) if m)),
                     }
                     for r in (j.results or [])
                 ]
@@ -388,6 +549,24 @@ class Service:
             if j.status not in ('pausado','aguardando aprovação','em andamento'):raise ValueError('Trabalho não pode ser retomado.')
             j.status='na fila';j.last_error='';db.commit()
         self.worker.wake.set()
+    def stop_job(self, cid, jid, *, cancel=False):
+        with self.factory() as db:
+            lock(db)
+            job = find(db, cid, jid)
+            states = {'executando', 'na fila'}
+            if cancel:
+                states.update({'pausado', 'aguardando aprovação', 'em andamento'})
+            if job.status not in states:
+                raise ValueError('O trabalho já concluiu ou mudou de estado. Atualize a tela.')
+            job.status = 'cancelado' if cancel else 'pausado'
+            job.run_token = None
+            job.last_error = ''
+            job.progress = {'stage': job.status, 'percent': 0}
+            if cancel and 'course_checkpoints' in job.options:
+                job.options = {k: v for k, v in job.options.items() if k != 'course_checkpoints'}
+            db.add(Event(company_id=cid, action='cancelar' if cancel else 'pausar',
+                         entity='trabalho', entity_id=jid, details='Etapas concluídas preservadas'))
+            db.commit()
     def export(self,cid,jid,path):
         with self.factory() as db:
             j=find(db,cid,jid)
@@ -432,11 +611,42 @@ class Service:
                     editable.append(rel)
         return {'folder':str(dest_dir),'files':extracted,'editable_files':editable}
     def backup(self,path):
-        with tempfile.TemporaryDirectory() as td:
-            snapshot=Path(td)/'portal_sgi.sqlite3'
-            with closing(sqlite3.connect(self.folder/'portal_sgi.sqlite3')) as src,closing(sqlite3.connect(snapshot)) as dst:
-                src.backup(dst);dst.commit()
-            with zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED) as z:
-                z.write(snapshot,snapshot.name)
-                for f in (self.folder/'uploads').iterdir():
-                    if f.is_file() and f.suffix.lower() in ALLOWED_EXTENSIONS and len(f.stem)==32:z.write(f,'uploads/'+f.name)
+        from scripts.restore_backup import MAX_BACKUP_UNCOMPRESSED
+        dest = Path(path)
+        pending = dest.with_name(dest.name + '.' + uuid.uuid4().hex + '.tmp')
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                snapshot = Path(td) / 'portal_sgi.sqlite3'
+                with closing(sqlite3.connect(self.folder / snapshot.name)) as src, closing(sqlite3.connect(snapshot)) as dst:
+                    src.backup(dst)
+                    files = dst.execute('SELECT DISTINCT storage_name, sha256 FROM documents').fetchall()
+                size = snapshot.stat().st_size
+                if size > MAX_BACKUP_UNCOMPRESSED:
+                    raise ValueError('O backup excede o limite de restauração de 2 GB.')
+                with zipfile.ZipFile(pending, 'w', zipfile.ZIP_DEFLATED) as archive:
+                    archive.write(snapshot, snapshot.name)
+                    for name, digest in files:
+                        item = self.folder / 'uploads' / name
+                        if Path(name).name != name or item.suffix.lower() not in ALLOWED_EXTENSIONS or not item.is_file():
+                            raise ValueError('Existe um anexo ausente ou inválido. O backup anterior foi preservado.')
+                        if item.stat().st_size > MAX_UPLOAD:
+                            raise ValueError('Um anexo excede o limite de restauração.')
+                        payload = item.read_bytes()
+                        if sha256(payload).hexdigest() != digest:
+                            raise ValueError('Existe um anexo alterado. O backup anterior foi preservado.')
+                        size += len(payload)
+                        if size > MAX_BACKUP_UNCOMPRESSED:
+                            raise ValueError('O backup excede o limite de restauração de 2 GB.')
+                        archive.writestr('uploads/' + name, payload)
+            os.replace(pending, dest)
+        finally:
+            pending.unlink(missing_ok=True)
+
+    def restore_backup_copy(self, archive, target):
+        from scripts.restore_backup import restore
+        target = Path(target).resolve()
+        if target == self.folder or self.folder in target.parents or target.exists():
+            raise ValueError('Escolha uma pasta nova fora da base em uso.')
+        target.mkdir(parents=False, exist_ok=False)
+        restore(Path(archive), target, confirm=True, check_server=False)
+        return target

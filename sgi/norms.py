@@ -7,6 +7,27 @@ from __future__ import annotations
 import re
 
 OFFICIAL = "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes"
+STRUCTURAL_REVISION = "estrutural-nr-v2"
+
+
+def format_official_version(
+    latest_portaria: str = '',
+    updated_at: str = '',
+    retrieved_at: str = '',
+) -> str:
+    """Build a human-readable NR version label combining dynamic MTE portaria and date."""
+    port = ' '.join(str(latest_portaria or '').split())
+    upd = ' '.join(str(updated_at or '').split())
+    ret = str(retrieved_at or '').strip()[:10]
+    if port and upd:
+        return f'{port} (atualizado em {upd})'
+    if port:
+        return port
+    if upd:
+        return f'Atualizado em {upd}'
+    if ret:
+        return f'Capturado no MTE em {ret}'
+    return ''
 
 SCREENING = [
     ("NR-01", "Disposições gerais e gerenciamento de riscos", "Foram identificados perigos e processos de SST, com informações sobre atividades e exposições?"),

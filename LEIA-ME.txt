@@ -1,5 +1,17 @@
-﻿PORTAL SGI - DESKTOP
-Abra ABRIR_PORTAL.cmd para iniciar a interface nativa sem senha.
-A versao anterior foi preservada em ENTREGA e no atalho ABRIR_PORTAL_WEB_LEGADO.cmd.
-Veja docs\PORTAL_NATIVE_LEIA-ME.txt e docs\RELATORIO_NATIVE.md.
-Nao apague os dados em %USERPROFILE%\.portal_sgi.
+﻿PORTAL SGI PARA WINDOWS
+
+Depois de instalar, abra Portal SGI pelo menu Iniciar ou abra PortalSGI.exe na pasta instalada.
+O aplicativo usa o seu perfil do Windows e abre sem navegador e sem senha do Portal.
+
+Para redigir e analisar com IA, abra Configurações > Assistente de configuração de IA.
+Na aba local, instale e abra o Ollama caso necessário. Consulte o catálogo e cole a tag
+de um modelo de texto. O Portal detecta os modelos instalados e mostra os disponíveis.
+Na aba de nuvem, consulte o catálogo com a sua chave, escolha o modelo e valide a conexão.
+A autorização de nuvem é feita em cada trabalho. Considere os custos do provedor.
+
+Selecione ou cadastre a empresa, anexe as fontes autorizadas e descreva o trabalho.
+Acompanhe o andamento no Histórico de trabalhos e confira os arquivos em Revisão e acervo.
+Revise os materiais e confirme as evidências antes de utilizá-los em um atendimento.
+
+Crie um backup em Configurações antes de atualizar. A pasta de dados é independente do instalador.
+Por padrão, ela fica em %USERPROFILE%\.portal_sgi.

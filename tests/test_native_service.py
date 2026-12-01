@@ -3,6 +3,63 @@ from io import BytesIO
 from zipfile import ZipFile
 from openpyxl import load_workbook
 import pytest
+
+
+def test_native_pause_and_cancel_preserve_committed_results(tmp_path):
+    from sgi.models import ConsultationJob
+    from sgi.native_service import Service
+
+    service = Service(tmp_path / 'data')
+    service.worker.shutdown()
+    try:
+        company = service.add_company('Empresa do ensaio')
+        with service.factory() as db:
+            job = ConsultationJob(company_id=company, request_text='Diagnóstico e ações', options={},
+                status='executando', run_token='token-em-execucao', cursor=1,
+                steps=['diagnostico', 'auditoria'], results=[{'tool': 'diagnostico', 'data': {'evidence': 'preserved'}}])
+            db.add(job)
+            db.commit()
+            job_id = job.id
+        service.stop_job(company, job_id)
+        service.stop_job(company, job_id, cancel=True)
+        with service.factory() as db:
+            job = db.get(ConsultationJob, job_id)
+            assert job.status == 'cancelado' and job.run_token is None and job.cursor == 1
+            assert job.results[0]['data']['evidence'] == 'preserved'
+        with pytest.raises(ValueError):
+            service.resume(company, job_id)
+    finally:
+        service.close()
+
+
+def test_native_restores_backup_with_powerpoint_into_a_separate_workspace(tmp_path):
+    from pptx import Presentation
+    from sgi.native_service import Service
+
+    deck = tmp_path / 'treinamento.pptx'
+    ppt = Presentation()
+    ppt.slides.add_slide(ppt.slide_layouts[0]).shapes.title.text = 'Rastreabilidade documental'
+    ppt.save(deck)
+    service = Service(tmp_path / 'current')
+    try:
+        cid = service.add_company('Empresa de recuperação')
+        service.import_file(cid, deck)
+        archive = tmp_path / 'backup.zip'
+        service.backup(archive)
+        target = tmp_path / 'restored'
+        service.restore_backup_copy(archive, target)
+        with pytest.raises(ValueError):
+            service.restore_backup_copy(archive, service.folder)
+        restored = Service(target)
+        try:
+            assert restored.companies()[0]['name'] == 'Empresa de recuperação'
+            imported = next((target / 'uploads').glob('*.pptx'))
+            assert imported.read_bytes() == deck.read_bytes()
+            assert service.companies()[0]['id'] == cid
+        finally:
+            restored.close()
+    finally:
+        service.close()
 from sgi.company_lookup import valid_cnpj,normalize_cnpj
 from sgi.native_service import Service
 from sgi.native_exports import sheet_file

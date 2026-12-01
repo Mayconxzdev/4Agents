@@ -3,8 +3,8 @@ No automatic model download, no provider changes, no remote document transfer.
 """
 from __future__ import annotations
 import math
-import re
 import httpx
+from .adaptive_ai import ensure_local_ollama_tag, validate_local_model_id
 
 def cosine(a,b):
     if len(a)!=len(b) or not a: raise ValueError("embedding dimension mismatch")
@@ -14,14 +14,21 @@ def cosine(a,b):
 
 def rerank(query, candidates, model, *, client_factory=httpx.Client):
     """Return ranked sources, or original lexical order on unavailable model."""
-    if not candidates or not re.fullmatch(r"[a-zA-Z0-9_.:-]{1,100}",model or ""):
+    if not candidates or not model:
         return candidates,False
     pool=candidates[:60]
     try:
+        validate_local_model_id(model)
         with client_factory(timeout=httpx.Timeout(25,connect=2),follow_redirects=False,trust_env=False) as client:
+            ensure_local_ollama_tag(client, model)
+            if "nomic" in model.lower():
+                inputs = ["search_query: " + query[:1500]] + [
+                    "search_document: " + x["text"][:1150] for x in pool
+                ]
+            else:
+                inputs = [query[:1500]] + [x["text"][:1150] for x in pool]
             res=client.post("http://127.0.0.1:11434/api/embed",json={
-                "model":model,"input":["search_query: "+query[:1500]]+
-                ["search_document: "+x["text"][:1150] for x in pool],
+                "model":model,"input":inputs,
                 "truncate":True,"keep_alive":0})
             res.raise_for_status()
             vectors=res.json()["embeddings"]

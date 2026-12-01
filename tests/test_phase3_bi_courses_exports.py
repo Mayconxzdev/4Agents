@@ -87,10 +87,13 @@ def test_indexing_docx_reads_all_tables_even_when_issue_recorded(monkeypatch):
     monkeypatch.setattr(idx_mod, "break_into_passages", fake_break)
     passages, report = extended_index("manual.docx", raw)
     joined = "\n".join(p["body"] for p in passages)
-    assert "Evidencia_Unica_1" in joined
-    assert "Evidencia_Unica_2" in joined
-    assert "Evidencia_Unica_3" in joined
-    assert report["passages"] >= 7
+    locations = {p["location"] for p in passages}
+    for t_idx in range(1, 4):
+        assert f"| Cabecalho_{t_idx} | Valor |" in joined
+        assert f"| Item_Tabela_{t_idx} | Evidencia_Unica_{t_idx} |" in joined
+        assert f"tabela {t_idx}" in locations
+    assert "| --- | --- |" in joined
+    assert report["passages"] == 4
 
 
 def test_indexing_and_extract_pptx_slides_and_notes():
@@ -365,6 +368,68 @@ def test_course_builder_short_course_staged_source_filter_and_checkpoint_resume(
     assert draft["duration_hours"] == 2.0
     assert len(draft["modules"]) == 2
     assert len(draft["questions"]) == 4
+
+
+def test_queue_resumes_course_from_checkpoint_after_reopen(tmp_path, monkeypatch):
+    import time
+    from sgi import consultation
+    from sgi.models import ConsultationJob
+    from sgi.native_service import Service
+
+    topic_calls = []
+    def generate(schema, prompt, sources, opts, company):
+        if schema is Outline:
+            topic_calls.append('outline')
+            return {
+                'title': 'Capacitação de registros de inspeção', 'audience': 'Equipe de qualidade',
+                'objectives': 'Identificar e aplicar controles de registros verificáveis.',
+                'prerequisites': 'Noções de inspeção', 'topics': ['Recebimento', 'Rastreabilidade'],
+                'promotional_text': 'Capacitação prática para organização dos registros de inspeção.',
+                'uncertainties': [],
+            }, {'model': 'local de teste'}
+        topic = 'Recebimento' if 'unidade 1 de' in prompt else 'Rastreabilidade'
+        topic_calls.append(topic)
+        if topic == 'Rastreabilidade' and topic_calls.count(topic) == 1:
+            raise ValueError('Conexão interrompida durante a segunda unidade')
+        return _rich_unit_response(sources[0]['id'], topic), {'model': 'local de teste'}
+
+    monkeypatch.setenv('SGI_AI_BASE_URL', 'http://127.0.0.1:11434/v1')
+    monkeypatch.setenv('SGI_AI_MODEL', 'modelo-de-teste')
+    monkeypatch.delenv('SGI_PROVIDERS_JSON', raising=False)
+    monkeypatch.setattr(consultation, 'call_model', generate)
+    monkeypatch.setattr('sgi.quality_gate.review_generated', lambda *args: [])
+    source = tmp_path / 'registro.txt'
+    source.write_text('Conferir identificação, data, revisão, lote, responsável e resultado de cada inspeção.', encoding='utf-8')
+
+    def wait(service, company):
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            job = service.jobs(company)[0]
+            if job['status'] in ('pausado', 'aguardando revisão'):
+                return job
+            time.sleep(.03)
+        pytest.fail('Fila não concluiu nem pausou o trabalho no prazo do teste.')
+
+    service = Service(tmp_path / 'data')
+    try:
+        company = service.add_company('Oficina de teste')
+        document = service.import_file(company, source)
+        job_id = service.create_job(company, 'treinamento', 'Prepare um curso de 2 horas sobre inspeções.', [document], ai=True)
+        assert wait(service, company)['status'] == 'pausado'
+    finally:
+        service.close()
+
+    service = Service(tmp_path / 'data')
+    try:
+        service.resume(company, job_id)
+        assert wait(service, company)['status'] == 'aguardando revisão'
+        assert topic_calls == ['outline', 'Recebimento', 'Rastreabilidade', 'Rastreabilidade']
+        with service.factory() as db:
+            job = db.get(ConsultationJob, job_id)
+            assert job.results[0]['model']['resumed_units'] == 1
+            assert 'course_checkpoints' not in job.options
+    finally:
+        service.close()
 
 
 def test_select_unit_sources_prioritizes_relevant_passages():

@@ -35,8 +35,17 @@ def test_cloud_connection_delegates_to_adaptive_ai(tmp_path, monkeypatch):
             'sk-valid-test-key',
             'compatible',
         )
-        with pytest.raises(ValueError, match='Provedor externo não reconhecido'):
-            s.test_cloud_connection('https://evil.example/v1', 'model-x', 'sk-key')
+        # Custom OpenAI-compatible HTTPS URL and Anthropic API style work
+        custom = s.test_cloud_connection('https://vllm.empresa.exemplo/v1', 'qwen-custom', 'sk-custom')
+        assert custom['ok'] is True
+        assert called['args'] == ('https://vllm.empresa.exemplo/v1', 'qwen-custom', 'sk-custom', 'compatible')
+
+        anth = s.test_cloud_connection('https://api.anthropic.com/v1', 'claude-sonnet-4-5', 'sk-ant-key')
+        assert anth['ok'] is True
+        assert called['args'] == ('https://api.anthropic.com/v1', 'claude-sonnet-4-5', 'sk-ant-key', 'anthropic')
+
+        with pytest.raises(ValueError, match='HTTPS'):
+            s.test_cloud_connection('http://evil.example/v1', 'model-x', 'sk-key')
     finally:
         s.close()
 
@@ -276,7 +285,7 @@ def test_job_screen_displays_granular_progress_provider_warnings_and_open_folder
         try:
             win.job(cid, jid)
             state_txt = win.jobstate.text()
-            assert 'Provedor: ollama-local' in state_txt
+            assert 'IA: ollama-local' in state_txt
             assert '65%' in state_txt
             assert 'Gerando módulo 2 de 3' in state_txt
             assert win.warnings_label.isHidden() is False
@@ -307,9 +316,9 @@ def test_parse_ollama_pull_line_real_outputs():
     assert parse_ollama_pull_line('success')[0] == 100
 
 
-def test_ai_setup_wizard_shows_ram_recommendation_and_tabs(tmp_path):
+def test_ai_setup_wizard_accepts_new_model_tags_without_fixed_defaults(tmp_path):
     os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QLabel
     import native_main
     import native_review_ui
 
@@ -323,11 +332,330 @@ def test_ai_setup_wizard_shows_ram_recommendation_and_tabs(tmp_path):
             assert dlg.tabs.count() == 2
             assert dlg.tabs.tabText(0) == 'IA Local (Ollama)'
             assert dlg.tabs.tabText(1) == 'IA em Nuvem'
-            assert dlg.local_model.currentData() in ('qwen3:1.7b', 'qwen3:4b', 'qwen3:8b')
-            assert dlg.include_embed.isChecked() is True
+            assert 'RAM' in dlg.hardware_label.text()
+            assert dlg.local_model.isEditable()
+            dlg.local_model.setEditText('studio/brand-new:3b')
+            assert dlg.local_model.currentText() == 'studio/brand-new:3b'
             assert dlg.pull_bar.minimum() == 0 and dlg.pull_bar.maximum() == 100
             providers = [dlg.cloud_base.itemText(i) for i in range(dlg.cloud_base.count())]
-            assert providers == ['Gemini', 'Groq', 'OpenAI', 'OpenRouter']
+            for expected in (
+                'Google Gemini',
+                'OpenAI',
+                'Anthropic (Claude)',
+                'Groq',
+                'OpenRouter',
+                'DeepSeek',
+                'Mistral AI',
+                'xAI (Grok)',
+                'Cerebras',
+                'Together AI',
+            ):
+                assert expected in providers
+            assert any('URL personalizada' in p for p in providers)
+            assert dlg.cloud_model.currentText() == ''
+            assert dlg.cloud_catalog.isEnabled()
+            win.ai_ready(['studio/brand-new:3b'])
+            assert not any('Nenhuma IA configurada' in lab.text() and not lab.isHidden()
+                           for lab in win.page.findChildren(QLabel))
+            dlg.close()
+            dlg.deleteLater()
+        finally:
+            win.pool.waitForDone(5000)
+            app.processEvents()
+            win.pending.clear()
+            win.close()
+            win.deleteLater()
+            app.processEvents()
+    finally:
+        s.close()
+
+
+def test_startup_auto_sanitizes_legacy_translategemma_and_updates_ui(tmp_path, monkeypatch):
+    os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+    monkeypatch.delenv('SGI_PROVIDERS_JSON', raising=False)
+    monkeypatch.delenv('SGI_AI_BASE_URL', raising=False)
+    monkeypatch.delenv('SGI_AI_MODEL', raising=False)
+    from PySide6.QtWidgets import QApplication, QLabel
+    from sgi import adaptive_ai, consultation
+    from sgi.provider_settings import load as load_providers
+    import native_main
+
+    consultation.configured_providers(explicit=None)
+    app = QApplication.instance() or QApplication([])
+    data_dir = tmp_path / 'data'
+    s = Service(data_dir)
+    save_providers(
+        data_dir,
+        [
+            {
+                'name': 'ollama-local',
+                'base_url': 'http://127.0.0.1:11434/v1',
+                'model': 'translategemma:12b',
+                'key_env': 'SGI_LOCAL_API_KEY',
+                'local': True,
+                'api_style': 'ollama',
+                'discovered': True,
+            }
+        ],
+    )
+    consultation.configured_providers(explicit=None)
+
+    fake_inventory = [
+        {
+            'name': 'translategemma:12b',
+            'role': 'tradução',
+            'fits': True,
+            'size': 8 * 2**30,
+            'capabilities': ['completion', 'vision'],
+            'context_length': 8192,
+        },
+        {
+            'name': 'qwen3.5:4b',
+            'role': 'texto',
+            'fits': True,
+            'size': 3 * 2**30,
+            'capabilities': ['completion', 'tools', 'thinking', 'vision'],
+            'context_length': 32768,
+        },
+    ]
+    monkeypatch.setattr(adaptive_ai, 'model_inventory', lambda **kwargs: fake_inventory)
+
+    try:
+        win = native_main.Window(s)
+        win.timer.stop()
+        try:
+            win.settings()
+            win.pool.waitForDone(5000)
+            app.processEvents()
+
+            saved_models = [p['model'] for p in load_providers(data_dir) if p.get('local')]
+            assert 'translategemma:12b' not in saved_models
+            assert 'qwen3.5:4b' in saved_models
+            assert 'qwen3.5:4b' in win.status.text()
+            assert any('qwen3.5:4b' in lab.text() for lab in win.page.findChildren(QLabel))
+        finally:
+            win.pool.waitForDone(5000)
+            app.processEvents()
+            win.pending.clear()
+            win.close()
+            win.deleteLater()
+            app.processEvents()
+    finally:
+        s.close()
+
+
+def test_ai_setup_wizard_local_mode_auto_vs_pinned(tmp_path, monkeypatch):
+    os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+    monkeypatch.delenv('SGI_PROVIDERS_JSON', raising=False)
+    monkeypatch.delenv('SGI_AI_BASE_URL', raising=False)
+    monkeypatch.delenv('SGI_AI_MODEL', raising=False)
+    from PySide6.QtWidgets import QApplication
+    from sgi import consultation
+    import native_main
+    import native_review_ui
+
+    consultation.configured_providers(explicit=None)
+    app = QApplication.instance() or QApplication([])
+    data_dir = tmp_path / 'data'
+    s = Service(data_dir)
+    save_providers(
+        data_dir,
+        [
+            {
+                'name': 'ollama-local',
+                'base_url': 'http://127.0.0.1:11434/v1',
+                'model': 'qwen3.5:4b',
+                'key_env': 'SGI_LOCAL_API_KEY',
+                'local': True,
+                'api_style': 'ollama',
+                'discovered': True,
+            },
+            {
+                'name': 'ollama-alt',
+                'base_url': 'http://127.0.0.1:11434/v1',
+                'model': 'qwen3:4b',
+                'key_env': 'SGI_LOCAL_API_KEY',
+                'local': True,
+                'api_style': 'ollama',
+                'discovered': True,
+            },
+        ],
+    )
+    consultation.configured_providers(explicit=None)
+    monkeypatch.setattr(s, 'discover_ai', lambda: ['qwen3.5:4b', 'qwen3:4b'])
+    monkeypatch.setattr(native_review_ui, 'model_inventory', lambda: [
+        {
+            'name': 'qwen3.5:4b',
+            'role': 'texto',
+            'fits': True,
+            'size': 3 * 2**30,
+            'capabilities': ['completion', 'tools', 'thinking', 'vision'],
+            'context_length': 32768,
+            'parameter_size': '4B',
+        },
+        {
+            'name': 'qwen3:4b',
+            'role': 'texto',
+            'fits': True,
+            'size': 2500 * 2**20,
+            'capabilities': ['completion', 'tools', 'thinking'],
+            'context_length': 32768,
+            'parameter_size': '4B',
+        },
+    ])
+
+    try:
+        win = native_main.Window(s)
+        win.timer.stop()
+        try:
+            win.pool.waitForDone(5000)
+            app.processEvents()
+            dlg = native_review_ui.ai_setup_wizard(win, initial_tab=0)
+            app.processEvents()
+            win.pool.waitForDone(5000)
+            app.processEvents()
+
+            assert dlg.local_table.rowCount() == 2
+            assert 'raciocínio' in dlg.local_table.item(0, 2).text()
+            assert 'visão' in dlg.local_table.item(0, 2).text()
+            assert dlg.mode_auto_radio.isChecked() is True
+
+            dlg.mode_pinned_radio.setChecked(True)
+            idx = dlg.pinned_model_combo.findText('qwen3:4b')
+            assert idx >= 0
+            dlg.pinned_model_combo.setCurrentIndex(idx)
+            dlg.apply_mode_btn.click()
+            assert s.local_mode()['mode'] == 'pinned'
+            assert s.local_mode()['preferred_model'] == 'qwen3:4b'
+            assert 'fixo: qwen3:4b' in dlg.active_label.text()
+
+            dlg.mode_auto_radio.setChecked(True)
+            assert s.local_mode()['mode'] == 'auto'
+            dlg.close()
+            dlg.deleteLater()
+        finally:
+            win.pool.waitForDone(5000)
+            app.processEvents()
+            win.pending.clear()
+            win.close()
+            win.deleteLater()
+            app.processEvents()
+    finally:
+        s.close()
+
+
+def test_ai_setup_wizard_live_ollama_catalog_search_fills_pull_tag(tmp_path, monkeypatch):
+    os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+    from PySide6.QtWidgets import QApplication
+    import native_main
+    import native_review_ui
+
+    app = QApplication.instance() or QApplication([])
+    s = Service(tmp_path / 'data')
+    monkeypatch.setattr(s, 'discover_ai', lambda: [])
+    monkeypatch.setattr(native_review_ui, 'model_inventory', lambda: [])
+
+    seen = {}
+
+    def fake_catalog(query='', sort='popular'):
+        seen['args'] = (query, sort)
+        return [
+            {
+                'name': 'qwen3.5',
+                'description': 'Modelo multimodal moderno com raciocínio e ferramentas.',
+                'sizes': ['4b', '9b', '27b'],
+                'capabilities': ['tools', 'thinking', 'vision'],
+            }
+        ]
+
+    monkeypatch.setattr(s, 'search_ollama_catalog', fake_catalog)
+
+    try:
+        win = native_main.Window(s)
+        win.timer.stop()
+        try:
+            dlg = native_review_ui.ai_setup_wizard(win, initial_tab=0)
+            dlg.catalog_query.setText('qwen')
+            idx_newest = dlg.catalog_sort.findData('newest')
+            dlg.catalog_sort.setCurrentIndex(idx_newest)
+            dlg.catalog_search_btn.click()
+            win.pool.waitForDone(5000)
+            app.processEvents()
+
+            assert seen['args'] == ('qwen', 'newest')
+            assert dlg.catalog_results.rowCount() == 1
+            assert dlg.catalog_results.item(0, 0).text() == 'qwen3.5'
+            assert '4b, 9b, 27b' in dlg.catalog_results.item(0, 1).text()
+
+            dlg.catalog_results.cellClicked.emit(0, 0)
+            assert dlg.local_model.currentText() == 'qwen3.5:4b'
+            assert dlg.catalog_tag_combo.count() == 3
+            dlg.close()
+            dlg.deleteLater()
+        finally:
+            win.pool.waitForDone(5000)
+            app.processEvents()
+            win.pending.clear()
+            win.close()
+            win.deleteLater()
+            app.processEvents()
+    finally:
+        s.close()
+
+
+def test_ai_setup_wizard_custom_url_and_remove_saved_provider(tmp_path, monkeypatch):
+    os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+    monkeypatch.delenv('SGI_PROVIDERS_JSON', raising=False)
+    monkeypatch.delenv('SGI_AI_BASE_URL', raising=False)
+    monkeypatch.delenv('SGI_AI_MODEL', raising=False)
+    from PySide6.QtWidgets import QApplication
+    from sgi import consultation
+    from sgi.provider_settings import load as load_providers
+    import native_main
+    import native_review_ui
+
+    consultation.configured_providers(explicit=None)
+    app = QApplication.instance() or QApplication([])
+    data_dir = tmp_path / 'data'
+    s = Service(data_dir)
+    monkeypatch.setattr(s, 'discover_ai', lambda: [])
+    monkeypatch.setattr(native_review_ui, 'model_inventory', lambda: [])
+
+    monkeypatch.setattr(s, 'test_cloud_connection', lambda base, model, key='': {'ok': True, 'base_url': base, 'model': model, 'latency_ms': 18, 'reply': 'OK'})
+    monkeypatch.setattr(s, 'cloud_models', lambda base, key='': [{'id': 'qwen3.5-35b-a3b', 'label': 'Qwen 3.5 35B'}])
+
+    try:
+        win = native_main.Window(s)
+        win.timer.stop()
+        try:
+            dlg = native_review_ui.ai_setup_wizard(win, initial_tab=1)
+            custom_idx = dlg.cloud_base.findData('__custom__')
+            assert custom_idx >= 0
+            dlg.cloud_base.setCurrentIndex(custom_idx)
+            assert dlg.cloud_custom_url.isEnabled() is True
+            assert dlg.cloud_custom_url.isHidden() is False
+
+            dlg.cloud_custom_url.setText('http://127.0.0.1:1234/v1')
+            dlg.cloud_custom_name.setText('lmstudio')
+            dlg.cloud_secret.setText('local-token')
+            dlg.cloud_secret.editingFinished.emit()
+            win.pool.waitForDone(5000)
+            app.processEvents()
+            assert dlg.cloud_model.findText('qwen3.5-35b-a3b') >= 0
+
+            dlg.cloud_secret.clear()
+            dlg.cloud_model.setEditText('qwen3.5-35b-a3b')
+            dlg.cloud_save_btn.click()
+            win.pool.waitForDone(5000)
+            app.processEvents()
+
+            assert 'lmstudio' in dlg.saved_provider_rows
+            assert any(p['name'] == 'lmstudio' and p['base_url'] == 'http://127.0.0.1:1234/v1'
+                       for p in load_providers(data_dir))
+
+            dlg.saved_provider_rows['lmstudio']['remove_btn'].click()
+            assert 'lmstudio' not in dlg.saved_provider_rows
+            assert not any(p['name'] == 'lmstudio' for p in load_providers(data_dir))
             dlg.close()
             dlg.deleteLater()
         finally:

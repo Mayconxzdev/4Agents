@@ -122,6 +122,8 @@ def test_ollama_real_ndjson_streaming_timeout_and_progress():
                 yield (json.dumps(item, ensure_ascii=False) + "\n").encode("utf-8")
 
     def handler(req):
+        if req.url.path == '/api/tags':
+            return httpx.Response(200, json={'models': [{'name': provider['model']}]})
         captured_payloads.append(json.loads(req.content))
         assert req.url.path == "/api/chat"
         return httpx.Response(
@@ -250,6 +252,11 @@ def test_immediate_cancellation_aborts_streaming_mid_response():
         "local": True,
         "api_style": "ollama",
     }
+    def handler(request):
+        if request.url.path == '/api/tags':
+            return httpx.Response(200, json={'models': [{'name': provider['model']}]})
+        return httpx.Response(200, headers={'Content-Type': 'application/x-ndjson'}, stream=SlowStream())
+
     with pytest.raises(GenerationCancelled):
         route_call(
             SmallDraft,
@@ -259,9 +266,7 @@ def test_immediate_cancellation_aborts_streaming_mid_response():
             SimpleNamespace(external_ai_allowed=False),
             [provider],
             client_factory=lambda **kw: httpx.Client(
-                transport=httpx.MockTransport(
-                    lambda req: httpx.Response(200, headers={"Content-Type": "application/x-ndjson"}, stream=SlowStream())
-                ),
+                transport=httpx.MockTransport(handler),
                 **kw,
             ),
             is_cancelled=lambda: cancelled["flag"],
@@ -400,7 +405,7 @@ def test_configure_cloud_multiple_providers_and_test_connection(tmp_path, monkey
         "llama-3.3-70b-versatile",
         "k-groq",
         client_factory=lambda **kw: httpx.Client(
-            transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"choices": [{"message": {"content": "OK"}}]})),
+            transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"choices": [{"message": {"content": '{"ok":true}'}}]})),
             **kw,
         ),
     )
@@ -454,6 +459,8 @@ def test_job_runner_persists_progress_and_respects_run_token_cancellation(tmp_pa
 
         # Simulate cancellation mid-execution via run_token cleared in DB
         def cancelling_handler(req):
+            if req.url.path == '/api/tags':
+                return httpx.Response(200, json={'models': [{'name': 'qwen3:4b'}]})
             with factory() as db:
                 j = db.get(ConsultationJob, jid)
                 assert j.progress["tool"] == "formulario"
@@ -539,3 +546,57 @@ def test_live_ollama_streaming_when_available():
     # Also verify test_provider_connection live against local Ollama
     ping = test_provider_connection("http://127.0.0.1:11434/v1", chosen, "local", api_style="ollama")
     assert ping["ok"] is True and ping["model"] == chosen
+
+
+def test_ollama_think_400_fallback_and_thinking_progress():
+    payloads = []
+    progress_events = []
+
+    class NDJSONStream(httpx.SyncByteStream):
+        def __init__(self, lines):
+            self._lines = lines
+
+        def __iter__(self):
+            for line in self._lines:
+                yield (line + "\n").encode("utf-8")
+
+    def handler(req):
+        if req.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "custom-model:latest"}]})
+        body = json.loads(req.content)
+        payloads.append(body)
+        if "think" in body:
+            return httpx.Response(400, json={"error": "unknown field 'think' for this model"})
+        return httpx.Response(
+            200,
+            headers={"Content-Type": "application/x-ndjson"},
+            stream=NDJSONStream([
+                json.dumps({"message": {"thinking": "Analisando..."}, "done": False}),
+                json.dumps({"message": {"content": '{"title":"Controle","summary":"Resumo técnico válido para teste."}'}, "done": True, "done_reason": "stop"}),
+            ]),
+        )
+
+    provider = {
+        "name": "ollama-custom",
+        "base_url": "http://127.0.0.1:11434/v1",
+        "model": "custom-model:latest",
+        "key_env": "SGI_LOCAL_API_KEY",
+        "local": True,
+        "api_style": "ollama",
+    }
+    data, meta = route_call(
+        SmallDraft,
+        "Resuma o controle.",
+        [],
+        {},
+        SimpleNamespace(external_ai_allowed=False),
+        [provider],
+        client_factory=lambda **kw: httpx.Client(transport=httpx.MockTransport(handler), **kw),
+        on_progress=lambda stage, pct, prov: progress_events.append((stage, pct, prov)),
+    )
+    assert data["title"] == "Controle"
+    assert len(payloads) == 2
+    assert payloads[0]["think"] is False
+    assert "think" not in payloads[1]
+    assert any(stage == "raciocinando" for stage, _, _ in progress_events)
+    assert meta["attempts"][-1]["ok"] is True

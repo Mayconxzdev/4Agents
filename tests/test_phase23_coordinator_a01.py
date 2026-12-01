@@ -429,3 +429,53 @@ def test_handoff_nc_5w2h_sintese_executiva_and_blocking_quality_gate(tmp_path, m
             materialize_draft(db, comp, job, r_nc_blocked)
     finally:
         db.close()
+
+
+def test_quality_gate_keeps_warm_local_provider_on_retry():
+    from sgi.consultation import ProcessDraft, _run_with_quality_gate
+
+    seen_opts = []
+    bad_proc = {
+        'processes': [{
+            'name': 'Controle de Qualidade',
+            'purpose': 'Garantir conformidade segundo ISO 9001:2015 nos registros internos.',
+            'inputs': ['Pedido'],
+            'outputs': ['Registro'],
+            'responsible_hypothesis': 'Coordenação',
+            'risk_hypotheses': ['Falha de registro'],
+            'indicators_suggested': ['Conformidade'],
+            'source_ids': [],
+        }],
+        'uncertainties': ['Confirmar rotina'],
+    }
+    good_proc = {
+        'processes': [
+            {**bad_proc['processes'][0], 'name': 'Processo 1', 'purpose': 'Garantir conformidade dos registros operacionais conforme documento.'},
+            {**bad_proc['processes'][0], 'name': 'Processo 2', 'purpose': 'Controlar inspeção em máquinas conforme manual interno.'},
+            {**bad_proc['processes'][0], 'name': 'Processo 3', 'purpose': 'Monitorar indicadores mensais de produção e manutenção.'},
+        ],
+        'uncertainties': [],
+    }
+
+    def local_runner(schema, prompt, sources, opts, company):
+        seen_opts.append(dict(opts))
+        payload = bad_proc if len(seen_opts) == 1 else good_proc
+        return payload, {'provider': 'ollama-primary', 'model': 'qwen3.5:4b', 'local': True}
+
+    _, _, warnings, state, qg = _run_with_quality_gate(
+        ProcessDraft, 'Mapeie processos', [], {'native_context': True}, None, call_fn=local_runner
+    )
+    assert state == 'aguardando revisão' and not warnings and qg['resolved_on_retry']
+    assert 'retry_after_provider' not in seen_opts[1]
+
+    cloud_opts = []
+
+    def cloud_runner(schema, prompt, sources, opts, company):
+        cloud_opts.append(dict(opts))
+        payload = bad_proc if len(cloud_opts) == 1 else good_proc
+        return payload, {'provider': 'cloud-primary', 'model': 'gpt-x', 'local': False}
+
+    _run_with_quality_gate(
+        ProcessDraft, 'Mapeie processos', [], {'native_context': True}, None, call_fn=cloud_runner
+    )
+    assert cloud_opts[1].get('retry_after_provider') == 'cloud-primary'

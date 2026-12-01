@@ -48,19 +48,36 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False):
                 prog_db.commit()
         except Exception:
             pass
+    def save_course_checkpoint(key, state):
+        with factory() as checkpoint_db:
+            lock(checkpoint_db);current=find(checkpoint_db,cid,jid)
+            if current.run_token!=token or current.status!='executando' or current.cursor!=cursor:
+                raise JobConflict('Execução cancelada ou alterada')
+            options=dict(current.options)
+            checkpoints=dict(options.get('course_checkpoints') or {})
+            checkpoints.pop(key, None)
+            checkpoints[key]=state
+            options['course_checkpoints']=dict(list(checkpoints.items())[-2:])
+            current.options=options
+            checkpoint_db.commit()
     def finish(db,job,result):
         if job.run_token!=token or job.status!='executando' or job.cursor!=cursor: raise JobConflict('Execução cancelada ou alterada; resultado descartado')
         job.results=[*job.results,result];job.cursor+=1;job.run_token=None
-        job.progress={'step_index':job.cursor,'total_steps':total_steps,'tool':tool,'stage':'concluido','percent':100,'provider':str(result.get('model',{}).get('provider','') if isinstance(result,dict) else '')}
+        if tool=='curso' and 'course_checkpoints' in job.options:
+            job.options={k:v for k,v in job.options.items() if k!='course_checkpoints'}
+        model = (result.get('model') or {}).get('model', '')
+        job.progress={'step_index':job.cursor,'total_steps':total_steps,'tool':tool,'stage':'concluido','percent':100,'provider':str(model)}
         job.status='aguardando revisão' if job.cursor==len(job.steps) else ('na fila' if queued else 'em andamento')
         db.add(Event(company_id=cid,user_id=actor,action='executar',entity='trabalho',entity_id=jid,details=tool));db.commit()
     try:
-        if tool in AI_TOOLS or tool in ('pesquisa','pesquisa_empresa','perfil_dados','bi_auto','normas_fontes'):
+        if tool in AI_TOOLS or tool in ('pesquisa','pesquisa_empresa','perfil_dados','bi_auto','normas_fontes','sintese_executiva'):
             # Read-only computation: don't hold a SQLite write lock over the model request.
             with factory() as db:
                 job=find(db,cid,jid)
                 if job.run_token!=token: raise JobConflict('Execução cancelada')
-                result=run_tool(db,db.get(Company,cid),job,tool,folder,is_cancelled=is_cancelled,on_progress=on_progress)
+                callbacks={'is_cancelled':is_cancelled,'on_progress':on_progress}
+                if tool=='curso':callbacks['save_course_checkpoint']=save_course_checkpoint
+                result=run_tool(db,db.get(Company,cid),job,tool,folder,**callbacks)
             with factory() as db:
                 lock(db);job=find(db,cid,jid);finish(db,job,result)
         else:

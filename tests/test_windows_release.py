@@ -9,6 +9,8 @@ def test_semantic_local_and_fallback():
     docs=[{'text':'vendas'},{'text':'inspecao'}]
     def handler(request):
         assert request.url.host=='127.0.0.1'
+        if request.url.path=='/api/tags':
+            return httpx.Response(200,json={'models':[{'name':'modelo-local'}]})
         assert request.url.path=='/api/embed'
         return httpx.Response(200,json={'embeddings':[[1.,0.],[0.,1.],[1.,0.]]})
     def client(**kwargs):

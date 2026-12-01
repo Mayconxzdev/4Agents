@@ -14,8 +14,119 @@ import tempfile
 import threading
 import time
 import httpx
-from .norms import OFFICIAL
+from .norms import OFFICIAL, format_official_version
 from .research import VisibleText
+
+_MONTHS_PT = {
+    'janeiro': 1, 'fevereiro': 2, 'marco': 3, 'março': 3, 'abril': 4,
+    'maio': 5, 'junho': 6, 'julho': 7, 'agosto': 8, 'setembro': 9,
+    'outubro': 10, 'novembro': 11, 'dezembro': 12,
+}
+
+_PORTARIA_RE = re.compile(
+    r'\bPortaria\s+(?:(?:Conjunta|Interministerial)\s+)?'
+    r'(?:(?:GM/)?(?:MTE|MTP|SEPRT|SIT|MTb|DSST|STRAB|MTE/MS|MS/MTE)\s+)?'
+    r'(?:n[º°o.]\s*)?\d[\d.]*'
+    r'(?:\s*/\s*(?:19|20)\d{2}'
+    r'|\s*,?\s*de\s+\d{1,2}(?:º|°)?\s+de\s+[a-zçãéíóú]+\s+de\s+(?:19|20)\d{2}'
+    r'|\s*,?\s*de\s+\d{1,2}/\d{1,2}/(?:19|20)\d{2})',
+    re.I,
+)
+_META_MODIFIED_RE = re.compile(
+    r'<meta\b[^>]*?(?:name|property)=["\'](?:DC\.date\.modified|dcterms\.modified|article:modified_time|last-modified)["\'][^>]*?content=["\']([^"\']+)["\']',
+    re.I,
+)
+_META_MODIFIED_REV_RE = re.compile(
+    r'<meta\b[^>]*?content=["\']([^"\']+)["\'][^>]*?(?:name|property)=["\'](?:DC\.date\.modified|dcterms\.modified|article:modified_time|last-modified)["\']',
+    re.I,
+)
+_TIME_DATETIME_RE = re.compile(r'<time\b[^>]*?datetime=["\'](\d{4}-\d{2}-\d{2})[^"\']*["\']', re.I)
+_UPDATED_BR_RE = re.compile(
+    r'(?:atualizad[oa]\s+em|última\s+(?:atualização|modificação)\s*(?:em|:)?|ultima\s+(?:atualizacao|modificacao)\s*(?:em|:)?)\s*(\d{2}/\d{2}/(?:19|20)\d{2})',
+    re.I,
+)
+_PUBLISHED_BR_RE = re.compile(r'publicad[oa]\s+em\s*(\d{2}/\d{2}/(?:19|20)\d{2})', re.I)
+
+
+def _normalize_iso_date(raw_date: str) -> str:
+    s = (raw_date or '').strip()
+    m_iso = re.match(r'^((?:19|20)\d{2}-\d{2}-\d{2})', s)
+    if m_iso:
+        return m_iso.group(1)
+    m_br = re.match(r'^(\d{2})/(\d{2})/((?:19|20)\d{2})$', s)
+    if m_br:
+        return f'{m_br.group(3)}-{m_br.group(2)}-{m_br.group(1)}'
+    return ''
+
+
+def _portaria_sort_key(portaria_text: str) -> tuple[int, int, int, str]:
+    s = ' '.join((portaria_text or '').split())
+    m_ext = re.search(r'de\s+(\d{1,2})(?:º|°)?\s+de\s+([a-zçãéíóú]+)\s+de\s+((?:19|20)\d{2})', s, re.I)
+    if m_ext:
+        day = int(m_ext.group(1))
+        month = _MONTHS_PT.get(m_ext.group(2).lower(), 0)
+        year = int(m_ext.group(3))
+        return (year, month, day, s)
+    m_br = re.search(r'(\d{1,2})/(\d{1,2})/((?:19|20)\d{2})', s)
+    if m_br:
+        return (int(m_br.group(3)), int(m_br.group(2)), int(m_br.group(1)), s)
+    m_yr = re.search(r'/\s*((?:19|20)\d{2})\b', s)
+    if m_yr:
+        return (int(m_yr.group(1)), 0, 0, s)
+    return (0, 0, 0, s)
+
+
+def extract_official_metadata(
+    html: str,
+    visible_text: str = '',
+    links: list[tuple[str, str]] | None = None,
+) -> dict:
+    """Extract latest published update date and portarias from an official gov.br NR page."""
+    iso_dates: list[str] = []
+    for regex in (_META_MODIFIED_RE, _META_MODIFIED_REV_RE, _TIME_DATETIME_RE):
+        for m in regex.finditer(html or ''):
+            iso = _normalize_iso_date(m.group(1))
+            if iso:
+                iso_dates.append(iso)
+
+    corpus = '\n'.join(
+        part for part in [
+            visible_text or '',
+            ' '.join(title for _, title in (links or []) if title),
+        ] if part
+    )
+    for m in _UPDATED_BR_RE.finditer(corpus):
+        iso = _normalize_iso_date(m.group(1))
+        if iso:
+            iso_dates.append(iso)
+    if not iso_dates:
+        for m in _PUBLISHED_BR_RE.finditer(corpus):
+            iso = _normalize_iso_date(m.group(1))
+            if iso:
+                iso_dates.append(iso)
+    updated_at = max(iso_dates) if iso_dates else ''
+
+    found_portarias: list[tuple[str, bool]] = []
+    seen_norm: set[str] = set()
+    for m in _PORTARIA_RE.finditer(corpus):
+        label = ' '.join(m.group(0).split()).strip(' ,;.')
+        norm_key = label.casefold()
+        if norm_key in seen_norm:
+            continue
+        seen_norm.add(norm_key)
+        ctx_after = corpus[m.end():m.end() + 45].casefold()
+        is_revoked = 'revogad' in ctx_after
+        found_portarias.append((label, is_revoked))
+
+    active = [p for p, rev in found_portarias if not rev]
+    ordered = sorted(active or [p for p, _ in found_portarias], key=_portaria_sort_key, reverse=True)
+    latest_portaria = ordered[0] if ordered else ''
+    return {
+        'updated_at': updated_at,
+        'latest_portaria': latest_portaria,
+        'portarias': ordered[:20],
+        'version_label': format_official_version(latest_portaria, updated_at),
+    }
 
 MAX_REDIRECTS = 5
 MAX_HTML_BYTES = 3_000_000
@@ -343,6 +454,12 @@ def detail(item, *, client_factory=httpx.Client, cache_dir: str | Path | None = 
         ):
             seen_pdf_urls.add(url)
             pdfs.append({'title': title or f"{item['code']} (PDF)", 'url': url})
+    meta = extract_official_metadata(html, text, l.links)
+    base_notes = 'Página oficial, links candidatos; vigência e exceções precisam de revisão.'
+    notes = (
+        f"Página oficial ({meta['version_label']}); links candidatos; vigência e exceções precisam de revisão."
+        if meta['version_label'] else base_notes
+    )
     return {
         'title': item['title'],
         'url': final_url,
@@ -353,11 +470,23 @@ def detail(item, *, client_factory=httpx.Client, cache_dir: str | Path | None = 
         'nr_code': item['code'],
         'candidate_text_links': pdfs,
         'from_cache': res['from_cache'],
-        'notes': 'Página oficial, links candidatos; vigência e exceções precisam de revisão.',
+        'updated_at': meta['updated_at'],
+        'latest_portaria': meta['latest_portaria'],
+        'portarias': meta['portarias'],
+        'official_version': meta['version_label'],
+        'notes': notes,
     }
 
 
-def pdf_text(item, link, *, client_factory=httpx.Client, cache_dir: str | Path | None = None, use_cache: bool = True):
+def pdf_text(
+    item,
+    link,
+    *,
+    client_factory=httpx.Client,
+    cache_dir: str | Path | None = None,
+    use_cache: bool = True,
+    official_meta: dict | None = None,
+):
     from pypdf import PdfReader
 
     url = link['url']
@@ -405,6 +534,13 @@ def pdf_text(item, link, *, client_factory=httpx.Client, cache_dir: str | Path |
                 cache_dir=cache_dir,
             )
 
+    pdf_meta = extract_official_metadata('', text[:8000], [('', link.get('title', ''))])
+    base_meta = official_meta or {}
+    updated_at = base_meta.get('updated_at') or pdf_meta.get('updated_at') or ''
+    latest_portaria = base_meta.get('latest_portaria') or pdf_meta.get('latest_portaria') or ''
+    portarias = list(dict.fromkeys(list(base_meta.get('portarias') or []) + list(pdf_meta.get('portarias') or [])))
+    version_label = format_official_version(latest_portaria, updated_at)
+
     return {
         'title': link['title'],
         'url': res['final_url'],
@@ -415,6 +551,10 @@ def pdf_text(item, link, *, client_factory=httpx.Client, cache_dir: str | Path |
         'nr_code': item['code'],
         'candidate_text_links': [link],
         'from_cache': res['from_cache'],
+        'updated_at': updated_at,
+        'latest_portaria': latest_portaria,
+        'portarias': portarias[:20],
+        'official_version': version_label,
         'notes': 'PDF indicado na página oficial; SHA256 dos bytes. Conferir portarias, vigência e exceções.',
     }
 
@@ -446,7 +586,14 @@ def investigate(
             for link in pdf_links:
                 try:
                     results.append(
-                        pdf_text(item, link, client_factory=client_factory, cache_dir=cache_dir, use_cache=use_cache)
+                        pdf_text(
+                            item,
+                            link,
+                            client_factory=client_factory,
+                            cache_dir=cache_dir,
+                            use_cache=use_cache,
+                            official_meta=page,
+                        )
                     )
                 except (httpx.HTTPError, ValueError, OSError, RuntimeError):
                     page['notes'] += f" PDF não capturado ({link.get('title', '')[:60]}); consultar link."
@@ -461,9 +608,24 @@ def investigate(
             if error:
                 errors.append(error)
 
+    official_metadata = {}
+    for cap in captures:
+        code = cap.get('nr_code')
+        if not code:
+            continue
+        existing = official_metadata.get(code)
+        if existing is None or (not existing.get('official_version') and cap.get('official_version')):
+            official_metadata[code] = {
+                'updated_at': cap.get('updated_at', ''),
+                'latest_portaria': cap.get('latest_portaria', ''),
+                'official_version': cap.get('official_version', ''),
+                'retrieved_at': cap.get('retrieved_at', ''),
+            }
+
     return {
         'catalog': refs,
         'captures': captures,
+        'official_metadata': official_metadata,
         'issues': errors,
         'cache_dir': str(resolve_cache_dir(cache_dir)) if use_cache else None,
         'scope': 'Catálogo de fontes oficiais e páginas selecionadas. Sem parecer automático.',

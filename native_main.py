@@ -7,7 +7,7 @@ from sgi.native_service import Service
 from sgi.company_lookup import search,lookup
 from sgi.consultation import TOOLS
 from sgi.documents import ALLOWED_EXTENSIONS
-from PySide6.QtCore import Qt, QObject, Signal, QRunnable, QThreadPool, QTimer
+from PySide6.QtCore import Qt, QObject, Signal, QRunnable, QThreadPool, QTimer, QProcess
 from PySide6.QtGui import QFont, QDesktopServices, QColor, QPainter, QPen, QBrush
 from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QSizePolicy,QVBoxLayout,QHBoxLayout,QGridLayout,QFrame,QLabel,QPushButton,QLineEdit,QPlainTextEdit,QComboBox,QListWidget,QListWidgetItem,QCheckBox,QFileDialog,QDialog,QDialogButtonBox,QFormLayout,QMessageBox,QScrollArea,QStackedWidget,QProgressBar,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSpinBox,QInputDialog)
@@ -173,7 +173,7 @@ class Task(QRunnable):
         except Exception as e:self.signals.failed.emit(str(e) or type(e).__name__)
 class Window(QMainWindow):
     def __init__(self,service):
-        super().__init__();self.s=service;self.pool=QThreadPool(self);self.pool.setMaxThreadCount(2);self.pending=[];self.cid=None;self.objective='qualidade';self.ai_models=[];self.metric_config={};self.current_job=None
+        super().__init__();self.s=service;self.pool=QThreadPool(self);self.pool.setMaxThreadCount(2);self.pending=[];self.cid=None;self.objective='qualidade';self.ai_models=[];self.ai_checking=True;self.metric_config={};self.current_job=None
         self.setWindowTitle('Portal SGI | Estúdio de consultoria');self.resize(1160,760);self.setMinimumSize(890,620)
         root=QWidget();root.setObjectName('canvas');self.setCentralWidget(root);outer=QHBoxLayout(root);outer.setContentsMargins(0,0,0,0);outer.setSpacing(0)
         side=QFrame();side.setObjectName('side');side.setFixedWidth(210);sl=QVBoxLayout(side);sl.setContentsMargins(14,25,14,20);sl.setSpacing(10)
@@ -186,7 +186,11 @@ class Window(QMainWindow):
         top=QHBoxLayout();top.addWidget(label('ESPAÇO DE TRABALHO','eyebrow'));top.addStretch();self.company_combo=QComboBox();self.company_combo.setMinimumWidth(250);self.company_combo.currentIndexChanged.connect(self.company_changed);top.addWidget(self.company_combo);top.addWidget(button('+ Empresa',self.add_company,True));bl.addLayout(top)
         self.scroll=QScrollArea();self.scroll.setWidgetResizable(True);self.page=QWidget();self.page.setObjectName('canvas');self.content=QVBoxLayout(self.page);self.content.setContentsMargins(1,2,8,8);self.content.setSpacing(14);self.scroll.setWidget(self.page);bl.addWidget(self.scroll,1)
         self.status=label('Pronto. Seus dados ficam neste computador.','sub');bl.addWidget(self.status);outer.addWidget(body,1)
-        self.reload_companies();self.home();self.async_run(self.s.discover_ai,self.ai_ready,'Verificando IA local...')
+        self.reload_companies();self.home()
+        if hasattr(self.s,'discover_ai'):
+            self.async_run(self.s.discover_ai,self.ai_ready,'Verificando IA local...',failed=lambda _msg:self.ai_ready(self.s.configured_ai_summary().get('local',[])))
+        else:
+            self.ai_ready(self.s.configured_ai_summary().get('local',[]))
         self.timer=QTimer(self);self.timer.timeout.connect(self.refresh_job);self.timer.start(1000)
     def async_run(self,fn,done,message='',failed=None):
         task=Task(fn);self.pending.append(task);self.status.setText(message or 'Processando...')
@@ -201,9 +205,18 @@ class Window(QMainWindow):
         task.signals.done.connect(finish,Qt.QueuedConnection);task.signals.failed.connect(error,Qt.QueuedConnection);self.pool.start(task)
     def ai_ready(self,models):
         self.ai_models=list(models or [])
+        self.ai_checking=False
         summary=self.s.configured_ai_summary()
+        if not self.ai_models and summary.get('local'):
+            self.ai_models=list(summary['local'])
+        if self.active_page == 'Visão geral':
+            self.home()
+        elif self.active_page == 'Configurações':
+            self.settings()
         parts=[]
-        if self.ai_models:parts.append('Local: '+', '.join(self.ai_models))
+        if self.ai_models:
+            mode_tag=f" [fixo: {summary['preferred_model']}]" if summary.get('local_mode')=='pinned' and summary.get('preferred_model') else ''
+            parts.append('Local: '+', '.join(self.ai_models)+mode_tag)
         if summary['cloud']:parts.append('Nuvem: '+', '.join(summary['cloud']))
         self.status.setText('IA pronta ('+' | '.join(parts)+')' if parts else 'IA não configurada. Leitura, NRs e cálculos disponíveis — use Configurações para ativar IA.')
     def _ai_setup_banner(self):
@@ -217,6 +230,7 @@ class Window(QMainWindow):
     def page_start(self,title,subtitle):
         self.current_job=None;self.scroll.verticalScrollBar().setValue(0);clear(self.content)
         active={'O que vamos fazer hoje?':'Visão geral','Empresas':'Empresas','Novo trabalho':'Novo trabalho','Trabalhos realizados':'Histórico de trabalhos','Seu trabalho':'Histórico de trabalhos','Configurações':'Configurações','Revisão e acervo':'Revisão e acervo'}.get(title,'')
+        self.active_page=active
         for b in self.nav:
             b.setProperty('active',b.text()==active);b.style().unpolish(b);b.style().polish(b)
         self.content.addWidget(label(title,'heading'));self.content.addWidget(label(subtitle,'sub',True))
@@ -228,7 +242,7 @@ class Window(QMainWindow):
     def company_changed(self):self.cid=self.company_combo.currentData();self.home()
     def home(self):
         self.page_start('O que vamos fazer hoje?','Escolha uma empresa e o trabalho desejado. A complexidade fica por conta do Portal.')
-        if not (self.ai_models or self.s.configured_ai_summary()['has_any']):
+        if not self.ai_checking and not (self.ai_models or self.s.configured_ai_summary()['has_cloud']):
             self.content.addWidget(self._ai_setup_banner())
         hero,hl=card();hero.setObjectName('hero');hero_row=QHBoxLayout();textcol=QVBoxLayout()
         current=next((c for c in self.s.companies() if c['id']==self.cid),None)
@@ -380,11 +394,13 @@ class Window(QMainWindow):
         w,l=card()
         company_site=(current_company.get('website') or '').strip()
         default_research=should_default_research(objective,company_site,self.prompt.toPlainText())
-        self.use_ai=QCheckBox('Autorizar IA a ler os materiais e redigir rascunhos');self.use_ai.setChecked(has_any_ai)
+        self.use_ai=QCheckBox('Autorizar IA a ler os materiais e redigir rascunhos');self.use_ai.setChecked(has_local_ai)
         self.research=QCheckBox('Consultar fontes oficiais (MTE / NRs) e site institucional');self.research.setChecked(default_research)
         self.website=QLineEdit(company_site);self.website.setPlaceholderText('https://site-da-empresa.com.br/ (opcional)')
         self.auto_plan=QCheckBox('Planejar automaticamente todas as etapas pertinentes (multiagente)');self.auto_plan.setChecked(True)
-        self.cloud=QCheckBox('Autorizar nuvem para este pedido e contexto público (pode ter custo)');self.cloud.setChecked(bool(not has_local_ai and has_cloud_ai))
+        self.cloud=QCheckBox('Autorizar envio deste pedido e contexto público à nuvem (pode ter custo)')
+        self.cloud.setVisible(has_cloud_ai)
+        self.cloud.toggled.connect(lambda checked:self.use_ai.setChecked(True) if checked else None)
         self.procedure=QCheckBox('Incluir procedimento personalizado (IA e documentos)')
         self.form=QCheckBox('Criar formulário preenchível (IA)')
 
@@ -392,7 +408,10 @@ class Window(QMainWindow):
         def update_summary(*_):
             tags=[]
             if self.use_ai.isChecked():
-                tags.append('IA ativa ('+('nuvem' if self.cloud.isChecked() and not has_local_ai else 'local' if has_local_ai else 'configurada')+')')
+                if has_local_ai:
+                    tags.append('IA local ativa')
+                if self.cloud.isChecked():
+                    tags.append('Nuvem autorizada para este trabalho')
             else:
                 tags.append('Modo sem IA (análise determinística)')
             if self.research.isChecked():tags.append('Pesquisa normativa/web ativa')
@@ -413,6 +432,7 @@ class Window(QMainWindow):
         adv_header.addStretch()
         l.addLayout(adv_header)
         l.addWidget(self.config_summary)
+        l.addWidget(self.cloud)
 
         self.advanced_panel=QWidget()
         ap=QVBoxLayout(self.advanced_panel);ap.setContentsMargins(6,8,6,4);ap.setSpacing(8)
@@ -421,7 +441,6 @@ class Window(QMainWindow):
         ap.addWidget(label('Site institucional para pesquisa pública','sub'))
         ap.addWidget(self.website)
         ap.addWidget(self.auto_plan)
-        ap.addWidget(self.cloud)
         if objective=='seguranca':
             ap.addWidget(button('Informar atividades e condições conhecidas',self.facts_dialog))
         if objective in ('qualidade','dados'):
@@ -554,7 +573,7 @@ class Window(QMainWindow):
         bb.accepted.connect(accept);bb.rejected.connect(d.reject);d.exec()
     def submit(self):
         cid=self.cid;obj=self.objective;prompt=self.prompt.toPlainText();ids=self.selected_docs();ai=self.use_ai.isChecked();metric=dict(self.metric_config);form=obj=='dados' and self.form.isChecked();proc=obj in ('qualidade','dados') and self.procedure.isChecked();research=self.research.isChecked();facts=dict(self.facts);website=self.website.text().strip();auto=self.auto_plan.isChecked();cloud=self.cloud.isChecked()
-        if (form or proc or obj=='treinamento') and not ai:QMessageBox.warning(self,'Portal SGI','Autorize a IA local para gerar este material.');return
+        if (form or proc or obj=='treinamento') and not ai:QMessageBox.warning(self,'Portal SGI','Ative a IA para gerar este material.');return
         self.submit_button.setEnabled(False)
         submit_button=self.submit_button
         def fail(msg):
@@ -573,15 +592,25 @@ class Window(QMainWindow):
         for v in (self.jobtitle,self.jobstate,self.progress,self.steps,self.error,self.warnings_label):l.addWidget(v)
         row=QHBoxLayout()
         self.resume_btn=button('Retomar',lambda:self.async_run(lambda:self.s.resume(cid,jid),lambda _:self.refresh_job(),'Retomando...'))
+        self.pause_btn=button('Pausar',lambda:self.stop_job(cid,jid))
+        self.cancel_job_btn=button('Cancelar trabalho',lambda:self.stop_job(cid,jid,cancel=True))
         self.open_folder_btn=button('Abrir pasta de entregáveis',lambda:self.open_deliverables_folder(cid,jid),True)
         self.export_btn=button('Exportar ZIP',lambda:self.export_job(cid,jid))
         row.addWidget(self.resume_btn)
+        row.addWidget(self.pause_btn)
+        row.addWidget(self.cancel_job_btn)
         row.addWidget(button('Incorporar curso/formulário',lambda:self.incorporate_dialog(cid,jid)))
         row.addStretch()
         row.addWidget(self.open_folder_btn)
         row.addWidget(self.export_btn)
         l.addLayout(row);self.content.addWidget(w)
         w,l=card();l.addWidget(label('Resultados para revisão','cardtitle'));self.results=QPlainTextEdit();self.results.setReadOnly(True);self.results.setMinimumHeight(260);l.addWidget(self.results);self.content.addWidget(w);self.content.addStretch();self.last_render=None;self.refresh_job()
+    def stop_job(self, cid, jid, *, cancel=False):
+        if cancel and QMessageBox.question(self,'Cancelar trabalho',
+            'Cancelar as etapas pendentes? Os resultados já concluídos continuarão no histórico.') != QMessageBox.Yes:
+            return
+        self.async_run(lambda:self.s.stop_job(cid,jid,cancel=cancel),lambda _:self.refresh_job(),
+                       'Cancelando trabalho...' if cancel else 'Pausando trabalho...')
     def refresh_job(self):
         if not self.current_job:return
         cid,jid=self.current_job;j=next((j for j in self.s.jobs(cid) if j['id']==jid),None)
@@ -608,7 +637,7 @@ class Window(QMainWindow):
                 stage_label=TOOLS.get(step_name,str(step_name))
                 prog_detail.append(stage_label)
             if prog.get('provider'):
-                prog_detail.append('Provedor: '+str(prog['provider']))
+                prog_detail.append('IA: '+str(prog['provider']))
             if prog.get('message'):prog_detail.append(str(prog['message']))
             elif prog.get('detail'):prog_detail.append(str(prog['detail']))
             cur_u=prog.get('current',prog.get('unit'))
@@ -659,6 +688,8 @@ class Window(QMainWindow):
             self.warnings_label.clear()
             self.warnings_label.setVisible(False)
         self.resume_btn.setEnabled(j['status'] in ('pausado','aguardando aprovação','em andamento'))
+        self.pause_btn.setVisible(j['status'] in ('na fila','executando'))
+        self.cancel_job_btn.setVisible(j['status'] in ('na fila','executando','pausado','aguardando aprovação','em andamento'))
         has_results=bool(j['results'])
         self.export_btn.setEnabled(has_results)
         self.open_folder_btn.setEnabled(has_results)
@@ -667,6 +698,7 @@ class Window(QMainWindow):
             header=r.get('label') or TOOLS.get(r.get('tool',''),r.get('tool','Resultado'))
             if r.get('review_state'):header+=f"  [{r['review_state']}]"
             parts=[header,readable(r.get('data',{}))[:20000]]
+            if r.get('models_used'):parts.insert(1,'IA utilizada: '+', '.join(r['models_used']))
             if r.get('planning_notes'):parts.append('NOTAS: '+'; '.join(str(x) for x in r['planning_notes']))
             if r.get('quality_warnings'):parts.append('ALERTAS DE QUALIDADE: '+'; '.join(str(x) for x in r['quality_warnings']))
             blocks.append('\n'.join(parts))
@@ -697,28 +729,46 @@ class Window(QMainWindow):
         d=ai_setup_wizard(self,initial_tab=initial_tab)
         d.exec()
         summary=self.s.configured_ai_summary()
-        self.ai_ready(summary['local'] or self.ai_models)
-        if self.current_job is None:
+        self.ai_ready(summary.get('local',self.ai_models))
+        if self.current_job is None and self.active_page!='Configurações':
             self.settings()
     def settings(self):
         self.page_start('Configurações','O Portal funciona no perfil Windows atual, sem senha e sem servidor web.')
         summary=self.s.configured_ai_summary()
         w,l=card();l.addWidget(label('Inteligência Artificial (Local e Nuvem)','cardtitle'))
-        local_txt=', '.join(summary['local'] or self.ai_models) or 'Nenhum modelo local detectado'
+        local_models=self.ai_models or summary.get('local',[])
+        local_txt=', '.join(local_models) or ('Verificando modelos' if self.ai_checking else 'Nenhum modelo local disponível')
+        if local_models:
+            mode_label='Fixo: '+summary['preferred_model'] if summary.get('local_mode')=='pinned' and summary.get('preferred_model') else 'Automático por tarefa'
+            local_txt=f'{local_txt} ({mode_label})'
         cloud_txt=', '.join(summary['cloud']) or 'Nenhum provedor em nuvem configurado'
         l.addWidget(label('IA local (Ollama): '+local_txt,'sub',True))
         l.addWidget(label('IA em nuvem: '+cloud_txt,'sub',True))
         row=QHBoxLayout()
         row.addWidget(button('Assistente de configuração de IA',lambda:self.open_ai_wizard(0),True))
-        row.addWidget(button('Detectar IA instalada',lambda:self.async_run(self.s.discover_ai,lambda x:(self.ai_ready(x),self.settings()),'Detectando IA...')))
+        row.addWidget(button('Detectar IA instalada',lambda:self.async_run(self.s.discover_ai,lambda x:(self.ai_ready(x),None if self.active_page=='Configurações' else self.settings()),'Detectando IA...')))
         row.addWidget(button('Configurar provedor em nuvem',lambda:self.open_ai_wizard(1)))
         l.addLayout(row)
         l.addWidget(label('A IA local é gratuita e privada. Provedores em nuvem são opcionais e nunca recebem documentos marcados como "local".','sub',True))
         self.content.addWidget(w)
-        w,l=card();l.addWidget(label('Seus dados','cardtitle'));l.addWidget(label(str(self.s.folder),'sub',True));l.addWidget(button('Abrir pasta de dados',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.s.folder)))));l.addWidget(button('Criar backup',self.backup));self.content.addWidget(w);self.content.addStretch()
+        w,l=card();l.addWidget(label('Seus dados','cardtitle'));l.addWidget(label(str(self.s.folder),'sub',True));l.addWidget(button('Abrir pasta de dados',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.s.folder)))));l.addWidget(button('Criar backup',self.backup));l.addWidget(button('Restaurar backup em nova pasta',self.restore_backup));self.content.addWidget(w);self.content.addStretch()
     def backup(self):
         p,_=QFileDialog.getSaveFileName(self,'Salvar backup',str(Path.home()/'Documents'/'Portal-SGI-backup.zip'),'Arquivo ZIP (*.zip)')
         if p:self.async_run(lambda:self.s.backup(p),lambda _:self.status.setText('Backup salvo.'),'Criando backup...')
+    def restore_backup(self):
+        from datetime import datetime
+        archive,_=QFileDialog.getOpenFileName(self,'Escolher backup',str(Path.home()/'Documents'),'Arquivo ZIP (*.zip)')
+        if not archive:return
+        parent=QFileDialog.getExistingDirectory(self,'Escolher onde salvar a base restaurada',str(Path.home()/'Documents'))
+        if not parent:return
+        target=Path(parent)/('Portal-SGI-restaurado-'+datetime.now().strftime('%Y%m%d-%H%M%S'))
+        def done(folder):
+            answer=QMessageBox.question(self,'Backup restaurado',f'Base restaurada em {folder}. Abrir em outra janela?')
+            if answer==QMessageBox.Yes:
+                args=[] if getattr(sys,'frozen',False) else [str(Path(__file__).resolve())]
+                started,_=QProcess.startDetached(sys.executable,[*args,'--data-dir',str(folder)])
+                if not started:QMessageBox.warning(self,'Portal SGI','A base foi restaurada. A nova janela não pôde ser aberta.')
+        self.async_run(lambda:self.s.restore_backup_copy(archive,target),done,'Restaurando backup...')
     def closeEvent(self,event):
         if self.pending or any(j['status'] in ('na fila','executando') for j in self.s.jobs()):
             QMessageBox.information(self,'Trabalho em andamento','Aguarde o término do processamento antes de fechar.');event.ignore();return

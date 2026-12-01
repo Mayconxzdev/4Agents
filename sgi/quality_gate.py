@@ -6,36 +6,68 @@ from __future__ import annotations
 import re, json, difflib
 from .evidence import normalize
 
+_PORTARIA_ORG = r'(?:(?:CONJUNTA|INTERMINISTERIAL)\s+)?(?:(?:GM/)?(?:MTE|SEPRT|MTP|SIT|MTB|DSST|STRAB|MTE/MS|MS/MTE))'
+_EXTENDED_DATE = (
+    r'(?:[:/]\s*(?:19|20)\d{2}'
+    r'|\s*,?\s*de\s+\d{1,2}(?:º|°)?\s+de\s+[a-zçãéíóú]+\s+de\s+(?:19|20)\d{2}'
+    r'|\s*,?\s*de\s+\d{1,2}/\d{1,2}/(?:19|20)\d{2}'
+    r'|\s*,?\s*de\s+(?:19|20)\d{2})'
+)
+
 VERSIONED = re.compile(
     r'\b(?:'
-    r'(?:ABNT\s+NBR\s+)?ISO(?:/IEC)?\s*\d{4,6}'
-    r'|ABNT\s+NBR\s+\d{4,6}'
-    r'|(?:PORTARIA\s+)?INMETRO\s*(?:N[º°O.]\s*)?\d{1,5}'
-    r'|PORTARIA\s+(?:MTE|SEPRT|MTP|SIT)\s*(?:N[º°O.]\s*)?\d{1,5}'
-    r'|NR\s*[-–]?\s*\d{1,2}'
-    r')\s*[:/]\s*(?:19|20)\d{2}\b',
+    r'(?:ABNT\s+)?(?:NBR\s+)?ISO(?:/(?:IEC|PAS|TS|TR))?\s*\d{4,6}\s*[:/]\s*(?:19|20)\d{2}'
+    r'|(?:ABNT\s+)?NBR\s+\d{4,6}\s*[:/]\s*(?:19|20)\d{2}'
+    r'|IEC\s+\d{4,6}\s*[:/]\s*(?:19|20)\d{2}'
+    r'|(?:PORTARIA\s+)?INMETRO\s*(?:N[º°O.]\s*)?\d[\d.]*\s*[:/]\s*(?:19|20)\d{2}'
+    r'|PORTARIA\s+' + _PORTARIA_ORG + r'\s*(?:N[º°O.]\s*)?\d[\d.]*\s*' + _EXTENDED_DATE +
+    r'|NR\s*[-–]?\s*\d{1,2}\s*[:/]\s*(?:19|20)\d{2}'
+    r')\b',
     re.I,
 )
 
 UNVERSIONED = re.compile(
     r'\b(?:'
-    r'(?:ABNT\s+NBR\s+)?ISO(?:/IEC)?\s*\d{4,6}'
-    r'|ABNT\s+NBR\s+\d{4,6}'
-    r'|(?:PORTARIA\s+)?INMETRO\s*(?:N[º°O.]\s*)?\d{1,5}'
-    r'|PORTARIA\s+(?:MTE|SEPRT|MTP|SIT)\s*(?:N[º°O.]\s*)?\d{1,5}'
+    r'(?:ABNT\s+)?(?:NBR\s+)?ISO(?:/(?:IEC|PAS|TS|TR))?\s*\d{4,6}'
+    r'|(?:ABNT\s+)?NBR\s+\d{4,6}'
+    r'|IEC\s+\d{4,6}'
+    r'|(?:PORTARIA\s+)?INMETRO\s*(?:N[º°O.]\s*)?\d[\d.]*'
+    r'|PORTARIA\s+' + _PORTARIA_ORG + r'\s*(?:N[º°O.]\s*)?\d[\d.]*'
     r'|NR\s*[-–]?\s*\d{1,2}'
-    r')\b(?!\s*[:/]\s*(?:19|20)\d{2}\b)',
+    r')\b(?!\s*' + _EXTENDED_DATE + r'\b)',
     re.I,
 )
 
 _PLAN_TIME_RE = re.compile(r'plano\s+de\s+tempo\s*:\s*(\d+(?:[.,]\d+)?)\s*min', re.I)
 _FIRST_LINE_MIN_RE = re.compile(r'\b(\d+(?:[.,]\d+)?)\s*(?:min|minutos)\b', re.I)
+_TRAILING_DATE_RE = re.compile(
+    r'(?:\s*[:/]\s*((?:19|20)\d{2})'
+    r'|\s*,?\s*de\s+\d{1,2}[oº°]?\s+de\s+[a-z]+\s+de\s+((?:19|20)\d{2})'
+    r'|\s*,?\s*de\s+\d{1,2}/\d{1,2}/((?:19|20)\d{2})'
+    r'|\s*,?\s*de\s+((?:19|20)\d{2}))\s*$',
+    re.I,
+)
+
+
+def _strip_common_norm_tokens(cleaned: str) -> str:
+    cleaned = re.sub(r'\bportaria\b', '', cleaned)
+    cleaned = re.sub(r'\b(?:conjunta|interministerial)\b', '', cleaned)
+    cleaned = re.sub(r'\babnt\b', '', cleaned)
+    if re.search(r'\biso\b', cleaned):
+        cleaned = re.sub(r'\bnbr\b', '', cleaned)
+    cleaned = re.sub(r'\bn[oº°.]?\b', '', cleaned)
+    return cleaned
 
 
 def key(value: str) -> str:
-    cleaned = normalize(value).replace('portaria', '').replace('abnt nbr', '')
-    cleaned = re.sub(r'\bn[oº°.]?\b', '', cleaned)
-    raw = re.sub(r'[^a-z0-9]', '', cleaned)
+    cleaned = normalize(value)
+    year = ''
+    m_date = _TRAILING_DATE_RE.search(cleaned)
+    if m_date:
+        year = next((g for g in m_date.groups() if g), '')
+        cleaned = cleaned[:m_date.start()]
+    cleaned = _strip_common_norm_tokens(cleaned)
+    raw = re.sub(r'[^a-z0-9]', '', cleaned) + year
     m = re.fullmatch(r'nr0*(\d+)((?:19|20)\d{2})?', raw)
     if m:
         return f"nr{int(m.group(1))}{m.group(2) or ''}"
@@ -43,11 +75,9 @@ def key(value: str) -> str:
 
 
 def _base_key(value: str) -> str:
-    without_year = re.sub(r'\s*[:/]\s*(?:19|20)\d{2}\b', '', value)
-    cleaned = normalize(without_year)
-    cleaned = re.sub(r'\babnt\s+nbr\b', '', cleaned)
-    cleaned = re.sub(r'\bportaria\b', '', cleaned)
-    cleaned = re.sub(r'\bn[oº°.]?\b', '', cleaned)
+    cleaned = normalize(value)
+    cleaned = _TRAILING_DATE_RE.sub('', cleaned)
+    cleaned = _strip_common_norm_tokens(cleaned)
     raw = re.sub(r'[^a-z0-9]', '', cleaned)
     m = re.fullmatch(r'nr0*(\d+)', raw)
     if m:
@@ -59,12 +89,31 @@ def _corpus_text(sources, authorized='') -> str:
     parts = []
     for s in sources or []:
         if isinstance(s, dict):
-            parts.append(str(s.get('text', '')))
-            if s.get('title'):
-                parts.append(str(s.get('title', '')))
+            for field in (
+                'text',
+                'title',
+                'latest_portaria',
+                'official_version',
+                'updated_at',
+                'edition',
+                'reference',
+                'code',
+                'nr_code',
+                'notes',
+            ):
+                val = s.get(field)
+                if val:
+                    parts.append(str(val))
+            for lnk in s.get('candidate_text_links') or []:
+                if isinstance(lnk, dict) and lnk.get('title'):
+                    parts.append(str(lnk['title']))
         else:
             parts.append(str(s))
-    if authorized:
+    if isinstance(authorized, (list, tuple)):
+        parts.extend(json.dumps(x, ensure_ascii=False) if isinstance(x, dict) else str(x) for x in authorized if x)
+    elif isinstance(authorized, dict):
+        parts.append(json.dumps(authorized, ensure_ascii=False))
+    elif authorized:
         parts.append(str(authorized))
     return '\n'.join(parts)
 

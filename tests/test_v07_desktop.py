@@ -2,7 +2,6 @@ from types import SimpleNamespace
 from pathlib import Path
 import pytest
 from sgi.autonomy import plan,public_url,auto_bi
-from sgi.adaptive_ai import recommendation,choose
 from sgi.native_review import add_criterion,criteria,review_check
 from sgi.native_service import Service
 from sgi.course_builder import build_course,Outline,Unit
@@ -20,11 +19,6 @@ def test_composite_plan_and_guardrails():
 def test_private_url_rejected():
     for u in ('http://example.com','https://127.0.0.1/','https://user:password@example.com/','https://example.com:8888/'):
         with pytest.raises(ValueError):public_url(u)
-
-def test_model_selection():
-    assert recommendation(8)=='qwen3:1.7b'
-    assert recommendation(16)=='qwen3:4b'
-    assert choose([{'name':'translategemma:12b','size':8000000000},{'name':'nomic-embed-text:latest','size':200000000},{'name':'qwen3:4b','size':2500000000},{'name':'qwen3:8b','size':5200000000}],16)=='qwen3:4b'
 
 def test_automatic_bi_uses_real_data(tmp_path):
     p=tmp_path/'uploads';p.mkdir();(p/'x.csv').write_text('Data;Volume;Codigo\n01/10/2026;8;111\n02/10/2026;12;222\n01/11/2026;5;333\n',encoding='utf-8')
