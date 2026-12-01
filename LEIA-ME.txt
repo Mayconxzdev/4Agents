@@ -10,6 +10,9 @@ Na aba de nuvem, consulte o catálogo com a sua chave, escolha o modelo e valide
 A autorização de nuvem é feita em cada trabalho. Considere os custos do provedor.
 
 Selecione ou cadastre a empresa, anexe as fontes autorizadas e descreva o trabalho.
+Escolha o modo em Novo trabalho antes de anexar digitalizações.
+O modo Local pode usar OCR sem geração de texto. O modo Offline usa fontes digitais locais.
+Para compor um curso a partir de material autorizado, consulte Modelos\MODELO_PLANO_DIDATICO_SGI.txt.
 Acompanhe o andamento no Histórico de trabalhos e confira os arquivos em Revisão e acervo.
 Revise os materiais e confirme as evidências antes de utilizá-los em um atendimento.
 

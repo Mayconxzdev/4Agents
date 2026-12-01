@@ -1,6 +1,6 @@
 ; Instalador Windows para o Portal SGI
 #define MyAppName "Portal SGI"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "Portal SGI"
 #define MyAppExeName "PortalSGI.exe"
 
@@ -31,6 +31,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\.release\PortalSGI\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LEIA-ME.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\docs\MODELO_PLANO_DIDATICO_SGI.txt"; DestDir: "{app}\Modelos"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

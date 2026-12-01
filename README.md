@@ -16,6 +16,23 @@ O catálogo da nuvem vem do provedor. A escolha do modelo e a autorização de e
 
 Cadastre a empresa, escolha os anexos que você pode usar e descreva as entregas. Um pedido pode reunir diagnóstico, auditoria, investigação de NRs, indicadores, procedimento, formulário e curso. A fila encadeia os resultados, permite pausar e retomar e preserva as unidades já produzidas de um curso longo. O histórico mostra as etapas e dá acesso ao ZIP e aos materiais editáveis.
 
+Em **Novo trabalho**, escolha o modo antes de anexar documentos. **Local, sem IA generativa** é o padrão e pode ler digitalizações com OCR local. **Offline, sem IA nem OCR** usa texto digital e planilhas, sem consultar fontes públicas para o trabalho. Os modos com IA aparecem quando há modelo disponível. O modo externo exige confirmação de envio por trabalho.
+
+Para compor um curso sem IA, anexe um plano didático autorizado no formato do [modelo editável](docs/MODELO_PLANO_DIDATICO_SGI.txt), disponível também na pasta `Modelos` da instalação. O Portal reúne o conteúdo, as atividades, o gabarito e os tempos fornecidos. A avaliação da profundidade e a duração real são decisões de revisão.
+
+Em **Opções avançadas → Carregar insumos estruturados (JSON)** é possível fornecer definições existentes de formulário, processo, procedimento e 5W2H. Um formulário com dois campos pode usar este formato:
+
+```json
+{
+  "formulario": {
+    "title": "Registro de verificação",
+    "schema_lines": "Identificação | text | obrigatório\nResultado | choice | obrigatório | Conforme;Revisar"
+  }
+}
+```
+
+O Portal inclui no trabalho os entregáveis definidos no arquivo. Quando faltam insumos, o histórico mostra a pendência e a fila pode produzir os resultados independentes. O ZIP contém os materiais gerados e o estado da pendência.
+
 Verifique as fontes e revise os rascunhos antes de usá-los. Cadastre critérios ISO somente quando houver autorização para o conteúdo. A triagem de NRs e os materiais gerados exigem revisão profissional. A qualidade visual, técnica e pedagógica faz parte do aceite.
 
 **Configurações → Restaurar backup em nova pasta** valida o banco e os anexos antes de abrir uma cópia. Use a própria interface para testar a restauração do backup em uma base separada.
@@ -31,6 +48,8 @@ Execute no Windows com as dependências de desenvolvimento. A versão web é man
 ```
 
 O instalador envolve Inno Setup. A captura de conteúdo dinâmico usa Playwright e um navegador compatível já instalado. A aplicação continua extraindo HTML quando o navegador estiver indisponível.
+
+Após compilar, `scripts/inventariar_distribuicao.ps1` registra os hashes da distribuição e do instalador. Aponte `-PythonPath` para o ambiente de compilação e `-CycloneDxPath` para o executável do CycloneDX Python instalado separadamente. Passe a localização do instalador e a pasta de evidências com `-InstallerPath` e `-OutputDirectory`. O SBOM descreve o ambiente Python de compilação. O inventário de arquivos complementa o SBOM com os binários realmente empacotados.
 
 Para repetir um atendimento com Ollama, fontes públicas e base isolada:
 
