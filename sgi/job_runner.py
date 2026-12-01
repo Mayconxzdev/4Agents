@@ -9,7 +9,8 @@ from threading import Thread, Event as ThreadEvent
 from uuid import uuid4
 from sqlalchemy import select,text
 from .models import ConsultationJob, Company, Event
-from .consultation import AI_TOOLS, run_tool
+from .consultation import AI_TOOLS, TOOLS, run_tool
+from .goals import InputRequired
 
 class JobConflict(ValueError): pass
 
@@ -68,7 +69,8 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False):
         model = (result.get('model') or {}).get('model', '')
         job.progress={'step_index':job.cursor,'total_steps':total_steps,'tool':tool,'stage':'concluido','percent':100,'provider':str(model)}
         job.status='aguardando revisão' if job.cursor==len(job.steps) else ('na fila' if queued else 'em andamento')
-        db.add(Event(company_id=cid,user_id=actor,action='executar',entity='trabalho',entity_id=jid,details=tool));db.commit()
+        action = 'registrar pendência' if result.get('review_state') == 'pendente de insumo' else 'executar'
+        db.add(Event(company_id=cid,user_id=actor,action=action,entity='trabalho',entity_id=jid,details=tool));db.commit()
     try:
         if tool in AI_TOOLS or tool in ('pesquisa','pesquisa_empresa','perfil_dados','bi_auto','normas_fontes','sintese_executiva'):
             # Read-only computation: don't hold a SQLite write lock over the model request.
@@ -77,7 +79,13 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False):
                 if job.run_token!=token: raise JobConflict('Execução cancelada')
                 callbacks={'is_cancelled':is_cancelled,'on_progress':on_progress}
                 if tool=='curso':callbacks['save_course_checkpoint']=save_course_checkpoint
-                result=run_tool(db,db.get(Company,cid),job,tool,folder,**callbacks)
+                try:
+                    result=run_tool(db,db.get(Company,cid),job,tool,folder,**callbacks)
+                except InputRequired as exc:
+                    result = {
+                        'tool': tool, 'label': TOOLS[tool], 'data': {'Pendência': str(exc)},
+                        'review_state': 'pendente de insumo', 'quality_warnings': [str(exc)],
+                    }
             with factory() as db:
                 lock(db);job=find(db,cid,jid);finish(db,job,result)
         else:

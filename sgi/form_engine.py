@@ -106,6 +106,46 @@ def validate_response(schema,raw,resolve_document):
     return values
 
 
+def order_generated_fields(fields: list[dict]) -> list[dict]:
+    """Compile positional dependencies in draft fields without changing their meaning."""
+    if not 1 <= len(fields) <= 50:
+        raise ValueError('Defina de 1 a 50 campos')
+
+    original = {f'f_{n}': field for n, field in enumerate(fields, 1)}
+    active = set()
+    positions = {}
+    ordered = []
+
+    def place(key):
+        if key in positions:
+            return
+        if key in active:
+            raise ValueError(f'Campo {key}: condição circular ou autorreferente')
+        active.add(key)
+        field = dict(original[key])
+        options = field.get('options') or []
+        if field['type'] == 'yesno' and len(options) == 2 and {option.casefold() for option in options} == {'sim', 'não'}:
+            field['options'] = []
+        condition = field.get('condition')
+        if condition:
+            dependency = condition['field']
+            if dependency not in original:
+                raise ValueError(f'Campo {key}: condição referencia o campo inexistente {dependency}')
+            place(dependency)
+            equals = condition['equals']
+            if original[dependency]['type'] == 'yesno':
+                equals = equals.casefold()
+            field['condition'] = {'field': positions[dependency], 'equals': equals}
+        ordered.append(field)
+        positions[key] = f'f_{len(ordered)}'
+        active.remove(key)
+
+    for key in original:
+        place(key)
+    validate_schema(ordered)
+    return ordered
+
+
 def _safe_cell_text(val):
     if val is None:
         return ''

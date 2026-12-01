@@ -24,15 +24,15 @@ TOOLS = {
     'pesquisa': 'Capturar fontes oficiais públicas (MTE)',
     'matriz': 'Matriz de critérios autorizados e evidências',
     'analise': 'Análise inteligente de critérios e evidências (IA local)',
-    'processos': 'Mapeamento de processos e riscos (IA)',
+    'processos': 'Mapeamento de processos e riscos',
     'diagnostico': 'Diagnóstico documental e plano de investigação',
     'nrs': 'Matriz preliminar de investigação das NRs',
     'auditoria': 'Criar plano de auditoria e checklist de evidências',
-    'nc_5w2h': 'Não conformidades e plano de ação 5W2H (IA)',
-    'procedimento': 'Redigir procedimento personalizado (IA)',
+    'nc_5w2h': 'Não conformidades e plano de ação 5W2H',
+    'procedimento': 'Redigir procedimento personalizado',
     'indicadores': 'Calcular indicador a partir de CSV/XLSX',
-    'formulario': 'Criar formulário executável (IA)',
-    'curso': 'Desenvolver curso e materiais (IA)',
+    'formulario': 'Criar formulário preenchível',
+    'curso': 'Desenvolver curso e materiais',
     'revisoes': 'Comparar duas revisões documentais',
     'sintese_executiva': 'Síntese executiva consolidada dos agentes',
 }
@@ -145,21 +145,27 @@ class ProcessDraft(Strict):
 
 
 class Condition(Strict):
-    field: str = Field(pattern=r'^f_[1-9][0-9]*$')
-    equals: str = Field(min_length=1, max_length=100)
+    field: str = Field(
+        pattern=r'^f_[1-9][0-9]*$',
+        description='Identificador posicional f_N de um campo anterior do tipo yesno ou choice.',
+    )
+    equals: str = Field(min_length=1, max_length=100, description='Uma opção exata do campo anterior, incluindo sim ou não para yesno.')
 
 
 class FormField(Strict):
     label: str = Field(min_length=2, max_length=90)
     type: Literal['text', 'textarea', 'number', 'date', 'yesno', 'choice', 'document']
     required: bool
-    options: list[str] = Field(default_factory=list, max_length=30)
-    condition: Condition | None = None
+    options: list[str] = Field(default_factory=list, max_length=30, description='Use opções apenas para choice. No tipo yesno, sim e não são implícitos.')
+    condition: Condition | None = Field(
+        default=None,
+        description='Use null para um campo sempre visível. Uma condição só pode apontar para outra pergunta anterior.',
+    )
 
 
 class FormDraft(Strict):
     title: str = Field(min_length=5, max_length=150)
-    fields: list[FormField] = Field(min_length=2, max_length=50)
+    fields: list[FormField] = Field(min_length=1, max_length=50)
     uncertainties: list[str] = Field(max_length=20)
 
 
@@ -409,12 +415,12 @@ def _prompt_sources(documents, research, query, *, max_sources=12):
             for source in private + public[:max_sources - len(private)]]
 
 
-def select_sources(db, docs, query, semantic_model=None, *, query_focus=''):
+def select_sources(db, docs, query, semantic_model=None, *, query_focus='', excluded_methods=(), required_ids=()):
     """Bounded retrieval, balanced across selected documents and parametrized by tool query_focus."""
     base_words = _query_terms(query)
     focus_words = _query_terms(query_focus)
     effective_query = f'{query_focus} {query}'.strip() if query_focus else (query or '')
-    candidates = []
+    candidates, requested = [], []
     for doc in docs:
         records = db.scalars(
             select(DocumentPassage)
@@ -428,9 +434,18 @@ def select_sources(db, docs, query, semantic_model=None, *, query_focus=''):
             base_hits = sum(w in body for w in base_words)
             return -(focus_hits * 2 + base_hits)
 
+        if excluded_methods:
+            records = [
+                p for p in records
+                if not p.location.endswith(excluded_methods)
+            ]
         scored = sorted(records, key=score_passage)
-        for p in scored[:max(1, (60 if semantic_model else 30) // max(1, len(docs)))]:
-            candidates.append({
+        limit = max(1, (60 if semantic_model else 30) // max(1, len(docs)))
+        for index, p in enumerate(scored):
+            target = requested if p.id in required_ids else candidates if index < limit else None
+            if target is None:
+                continue
+            target.append({
                 'id': p.id,
                 'document_id': doc.id,
                 'title': doc.title,
@@ -452,7 +467,7 @@ def select_sources(db, docs, query, semantic_model=None, *, query_focus=''):
         ids = {source['id'] for source in chosen}
         chosen.extend(source for source in candidates if source['id'] not in ids)
         return chosen[:30]
-    return candidates[:30]
+    return requested + candidates[:30]
 
 
 # Independent, cautious semantic rules over explicitly declared or observed activity facts.
@@ -690,7 +705,9 @@ def build_job_context(job, tool: str) -> dict:
     if tool == 'sintese_executiva':
         allowed_upstream = None
     else:
-        allowed_upstream = set(TOOL_METADATA.get(tool, {}).get('consumes', []))
+        specs = (getattr(job, 'options', None) or {}).get('step_specs') or []
+        spec = next((entry for entry in specs if entry.get('tool') == tool), None)
+        allowed_upstream = set((spec or TOOL_METADATA.get(tool, {})).get('consumes', []))
 
     handoff = {}
     authorized_parts = []
@@ -703,7 +720,7 @@ def build_job_context(job, tool: str) -> dict:
             continue
         if allowed_upstream is not None and src_tool not in allowed_upstream:
             continue
-        if entry.get('review_state') != 'requer_correcao':
+        if entry.get('review_state') not in ('requer_correcao', 'pendente de insumo'):
             compact = _compact_step_result(src_tool, entry)
             if compact is not None:
                 handoff[src_tool] = compact
@@ -1030,16 +1047,55 @@ def _resolve_query_focus(opts: dict, tool: str, request_text: str) -> str:
 
 
 def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=None, save_course_checkpoint=None):
+    from .goals import ExecutionProfile, GoalSpec, InputRequired
+
     opts = {**job.options, '_data_dir': folder}
+    saved_goal = opts.get('goal_spec')
+    goal = GoalSpec.model_validate(saved_goal) if saved_goal is not None else None
+    execution_profile = goal.execution_profile if goal else None
+    symbolic = execution_profile == ExecutionProfile.SYMBOLIC
+    if goal:
+        if (goal.company_id != company.id or goal.company_id != job.company_id
+                or goal.request != job.request_text or goal.deliverables != job.steps
+                or [d.document_id for d in goal.documents] != opts.get('document_ids', [])):
+            raise ValueError('O objetivo salvo diverge do trabalho. Confira a restauração antes de retomar.')
+        if not execution_profile.allows_generation:
+            opts.update(providers=[], source_ai_authorized=False)
+        if not execution_profile.allows_external_ai or opts.get('structured_inputs'):
+            opts.update(allow_external=False, local_only=True)
+        if symbolic or not goal.public_research:
+            opts['research_as_source'] = False
+            if tool in ('pesquisa', 'pesquisa_empresa', 'normas_fontes'):
+                raise InputRequired('O trabalho está configurado para executar sem pesquisa pública.')
     if is_cancelled is not None:
         opts['_is_cancelled'] = is_cancelled
     if on_progress is not None:
         opts['_on_progress'] = on_progress
     docs = resolve_docs(db, company.id, opts.get('document_ids', []), folder, current=tool != 'revisoes')
+    if goal and any(
+        revision.sha256 != doc.sha256 or revision.revision != (doc.revision_index or 1)
+        for doc, revision in zip(docs, goal.documents, strict=True)
+    ):
+        raise ValueError('A revisão documental diverge do objetivo salvo.')
+    if goal and opts.get('allow_external') and any(doc.confidentiality != 'público' for doc in docs):
+        opts.update(allow_external=False, local_only=True)
     from .adaptive_ai import embedding_model
-    semantic_model = embedding_model(folder) if tool in AI_TOOLS and opts.get('source_ai_authorized') else None
+    structured = (opts.get('structured_inputs') or {}).get(tool)
+    semantic_model = embedding_model(folder) if tool in AI_TOOLS and opts.get('source_ai_authorized') and structured is None else None
     query_focus = _resolve_query_focus(opts, tool, job.request_text)
-    sources = select_sources(db, docs, job.request_text, semantic_model, query_focus=query_focus)
+    excluded_methods = ()
+    if symbolic:
+        excluded_methods = ('(OCR, conferir)', '(visão local, conferir)')
+    elif execution_profile == ExecutionProfile.SPECIALIZED:
+        excluded_methods = ('(visão local, conferir)',)
+    required_ids = set()
+    if isinstance(structured, dict):
+        for key in ('processes', 'findings', 'sections'):
+            for row in structured.get(key) or []:
+                if isinstance(row, dict) and isinstance(row.get('source_ids'), list):
+                    required_ids.update(sid for sid in row['source_ids'] if type(sid) is int)
+    sources = select_sources(db, docs, job.request_text, semantic_model, query_focus=query_focus,
+                             excluded_methods=excluded_methods, required_ids=required_ids)
     job_ctx = build_job_context(job, tool)
 
     research_sources = []
@@ -1066,7 +1122,7 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
                         'confidentiality': 'público',
                         'source_url': capture['url'],
                     })
-    if tool in AI_TOOLS and opts.get('native_context'):
+    if tool in AI_TOOLS and opts.get('native_context') and structured is None:
         sources = _prompt_sources(sources, research_sources, f'{query_focus} {job.request_text}')
     elif research_sources:
         sources = _prompt_sources(sources, research_sources, f'{query_focus} {job.request_text}', max_sources=30)
@@ -1079,6 +1135,26 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         'context_used': job_ctx['upstream_tools'],
         'disclaimer': 'Rascunho de apoio; requer revisão profissional. Ausência de evidência não prova descumprimento.',
     }
+
+    if goal and tool in ('processos', 'procedimento', 'formulario', 'nc_5w2h') and (
+        structured is not None or not opts.get('source_ai_authorized')
+    ):
+        from .deterministic_work import MissingStructuredInput, compose_work
+
+        try:
+            base.update(compose_work(tool, structured, sources, company))
+        except MissingStructuredInput as exc:
+            raise InputRequired(str(exc)) from exc
+        return base
+    if goal and tool == 'curso' and not opts.get('source_ai_authorized'):
+        from .course_builder import CourseMaterialError, compose_course_from_documents
+
+        try:
+            data, lineage = compose_course_from_documents(job.request_text, docs, folder)
+        except CourseMaterialError as exc:
+            raise InputRequired(str(exc)) from exc
+        return {**base, 'data': data, 'sources': lineage, 'context_used': [],
+                'review_state': 'aguardando revisão', 'quality_warnings': []}
 
     if tool == 'normas_fontes':
         from .official_nr import investigate
@@ -1250,8 +1326,8 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         }
         gap_fn = getattr(nr_investigation, 'audit_nr_document_gaps', None)
         if callable(gap_fn):
-            doc_inputs = [(d.title, d.extracted_text or '') for d in docs] + [
-                (str(s.get('title', '')), str(s.get('text', ''))) for s in sources if not s.get('document_id')
+            doc_inputs = ([] if excluded_methods else [(d.title, d.extracted_text or '') for d in docs]) + [
+                (str(s.get('title', '')), str(s.get('text', ''))) for s in sources if excluded_methods or not s.get('document_id')
             ]
             gaps = _call_defensive(gap_fn, nr_rows, doc_inputs)
             if gaps is not None:
@@ -1428,7 +1504,15 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         instructions = {
             'procedimento': 'Redija objetivo, escopo, responsabilidades, sequência operacional, registros e critérios de revisão.',
             'curso': 'Desenvolva unidades com explicações, exemplos, exercícios e perguntas fundamentadas. Não declare habilitação ou certificação.',
-            'formulario': 'Crie campos preenchíveis e validações de coleta; não afirme que inspeção foi realizada.',
+            'formulario': (
+                'Crie campos preenchíveis para registrar os dados solicitados, sem preencher respostas nem afirmar '
+                'que uma inspeção foi realizada. Use condição somente quando a coleta exigir visibilidade condicional. '
+                'Comece com um campo sem condição. Numere mentalmente os campos na ordem do array: f_1, f_2 etc. '
+                'Posicione a pergunta de controle yesno ou choice antes de qualquer pergunta que dependa dela. '
+                'Use o identificador da pergunta de controle em condition.field e uma de suas opções exatas em '
+                'condition.equals (sim ou não para yesno). Nos demais campos, use condition nula. '
+                'Preencha options somente em campos choice.'
+            ),
             'processos': 'Para um diagnóstico empresarial amplo, mapeie 3 a 6 processos distintos quando houver base; não confunda temas com processos. Detalhe entradas, saídas, responsáveis hipotéticos, riscos e indicadores sugeridos. Declare as operações anunciadas no site como autodeclarações, nunca como processos internos verificados. Não invente certificados, edições/anos de normas (ex.: ISO 9001:2015) ausentes das fontes, equipamentos instalados ou resultados. Marque informações desconhecidas e hipóteses.',
         }[tool]
         context_parts = []
@@ -1443,8 +1527,10 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
 
         post_validate = None
         if tool == 'formulario':
-            from .form_engine import validate_schema
-            post_validate = lambda res: validate_schema(res['fields'])
+            from .form_engine import order_generated_fields
+
+            def post_validate(result):
+                result['fields'] = order_generated_fields(result['fields'])
 
         if tool == 'curso' and opts.get('native_context'):
             from .course_builder import build_course, hours_requested

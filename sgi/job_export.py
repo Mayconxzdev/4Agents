@@ -150,7 +150,7 @@ def export_job(job, company):
 
 
 def export_result(result, company, job_id):
-    if result['tool'] != 'procedimento':
+    if result['tool'] != 'procedimento' or result.get('review_state') == 'pendente de insumo':
         return export_job(
             SimpleNamespace(
                 id=job_id,
@@ -236,6 +236,7 @@ def export_bundle(job, company):
                     'pedido': job.request_text,
                     'estado': job.status,
                     'etapas': job.steps,
+                    'objetivo_estruturado': job.options.get('goal_spec'),
                     'resultados': job.results,
                 },
                 ensure_ascii=False,
@@ -252,7 +253,7 @@ def export_bundle(job, company):
                     )
 
             z.writestr(f'{prefix}/relatorio.docx', export_result(r, company, job.id))
-            if r['tool'] == 'curso':
+            if r['tool'] == 'curso' and r.get('review_state') != 'pendente de insumo':
                 course = course_from_result(company, r)
                 for filename, fmt in COURSE_BUNDLE_FORMATS.items():
                     raw, _ = course_package(course, company, fmt)

@@ -1,0 +1,66 @@
+{
+  "kind": "portal-sgi-course-v1",
+  "title": "Exemplo didático: conferência de versões de instruções internas",
+  "audience": "Pessoas que consultam e distribuem instruções internas",
+  "objectives": "Conferir a revisão da instrução antes de iniciar uma atividade, localizar indícios de divergência entre exemplares e registrar o encaminhamento sem criar uma aprovação informal.",
+  "prerequisites": "Saber localizar um arquivo na pasta de trabalho. Utilizar cópias de treino durante as atividades.",
+  "promotional_text": "Oficina demonstrativa com prática de identificação de versões e encaminhamento de divergências em documentos internos. Cenário fictício, preparado para demonstrar o Portal SGI.",
+  "modules": [
+    {
+      "title": "Identificação de uma instrução",
+      "minutes": 45,
+      "learning_objectives": [
+        "Comparar código, revisão e estado de liberação em dois exemplares.",
+        "Reconhecer quando os registros apresentados não permitem concluir qual exemplar usar."
+      ],
+      "content": "Material de exemplo. A unidade fictícia de treinamento mantém um catálogo local com código, título, revisão e estado de liberação. Para o exercício, esse catálogo é a referência de distribuição. Os exemplos não descrevem procedimentos aprovados de uma empresa real.\n\nEm uma tabela de controle, o código agrupa as revisões do mesmo documento. O título é um auxílio de consulta. Dois documentos podem ter títulos parecidos e tratar de atividades diferentes. Compare primeiro o código e a finalidade. Depois, confira a revisão desejada e o estado indicado pela fonte controlada. Uma data de alteração mais recente no explorador de arquivos pode refletir uma cópia ou renomeação. Isso não resolve, por si só, a vigência.\n\nNa prática demonstrativa, o catálogo contém ITR-04, Conferência de materiais, revisão 3 liberada. O arquivo \"recebimento_atual\" contém ITR-04, revisão 2. O arquivo \"treino_novo\" contém ITR-04, revisão 4, marcada como em elaboração. O estado de revisão 3 no catálogo não confirma a autenticidade de um arquivo que apenas tenha \"rev3\" no nome. A decisão exige conferir o exemplar e seu vínculo com a entrada controlada.\n\nPara conduzir o encontro, reserve 10 minutos à leitura orientada, 20 minutos à comparação em duplas, 10 minutos à discussão das decisões e 5 minutos à avaliação. Mostre um conjunto novo sem título inequívoco ao final. Peça a cada participante que escreva o campo que faltou antes de decidir.",
+      "case_study": "Caso fictício. A equipe encontra uma impressão na bancada com código ITR-04 e sem revisão aparente. A pasta de treino contém dois arquivos de mesmo código e versões diferentes. O catálogo registra revisão 3 como liberada. Qual item precisa ser reobtido antes de utilizar o material na atividade?",
+      "practical_exercise": "Organize três fichas identificadas como impressão sem revisão, arquivo com revisão 2 e arquivo com revisão 4 em elaboração. Em dupla, monte uma tabela com código, revisão, estado e origem. Marque qual ficha pode ser conferida, qual precisa ser segregada no exercício e qual pendência comunicar. Explique a decisão a partir do catálogo de treino.",
+      "exercise_rubric": "A resposta identifica corretamente o código das três fichas e a ausência de revisão na impressão. Distingue a revisão liberada no catálogo dos arquivos entregues. Indica a necessidade de obter o exemplar controlado da revisão 3 e de confirmar sua identificação antes de utilizar a instrução.",
+      "key_takeaways": [
+        "Compare código, revisão e estado em uma fonte controlada.",
+        "Registre a ausência de identificação para que o responsável consiga verificar a origem."
+      ],
+      "questions": [
+        {
+          "question": "Qual é a situação da revisão 4 no conjunto de treino?",
+          "answer": "Está em elaboração.",
+          "rationale": "O arquivo apresenta estado em elaboração e o catálogo fictício registra a revisão 3 como liberada."
+        },
+        {
+          "question": "O que fazer quando a revisão da impressão está ilegível?",
+          "answer": "Pedir o exemplar controlado com identificação legível.",
+          "rationale": "A impressão apresentada não fornece os campos necessários para compará-la à revisão liberada."
+        }
+      ]
+    },
+    {
+      "title": "Registro e comunicação de divergência",
+      "minutes": 75,
+      "learning_objectives": [
+        "Registrar o problema com campos que permitam repetir a conferência.",
+        "Identificar quem deve decidir sobre distribuição e quando verificar se a pendência foi resolvida."
+      ],
+      "content": "Material de exemplo. O exercício usa o processo fictício de distribuição de instruções, com uma pessoa responsável pelo catálogo. Antes de adaptar o roteiro a uma empresa, confirme quem mantém a fonte oficial, quem decide a liberação e como a organização registra divergências.\n\nUm registro recuperável identifica onde o exemplar foi encontrado, quando foi observado, qual código e revisão são legíveis e qual referência controlada foi consultada. Se um campo estiver desconhecido, use a expressão \"a confirmar\" e descreva como obter o dado. Guarde o que foi observado. Em uma foto de treino sem carimbo visível, descreva a ausência do carimbo visível em vez de atribuir um estado de liberação à impressão.\n\nNa segunda rodada, o catálogo fictício de distribuição mudou de revisão após a impressão das fichas. O participante anota a data da consulta para que a comparação possa ser reconstruída. Ao encaminhar à pessoa responsável pelo catálogo, pede uma decisão sobre substituição, recolhimento ou outra medida prevista na organização. A conclusão registra o exemplar disponibilizado e a verificação posterior no ponto de uso. O prazo e o responsável devem vir da atividade proposta e ser revistos por quem conduz o exercício.\n\nDistribuição sugerida do encontro: 15 minutos de leitura e demonstração, 20 minutos para elaborar registros individuais, 15 minutos de revisão em dupla, 15 minutos de discussão de casos com informações faltantes e 10 minutos de avaliação e devolutiva. Durante a revisão, entregue o registro a uma pessoa que não viu a ficha. Ela precisa localizar a referência consultada e reproduzir a comparação.",
+      "case_study": "Caso fictício. A ficha da bancada mostra revisão 2. O catálogo registra revisão 3 às 9h10. Às 10h, aparece outra cópia sem indicação de revisão no arquivo compartilhado. Compare as duas ocorrências e indique a evidência que permite diferenciá-las.",
+      "practical_exercise": "Preencha um registro de treino para cada ocorrência com local, horário, código, revisão observável, referência consultada, pendência e destinatário. Troque os registros com uma pessoa que não viu as fichas. Anote onde ela precisou pedir esclarecimentos. Revise a redação e entregue a versão corrigida.",
+      "exercise_rubric": "O registro permite identificar a ocorrência, preserva a origem e indica os horários disponíveis. Um campo desconhecido permanece pendente com ação de verificação. O participante indica o papel responsável pela decisão e descreve como verificar o exemplar distribuído antes de concluir o exercício.",
+      "key_takeaways": [
+        "Registre informação observada, referência consultada e decisão de maneira recuperável.",
+        "Uma correção deve ser verificada no ponto de uso."
+      ],
+      "questions": [
+        {
+          "question": "Quais campos permitem refazer a comparação do primeiro exemplar?",
+          "answer": "Local, horário de observação, código, revisão observada e referência controlada consultada.",
+          "rationale": "Esses campos identificam o exemplar, sua situação observada e o ponto de comparação."
+        },
+        {
+          "question": "Quem decide a substituição do exemplar no caso fictício?",
+          "answer": "A pessoa responsável pelo catálogo de distribuição.",
+          "rationale": "O procedimento fictício atribui a decisão sobre as cópias ao papel responsável pelo catálogo."
+        }
+      ]
+    }
+  ]
+}

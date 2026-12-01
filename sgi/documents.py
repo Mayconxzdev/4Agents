@@ -393,9 +393,11 @@ def _parse_module_sections(raw_content: str) -> dict[str, object]:
     """Extract structured pedagogical blocks from module content."""
     clean, lineage = theme.strip_inline_lineage(raw_content or "")
     minutes = None
-    m_min = re.search(r"Plano de tempo:\s*(\d+)\s*min", clean, re.I)
+    time_from_material = False
+    m_min = re.search(r"(?m)^Plano de tempo:\s*(\d+)\s*min([^\n]*)", clean, re.I)
     if m_min:
         minutes = int(m_min.group(1))
+        time_from_material = "carga horária do material selecionado" in m_min.group(2).casefold()
         clean = re.sub(r"^Plano de tempo:[^\n]*\n?", "", clean, flags=re.I).strip()
 
     markers = [
@@ -414,6 +416,7 @@ def _parse_module_sections(raw_content: str) -> dict[str, object]:
 
     result: dict[str, object] = {
         "minutes": minutes,
+        "time_from_material": time_from_material,
         "objectives": "",
         "theory": "",
         "case_study": "",
@@ -474,6 +477,23 @@ def _fmt_clock(total_minutes: int) -> str:
 
 def _build_minute_schedule(modules: list[dict], total_hours: float | None) -> list[list[str]]:
     """Build a real minute-by-minute schedule table covering opening, all modules and closing."""
+    parsed_modules = [_parse_module_sections(mod.get("content") or "") for mod in modules]
+    if parsed_modules and all(row["time_from_material"] for row in parsed_modules):
+        cursor = 0
+        rows = []
+        for mod, parsed in zip(modules, parsed_modules):
+            minutes = int(parsed["minutes"])
+            rows.append([
+                _fmt_clock(cursor),
+                _fmt_clock(cursor + minutes),
+                f"{minutes} min",
+                str(mod["title"]),
+                "Conforme o material didático selecionado",
+                "Apostila e caderno de exercícios",
+            ])
+            cursor += minutes
+        return rows
+
     total_min = max(60, round((total_hours or 2.0) * 60))
     open_min = 10 if total_min >= 90 else 5
     eval_min = 15 if total_min >= 90 else 10
@@ -563,6 +583,9 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
       - 'divulgacao': divulgacao.pdf (visually structured commercial brochure)
     """
     modules = course.modules or []
+    parsed_modules = [_parse_module_sections(m.get("content") or "") for m in modules]
+    from_material = bool(parsed_modules) and all(m["time_from_material"] for m in parsed_modules)
+    case_label = "Estudo de Caso" if from_material else "Estudo de Caso Hipotético"
     questions = course.questions or []
     title = course.title
     duration = f"{course.duration_hours:g} hora(s)" if course.duration_hours is not None else "A definir"
@@ -620,6 +643,8 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
         theme.add_callout_box(
             doc,
             "Estratégia Pedagógica",
+            "Consulte os objetivos, as atividades e os critérios de avaliação do material didático por módulo."
+            if from_material else
             "Alternância entre exposição dialogada fundamentada nos documentos internos, análise de estudos de caso "
             "hipotéticos e exercícios práticos orientados, encerrando com verificação formal de aprendizagem.",
         )
@@ -629,7 +654,7 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
             [
                 ["Apostila do Participante (DOCX/PDF)", "Referência técnica estruturada para acompanhamento e consulta posterior"],
                 ["Apresentação de Slides (PPTX)", "Apoio visual com síntese dos conceitos-chave e direcionamento de debates"],
-                ["Caderno de Exercícios (DOCX)", "Estudos de caso hipotéticos e roteiros práticos para aplicação em sala"],
+                ["Caderno de Exercícios (DOCX)", "Roteiros práticos para aplicação em sala"],
                 ["Avaliação e Gabarito (DOCX)", "Verificação objetiva e dissertativa dos objetivos de aprendizagem"],
             ],
             col_widths_cm=[6.0, 11.0],
@@ -714,7 +739,7 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
                     else:
                         doc.add_paragraph(para.strip())
             if parsed["case_study"]:
-                theme.add_callout_box(doc, "Estudo de Caso Hipotético", str(parsed["case_study"]), kind="info")
+                theme.add_callout_box(doc, case_label, str(parsed["case_study"]), kind="info")
             if parsed["practical_exercise"]:
                 theme.add_callout_box(doc, "Atividade Prática de Aplicação", str(parsed["practical_exercise"]), kind="warning")
             else:
@@ -797,7 +822,7 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
                 else:
                     blocks.append(Paragraph(escape(para), st["Body"]))
             if parsed["case_study"]:
-                blocks.append(theme.pdf_callout("Estudo de Caso Hipotético", str(parsed["case_study"]), kind="info"))
+                blocks.append(theme.pdf_callout(case_label, str(parsed["case_study"]), kind="info"))
             if parsed["practical_exercise"]:
                 blocks.append(theme.pdf_callout("Exercício Prático", str(parsed["practical_exercise"]), kind="warning"))
             blocks.append(Spacer(1, 8))
@@ -993,7 +1018,7 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
             doc,
             doc_type="Caderno de Exercícios",
             title=title,
-            subtitle="Estudos de caso hipotéticos e atividades práticas orientadas por módulo",
+            subtitle="Atividades práticas orientadas por módulo",
             company_name=company_name,
             doc_code="SGI-TRE-EXE",
             revision="01",
@@ -1005,6 +1030,8 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
         )
         doc.add_heading("Instruções ao Participante", 1)
         doc.add_paragraph(
+            "Consulte o roteiro de cada atividade e use os quadros para registrar suas respostas e justificativas."
+            if from_material else
             "Leia atentamente cada estudo de caso hipotético e utilize os quadros abaixo para registrar suas respostas, "
             "evidências propostas e justificativas técnicas. Os casos são simulados para fins didáticos."
         )
@@ -1019,11 +1046,14 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
         for i, m in enumerate(modules, 1):
             parsed = _parse_module_sections(m.get("content") or "")
             doc.add_heading(f"Atividade {i:02d} — {m['title']}", 1)
-            case_text = str(parsed["case_study"] or (
-                f"Cenário hipotético: Durante uma revisão interna relacionada a '{m['title']}', a equipe identificou "
-                "registros incompletos e dúvidas sobre responsabilidades operacionais."
-            ))
-            theme.add_callout_box(doc, "Estudo de Caso Hipotético", case_text, kind="info")
+            case_text = str(parsed["case_study"])
+            if not case_text and not from_material:
+                case_text = (
+                    f"Cenário hipotético: Durante uma revisão interna relacionada a '{m['title']}', a equipe identificou "
+                    "registros incompletos e dúvidas sobre responsabilidades operacionais."
+                )
+            if case_text:
+                theme.add_callout_box(doc, case_label, case_text, kind="info")
 
             ex_text = str(parsed["practical_exercise"] or (
                 f"1. Liste os principais riscos ou lacunas associados a '{m['title']}'.\n"

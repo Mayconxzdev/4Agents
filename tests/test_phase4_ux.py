@@ -148,13 +148,13 @@ def test_work_screen_zero_friction_defaults_and_advanced_panel(tmp_path, monkeyp
             app.processEvents()
             win.ai_models = []
 
-            # Without AI configured: use_ai False, research True (company has website), advanced panel collapsed
+            # The default profile works without generation.
             win.reload_companies(cid)
             win.work('qualidade')
             assert set(win.agent_cards.keys()) == {'qualidade', 'seguranca', 'dados', 'treinamento'}
             assert win.advanced_toggle.isChecked() is False
             assert win.advanced_panel.isHidden() is True
-            assert win.use_ai.isChecked() is False
+            assert win.execution_profile.currentData() == 'local_especializado'
             assert win.research.isChecked() is True
             assert win.website.text() == 'https://empresa-ux.com.br/'
             assert win.doclist.acceptDrops() is True
@@ -163,7 +163,7 @@ def test_work_screen_zero_friction_defaults_and_advanced_panel(tmp_path, monkeyp
             win.advanced_toggle.setChecked(True)
             assert win.advanced_panel.isHidden() is False
 
-            # With local AI configured: use_ai activates automatically
+            # Local AI is available as an explicit choice.
             save_providers(
                 data_dir,
                 [
@@ -179,7 +179,14 @@ def test_work_screen_zero_friction_defaults_and_advanced_panel(tmp_path, monkeyp
             )
             consultation.configured_providers(explicit=None)
             win.work('seguranca')
-            assert win.use_ai.isChecked() is True
+            assert win.execution_profile.currentData() == 'local_especializado'
+            local_profile = win.execution_profile.findData('ia_local')
+            assert local_profile >= 0
+            win.execution_profile.setCurrentIndex(win.execution_profile.findData('simbolico'))
+            assert not win.research.isEnabled()
+            assert not win.website.isEnabled()
+            win.execution_profile.setCurrentIndex(local_profile)
+            assert win.research.isEnabled()
             assert win.research.isChecked() is True
             assert win.cloud.isChecked() is False
             assert win.advanced_panel.isHidden() is True

@@ -304,6 +304,8 @@ def plan(
     folder=None,
     providers=None,
     company=None,
+    include_structured=False,
+    supplied_tools=(),
 ):
     """Plan executable steps via AI coordinator (CoordinatorPlan/IntentPlan) when ai=True & auto=True,
     with clean deterministic fallback only when ai=False or AI planning is unavailable/fails.
@@ -395,19 +397,19 @@ def plan(
             steps += ['matriz']
         else:
             missing.append('Critérios ISO autorizados não cadastrados; não será emitida avaliação normativa.')
-        if ai and sources:
+        if (ai and sources) or (include_structured and auto and match('processo', 'sipoc', 'bpmn', 'fluxograma')):
             steps += ['processos']
-            if criteria:
+            if criteria and ai and sources:
                 steps += ['analise']
-        elif auto:
+        elif auto and not include_structured:
             missing.append('Mapeamento inteligente requer IA e fontes autorizadas.')
         steps += ['auditoria']
-        if ai and sources and ('auditoria' in steps or 'analise' in steps):
+        if (ai and sources and ('auditoria' in steps or 'analise' in steps)) or (include_structured and explicit_nc):
             steps += ['nc_5w2h']
         elif explicit_nc and not (ai and sources):
             missing.append('Plano de ação 5W2H / NCs requer IA e fontes autorizadas.')
     elif explicit_nc:
-        if ai and sources:
+        if (ai and sources) or include_structured:
             steps += ['nc_5w2h']
         else:
             missing.append('Plano de ação 5W2H / NCs requer IA e fontes autorizadas.')
@@ -423,21 +425,21 @@ def plan(
         else:
             missing.append('Sem planilha selecionada: valores de indicadores não serão inventados.')
     if form or (auto and 'dados' in groups and match('formulario', 'checklist', 'registro', 'ficha')):
-        if ai:
+        if ai or include_structured:
             steps += ['formulario']
         else:
             missing.append('Formulário solicitado requer IA autorizada.')
     if procedure or (auto and match('procedimento', 'instrucao', 'pop')):
-        if ai and sources:
+        if (ai and sources) or include_structured:
             steps += ['procedimento']
         else:
             missing.append('Procedimento solicitado requer fontes e IA autorizadas.')
     if 'treinamento' in groups:
-        if ai and sources:
+        if (ai and sources) or include_structured:
             steps += ['curso']
         else:
             missing.append('Curso requer IA e material de referência autorizado.')
-    pending = dict.fromkeys(steps)
+    pending = dict.fromkeys([*steps, *supplied_tools])
     steps = []
     while pending:
         tool = next((tool for tool in pending if not pending.keys() & set(TOOL_METADATA[tool]['depends_on'])), None)

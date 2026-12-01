@@ -26,6 +26,7 @@ from .job_runner import lock, find, Worker
 from .storage import initialize_storage
 from .native_exports import export_desktop
 from .analytics import profile
+from .goals import DocumentRevision, ExecutionProfile, GoalSpec
 from .company_lookup import valid_cnpj, normalize_cnpj, _normalize_website
 from .provider_settings import save, environment_override
 from . import adaptive_ai as _adaptive
@@ -201,7 +202,7 @@ class Service:
         if storage_name and not still_used:
             (self.folder/'uploads'/storage_name).unlink(missing_ok=True)
         return True
-    def replace_document(self,cid,did,path):
+    def replace_document(self,cid,did,path,*,execution_profile=None):
         path=Path(path); ext=path.suffix.lower()
         if ext not in ALLOWED_EXTENSIONS or path.stat().st_size>MAX_UPLOAD:
             raise ValueError('Formato não aceito ou arquivo acima de 15 MB: '+path.name)
@@ -214,7 +215,7 @@ class Service:
             old=db.get(Document,did)
             if not old or old.company_id!=cid or not old.is_current:
                 raise ValueError('Documento original não encontrado ou não está vigente.')
-        passages,report=extended_index(path.name,raw,True)
+        passages,report=self._index_attachment(path.name,raw,execution_profile)
         stored=uuid.uuid4().hex+ext;target=self.folder/'uploads'/stored
         target.write_bytes(raw)
         try:
@@ -250,7 +251,14 @@ class Service:
                 db.add(Event(company_id=cid,action='substituir',entity='documento',entity_id=d.id,details=f'Revisão {next_rev} (anterior #{old.id})'))
                 db.commit();return d.id
         except Exception:target.unlink(missing_ok=True);raise
-    def import_file(self,cid,path):
+    def _index_attachment(self, filename, raw, execution_profile):
+        selected = ExecutionProfile(execution_profile or ExecutionProfile.SPECIALIZED)
+        return extended_index(
+            filename, raw, selected != ExecutionProfile.SYMBOLIC,
+            use_vision=selected.allows_generation, data_dir=self.folder,
+        )
+
+    def import_file(self,cid,path,*,execution_profile=None):
         path=Path(path); ext=path.suffix.lower()
         if ext not in ALLOWED_EXTENSIONS or path.stat().st_size>MAX_UPLOAD:raise ValueError('Formato não aceito ou arquivo acima de 15 MB: '+path.name)
         raw=path.read_bytes()
@@ -261,7 +269,7 @@ class Service:
             if not db.get(Company,cid):raise ValueError('Empresa inexistente')
             existing=db.scalar(select(Document).where(Document.company_id==cid,Document.sha256==digest,Document.is_current==True))
             if existing:return existing.id
-        passages,report=extended_index(path.name,raw,True)
+        passages,report=self._index_attachment(path.name,raw,execution_profile)
         stored=uuid.uuid4().hex+ext;target=self.folder/'uploads'/stored
         target.write_bytes(raw)
         try:
@@ -469,27 +477,51 @@ class Service:
             'latency_ms':res.get('latency_ms',0),
             'reply':res.get('reply',''),
         }
-    def create_job(self,cid,objective,prompt,ids,ai=False,metric=None,form=False,procedure=False,research=False,facts=None,website='',auto=False,cloud=False):
+    def create_job(self,cid,objective,prompt,ids,ai=False,metric=None,form=False,procedure=False,research=False,facts=None,website='',auto=False,cloud=False,*,execution_profile=None,structured_inputs=None):
         prompt=prompt.strip()
         if not 10<=len(prompt)<=8000:raise ValueError('Descreva o trabalho em pelo menos 10 caracteres.')
         if objective not in ('qualidade','seguranca','dados','treinamento'):raise ValueError('Objetivo inválido')
         ids=list(dict.fromkeys(ids));metric=metric or {}
         if metric.get('document_id') and metric['document_id'] not in ids:ids.append(metric['document_id'])
-        config={p['name']:p for p in configured_providers(self.folder) if p['local'] or cloud}
-        providers=list(config) if ai else []
-        if ai and not providers:raise ValueError('IA local não configurada. Abra Configurações.')
-        if (form or procedure) and not ai:raise ValueError('Autorize IA local para redigir o material.')
+        from .autonomy import build_step_specs, plan, public_url
+        explicit_profile = execution_profile is not None
+        selected = ExecutionProfile(execution_profile) if explicit_profile else (
+            ExecutionProfile.EXTERNAL_AI if ai and cloud else
+            ExecutionProfile.LOCAL_AI if ai else ExecutionProfile.SPECIALIZED
+        )
+        if explicit_profile:
+            ai = selected.allows_generation
+            cloud = selected.allows_external_ai and cloud
+            research = bool(research and selected != ExecutionProfile.SYMBOLIC)
+            if selected.allows_external_ai and not cloud:
+                raise ValueError('Confirme o envio do pedido e dos materiais públicos ao provedor externo.')
+        if structured_inputs is not None and not isinstance(structured_inputs, dict):
+            raise ValueError('Os insumos estruturados devem ser um objeto JSON.')
+        if set(structured_inputs or {}) - {'processos', 'formulario', 'nc_5w2h', 'procedimento'}:
+            raise ValueError('Use somente as seções processos, formulario, nc_5w2h e procedimento nos insumos estruturados.')
+        if structured_inputs and cloud:
+            raise ValueError('Os insumos estruturados ficam no computador. Selecione um modo local para usá-los.')
+        config={p['name']:p for p in configured_providers(self.folder) if p['local'] or cloud} if ai else {}
+        providers=list(config)
+        if ai and not providers and not explicit_profile:raise ValueError('IA local não configurada. Abra Configurações.')
         with self.factory() as db:
             company=db.get(Company,cid)
             if not company:raise ValueError('Empresa inexistente')
             docs=resolve_docs(db,cid,ids,self.folder)
-            if procedure and not docs:raise ValueError('Selecione referências para gerar o procedimento.')
-            criteria=[x.id for x in db.scalars(select(AuthorizedCriterion).where(AuthorizedCriterion.company_id==cid,AuthorizedCriterion.ai_allowed==True).limit(30))]
-            from .autonomy import build_step_specs,plan,public_url
-            website=(website or '').strip() or (getattr(company,'website','') or '').strip()
+            if procedure and not docs and not explicit_profile:raise ValueError('Selecione referências para gerar o procedimento.')
+            criterion_query = select(AuthorizedCriterion).where(AuthorizedCriterion.company_id==cid)
+            if ai or not explicit_profile:
+                criterion_query = criterion_query.where(AuthorizedCriterion.ai_allowed.is_(True))
+            criteria=[x.id for x in db.scalars(criterion_query.order_by(AuthorizedCriterion.id).limit(30))]
+            if research or not explicit_profile:
+                website=(website or '').strip() or (getattr(company,'website','') or '').strip()
+            else:
+                website=''
             if website:website=public_url(website)
             keys=['mte_catalogo','mte_nr1','mte_nr12','mte_nr4','mte_nr33','mte_nr35'] if research and auto else (['mte_catalogo'] if research else [])
             intent=None;planning_notice=[]
+            if ai and not providers:
+                planning_notice.append('Nenhum modelo autorizado disponível. O Portal usará os insumos e as ferramentas locais disponíveis.')
             if cloud and ai and any(d.confidentiality!='público' for d in docs):
                 raise ValueError('Nuvem bloqueada: há documentos locais/privados selecionados.')
             if auto and ai:
@@ -499,13 +531,19 @@ class Service:
                     try:
                         intent,_=call_model(IntentPlan,'Classifique somente os ENTREGÁVEIS solicitados; temas citados dentro de um treinamento não são outros trabalhos. Objetivo inicial: '+objective+'\nPedido: '+prompt,[],{'providers':list(local_config),'provider_snapshot':{n:provider_signature(p) for n,p in local_config.items()},'_data_dir':self.folder,'local_only':True,'source_ai_authorized':True},company)
                     except ValueError:planning_notice.append('Planejamento semântico indisponível; aplicado planejamento local por regras.')
-            steps,missing=plan(objective,prompt,docs,criteria,ai,metric,form,procedure,research,website,auto,intent)
+            steps,missing=plan(objective,prompt,docs,criteria,bool(providers),metric,form,procedure,research,website,auto,intent,include_structured=True,supplied_tools=tuple(structured_inputs or {}))
             missing=planning_notice+missing
-            if objective=='treinamento' and 'curso' not in steps:raise ValueError('Curso requer IA e fontes autorizadas.')
             if cloud and ai:
-                if 'analise' in steps:raise ValueError('Critérios autorizados só podem ser processados localmente; desmarque nuvem.')
+                if criteria:raise ValueError('Critérios autorizados só podem ser processados localmente; selecione o perfil local.')
                 company.external_ai_allowed=True
-            options={'native_context':True,'objective':objective,'document_ids':ids,'providers':providers,'provider_snapshot':{n:provider_signature(config[n]) for n in providers},'source_ai_authorized':ai,'allow_external':bool(cloud and ai),'facts':{k:v for k,v in (facts or {}).items() if v in ('sim','não')},'metric':metric,'criterion_ids':criteria,'research_keys':keys,'website':website,'research_as_source':bool(keys or website),'planning_notes':missing}
+            goal = GoalSpec(
+                company_id=cid, objective=objective, request=prompt, deliverables=steps,
+                documents=[DocumentRevision(document_id=d.id, revision=d.revision_index or 1, sha256=d.sha256) for d in docs],
+                execution_profile=selected, public_research=bool(keys or website),
+            )
+            options={'native_context':True,'objective':objective,'document_ids':ids,'providers':providers,'provider_snapshot':{n:provider_signature(config[n]) for n in providers},'source_ai_authorized':bool(providers),'allow_external':bool(cloud and ai),'facts':{k:v for k,v in (facts or {}).items() if v in ('sim','não')},'metric':metric,'criterion_ids':criteria,'research_keys':keys,'website':website,'research_as_source':bool(keys or website),'planning_notes':missing}
+            options['goal_spec'] = goal.model_dump(mode='json')
+            options['structured_inputs'] = structured_inputs or {}
             options['step_specs']=build_step_specs(steps,prompt,objective)
             job=ConsultationJob(company_id=cid,request_text=prompt,options=options,steps=steps,results=[],status='na fila',automatic=True)
             db.add(job);db.flush();db.add(Event(company_id=cid,action='enfileirar',entity='trabalho',entity_id=job.id,details='Desktop local'));db.commit();jid=job.id

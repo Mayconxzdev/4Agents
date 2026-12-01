@@ -453,6 +453,7 @@ def form_doc(data: dict, *, company_name: str = "Organização", doc_code: str =
     )
 
     fields = data.get("fields", []) or []
+    labels_by_key = {f"f_{n}": field.get("label") for n, field in enumerate(fields, 1)}
     regular_fields = [f for f in fields if f.get("type") != "signature"]
     sig_fields = [f for f in fields if f.get("type") == "signature"]
 
@@ -471,9 +472,13 @@ def form_doc(data: dict, *, company_name: str = "Organização", doc_code: str =
         rows = []
         for f in sec_fields:
             label = f["label"] + (" *" if f.get("required") else "")
-            if f.get("condition"):
-                cond = f["condition"]
-                label += f"\n(Condicional: {cond.get('field', '')} = {cond.get('equals', '')})"
+            condition = f.get("condition")
+            if condition:
+                controller_label = labels_by_key.get(condition.get("field"))
+                if controller_label:
+                    label += f"\nPreencha se a resposta para “{controller_label}” for “{condition['equals']}”."
+                else:
+                    label += "\nReferência da condição indisponível. Revise a regra antes de preencher."
             typ = f.get("type", "text")
             if f.get("options"):
                 answer_area = "   ".join(f"☐ {opt}" for opt in f["options"])
@@ -521,6 +526,8 @@ def export_desktop(db, job, company):
         for name in src.namelist():
             z.writestr(name, src.read(name))
         for i, r in enumerate(job.results, 1):
+            if r.get('review_state') == 'pendente de insumo':
+                continue
             prefix = f"{i:02d}-{r['tool']}"
             data = r.get("data", {})
             if r["tool"] == "auditoria" and data.get("plan_id"):

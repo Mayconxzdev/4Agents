@@ -1,18 +1,22 @@
-"""Resilient course generation in bounded typed stages with checkpoints and source filtering.
+"""Course generation and composition from authorized teaching material.
 
-Always uses the staged Outline -> Unit_i pipeline (including short 1h-2h courses)
-to avoid monolithic timeouts and preserve progress across interruptions.
+Generative work uses the staged Outline -> Unit_i pipeline with checkpoint resume.
 """
 from __future__ import annotations
 import copy
+import hashlib
+import json
 import math
+from pathlib import Path
 import re
-from typing import Any, Callable
-from pydantic import Field
+from typing import Annotated, Any, Callable, Literal
+from pydantic import Field, ValidationError
 from .consultation import Strict, Question, CourseDraft
 from .evidence import normalize
 
 COURSE_NUM_CTX = 8192
+COURSE_MATERIAL_KIND = 'portal-sgi-course-v1'
+MAX_COURSE_MATERIAL_BYTES = 512 * 1024
 DEFAULT_UNIT_SOURCES = 8
 MIN_UNIT_SOURCES = 6
 MAX_UNIT_SOURCES = 8
@@ -42,6 +46,134 @@ class Unit(Strict):
     practical_exercise: str = Field(default='', max_length=2500)
     exercise_rubric: str = Field(default='', max_length=1500)
     key_takeaways: list[str] = Field(default_factory=list, max_length=8)
+
+
+class CourseMaterialError(ValueError):
+    """The selected material needs a correction or more information."""
+
+
+class MaterialQuestion(Strict):
+    question: str = Field(min_length=10, max_length=600)
+    answer: str = Field(min_length=5, max_length=1200)
+    rationale: str = Field(min_length=25, max_length=1200)
+
+
+class MaterialModule(Strict):
+    title: str = Field(min_length=5, max_length=160)
+    minutes: int = Field(gt=0, le=2400, strict=True)
+    learning_objectives: list[Annotated[str, Field(min_length=1, max_length=350)]] = Field(
+        min_length=1, max_length=6,
+    )
+    content: str = Field(min_length=1, max_length=6000)
+    practical_exercise: str = Field(min_length=1, max_length=6000)
+    exercise_rubric: str = Field(min_length=1, max_length=6000)
+    case_study: str = Field(default='', max_length=6000)
+    key_takeaways: list[Annotated[str, Field(min_length=1, max_length=350)]] = Field(
+        default_factory=list, max_length=8,
+    )
+    questions: list[MaterialQuestion] = Field(min_length=1, max_length=40)
+
+
+class CourseMaterial(Strict):
+    kind: Literal['portal-sgi-course-v1']
+    title: str = Field(min_length=5, max_length=180)
+    audience: str = Field(min_length=3, max_length=180)
+    objectives: str = Field(min_length=25, max_length=5000)
+    prerequisites: str = Field(min_length=3, max_length=2000)
+    promotional_text: str = Field(min_length=45, max_length=3000)
+    modules: list[MaterialModule] = Field(min_length=2, max_length=16)
+
+
+def _load_course_material(docs, folder):
+    candidates = []
+    for doc in docs:
+        if Path(doc.filename).suffix.lower() not in {'.txt', '.md'}:
+            continue
+        with (folder / 'uploads' / doc.storage_name).open('rb') as stream:
+            raw = stream.read(MAX_COURSE_MATERIAL_BYTES + 1)
+        if not raw.removeprefix(b'\xef\xbb\xbf').lstrip().startswith(b'{') or COURSE_MATERIAL_KIND.encode() not in raw:
+            continue
+        if len(raw) > MAX_COURSE_MATERIAL_BYTES:
+            raise CourseMaterialError(f'O material didático {doc.title} deve ter até 512 KiB.')
+        try:
+            candidate = json.loads(raw.decode('utf-8-sig'))
+        except (ValueError, RecursionError):
+            raise CourseMaterialError(
+                f'Corrija a estrutura JSON do material didático {doc.title} e importe em UTF-8.'
+            ) from None
+        if not isinstance(candidate, dict) or candidate.get('kind') != COURSE_MATERIAL_KIND:
+            continue
+        if hashlib.sha256(raw).hexdigest() != doc.sha256:
+            raise CourseMaterialError('O material didático mudou depois da seleção. Importe a revisão atual.')
+        candidates.append((doc, candidate))
+
+    if not candidates:
+        raise CourseMaterialError(
+            'Selecione material didático estruturado e autorizado para compor este curso sem IA. '
+            'Use um arquivo .txt ou .md UTF-8 com o plano portal-sgi-course-v1.'
+        )
+    if len(candidates) > 1:
+        raise CourseMaterialError('Selecione um único plano didático autorizado para o curso solicitado.')
+    doc, candidate = candidates[0]
+    try:
+        return doc, CourseMaterial.model_validate(candidate)
+    except ValidationError as exc:
+        issue = exc.errors(include_input=False)[0]
+        field = '.'.join(map(str, issue['loc']))
+        raise CourseMaterialError(f'Preencha ou corrija {field} no material didático {doc.title}.') from None
+
+
+def compose_course_from_documents(prompt: str, docs, folder: Path, *, requested_hours=None):
+    """Compose an editable draft using a didactic plan from the resolved document selection."""
+    doc, material = _load_course_material(docs, folder)
+    minutes = sum(unit.minutes for unit in material.modules)
+    hours = hours_requested(prompt)
+    if hours is None:
+        hours = requested_hours
+    if hours is not None and abs(hours * 60 - minutes) >= 0.5:
+        raise CourseMaterialError(
+            f'O plano didático dispõe de {minutes} minutos e o pedido solicita {hours * 60:g} minutos. '
+            'Ajuste a duração do pedido ou revise o plano didático.'
+        )
+    if minutes > 40 * 60:
+        raise CourseMaterialError('Divida o material didático acima de 40 horas em programas separados.')
+
+    normalized_titles = {normalize(unit.title).strip() for unit in material.modules}
+    if len(normalized_titles) != len(material.modules):
+        raise CourseMaterialError('Diferencie os títulos dos módulos no plano didático.')
+    question_count = sum(len(unit.questions) for unit in material.modules)
+    if not 3 <= question_count <= 40:
+        raise CourseMaterialError('O plano didático deve incluir de 3 a 40 perguntas com respostas comentadas.')
+
+    modules, questions, sources = [], [], []
+    for index, unit in enumerate(material.modules):
+        entry = unit.model_dump()
+        content = _compose_module_content(unit.minutes, entry, source_supplied=True)
+        if len(content) > 6000:
+            raise CourseMaterialError(f'Divida o módulo {unit.title} para preservar seu conteúdo na exportação.')
+        source_id = -(doc.id * 100 + index + 1)
+        modules.append({'title': unit.title, 'content': content, 'source_ids': [source_id]})
+        sources.append({
+            'id': source_id,
+            'document_id': doc.id,
+            'title': doc.title,
+            'location': f'/modules/{index}',
+            'edition': doc.edition,
+            'sha256': doc.sha256,
+            'confidentiality': doc.confidentiality,
+            'text': json.dumps(entry, ensure_ascii=False),
+        })
+        for question in unit.questions:
+            questions.append({**question.model_dump(), 'source_ids': [source_id]})
+
+    data = material.model_dump(exclude={'kind', 'modules'})
+    data.update(
+        duration_hours=minutes / 60,
+        modules=modules,
+        questions=questions,
+        uncertainties=['A carga horária vem do plano selecionado. Valide profundidade, duração real e aplicação com o instrutor.'],
+    )
+    return CourseDraft.model_validate(data).model_dump(), sources
 
 
 def hours_requested(prompt: str) -> float | None:
@@ -107,9 +239,10 @@ def select_unit_sources(
     return chosen
 
 
-def _compose_module_content(minutes: int, unit: dict[str, Any]) -> str:
-    """Assemble structured unit fields into CourseDraft-compatible module content (<= 6000 chars)."""
-    parts: list[str] = [f'Plano de tempo: {minutes} min (estimativa a validar pelo instrutor).']
+def _compose_module_content(minutes: int, unit: dict[str, Any], *, source_supplied=False) -> str:
+    """Assemble structured unit fields for the existing course exporters."""
+    time_note = 'carga horária do material selecionado' if source_supplied else 'estimativa a validar pelo instrutor'
+    parts: list[str] = [f'Plano de tempo: {minutes} min ({time_note}).']
     objectives = [str(x).strip() for x in (unit.get('learning_objectives') or []) if str(x).strip()]
     if objectives:
         parts.append('Objetivos da unidade:\n' + '\n'.join(f'- {obj}' for obj in objectives))
@@ -120,7 +253,8 @@ def _compose_module_content(minutes: int, unit: dict[str, Any]) -> str:
 
     case_study = (unit.get('case_study') or '').strip()
     if case_study:
-        parts.append(f'Estudo de caso hipotético:\n{case_study}')
+        label = 'Estudo de caso' if source_supplied else 'Estudo de caso hipotético'
+        parts.append(f'{label}:\n{case_study}')
 
     practical = (unit.get('practical_exercise') or '').strip()
     if practical:
@@ -135,7 +269,7 @@ def _compose_module_content(minutes: int, unit: dict[str, Any]) -> str:
         parts.append('Síntese da unidade:\n' + '\n'.join(f'- {item}' for item in takeaways))
 
     combined = '\n\n'.join(parts)
-    if len(combined) > 5950:
+    if len(combined) > 5950 and not source_supplied:
         combined = combined[:5947].rstrip() + '...'
     return combined
 

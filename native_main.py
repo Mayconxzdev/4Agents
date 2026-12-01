@@ -7,6 +7,7 @@ from sgi.native_service import Service
 from sgi.company_lookup import search,lookup
 from sgi.consultation import TOOLS
 from sgi.documents import ALLOWED_EXTENSIONS
+from sgi.goals import ExecutionProfile
 from PySide6.QtCore import Qt, QObject, Signal, QRunnable, QThreadPool, QTimer, QProcess
 from PySide6.QtGui import QFont, QDesktopServices, QColor, QPainter, QPen, QBrush
 from PySide6.QtCore import QUrl
@@ -329,16 +330,12 @@ class Window(QMainWindow):
     def work(self,objective=None):
         if isinstance(objective,bool) or objective not in OBJECTIVES:objective=self.objective
         if not self.cid:self.add_company();return
-        self.objective=objective;cid=self.cid;self.metric_config={};self.facts={}
+        self.objective=objective;cid=self.cid;self.metric_config={};self.facts={};self.structured_inputs={}
         self.page_start('Novo trabalho','Escolha um agente ou faça um pedido livre combinando entregas. Anexe os materiais e execute.')
         current_company=next((c for c in self.s.companies() if c['id']==cid),None) or {}
         ai_summary=self.s.configured_ai_summary()
         has_local_ai=ai_summary['has_local'] or bool(self.ai_models)
         has_cloud_ai=ai_summary['has_cloud']
-        has_any_ai=has_local_ai or has_cloud_ai
-
-        if not has_any_ai:
-            self.content.addWidget(self._ai_setup_banner())
 
         # Company context strip
         ctx_bits=[x for x in (current_company.get('name'),current_company.get('cnae_principal'),current_company.get('website')) if x]
@@ -352,13 +349,15 @@ class Window(QMainWindow):
 
         # 4 clean agent cards + free-form prompt
         w,l=card()
-        l.addWidget(label('Agente principal ou pedido livre multiagente','cardtitle'))
+        l.addWidget(label('Área principal do trabalho','cardtitle'))
         agent_grid=QGridLayout();agent_grid.setSpacing(10)
         self.agent_cards={}
         for i,(key,(num,title,desc,_default_prompt)) in enumerate(OBJECTIVES.items()):
-            btn=QPushButton(f'{num} · {title}\n{desc}')
+            btn=QPushButton(f'{num} · {title}')
             btn.setObjectName('agentcard')
             btn.setProperty('selected',key==objective)
+            btn.setToolTip(desc)
+            btn.setAccessibleDescription(desc)
             btn.setMinimumHeight(64)
             btn.clicked.connect(lambda checked=False,k=key:self.work(k))
             agent_grid.addWidget(btn,i//2,i%2)
@@ -370,16 +369,32 @@ class Window(QMainWindow):
         self.prompt.setPlainText(OBJECTIVES[objective][3])
         self.prompt.setMinimumHeight(92);self.prompt.setMaximumHeight(150)
         l.addWidget(self.prompt)
+        self.execution_profile=QComboBox()
+        self.execution_profile.setAccessibleName('Modo de execução')
+        for profile, title in (
+            (ExecutionProfile.SPECIALIZED, 'Local, sem IA generativa'),
+            (ExecutionProfile.SYMBOLIC, 'Offline, sem IA nem OCR'),
+            (ExecutionProfile.LOCAL_AI, 'Com IA local'),
+            (ExecutionProfile.EXTERNAL_AI, 'Com IA externa autorizada'),
+        ):
+            if profile == ExecutionProfile.LOCAL_AI and not has_local_ai:
+                continue
+            if profile == ExecutionProfile.EXTERNAL_AI and not has_cloud_ai:
+                continue
+            self.execution_profile.addItem(title, profile.value)
+        l.addWidget(label('Modo de execução','sub'))
+        l.addWidget(self.execution_profile)
         self.content.addWidget(w)
 
         # Attachments with real drag-and-drop
         w,l=card()
+        l.addWidget(label('Anexos e evidências','cardtitle'))
         r=QHBoxLayout()
-        r.addWidget(label('Anexos e evidências','cardtitle'));r.addStretch()
         r.addWidget(button('+ Adicionar arquivos',self.import_files))
         r.addWidget(button('Local / Público',self.toggle_doc_confidentiality))
         r.addWidget(button('Nova revisão',self.replace_selected_doc))
         r.addWidget(button('Remover',self.delete_selected_doc))
+        r.addStretch()
         l.addLayout(r)
         self.doclist=FileDropListWidget()
         self.doclist.setMinimumHeight(105);self.doclist.setMaximumHeight(185)
@@ -387,39 +402,36 @@ class Window(QMainWindow):
         self.doclist.unsupportedDropped.connect(lambda names:QMessageBox.warning(self,'Formato não aceito','Arquivos ignorados (aceitos: PDF, DOCX, XLSX, CSV, PPTX, TXT, MD, imagens):\n'+'\n'.join(names)))
         l.addWidget(self.doclist)
         self.load_docs()
-        l.addWidget(label('Arraste e solte arquivos (PDF, DOCX, XLSX, CSV, PPTX, imagens) na área acima ou use "+ Adicionar arquivos". OCR é aplicado localmente quando necessário.','sub',True))
+        l.addWidget(label('Arraste arquivos para a lista ou use “Adicionar arquivos”. O modo escolhido controla a leitura de imagens e digitalizações.','sub',True))
         self.content.addWidget(w)
 
         # Smart defaults + collapsible "Opções avançadas" (closed by default)
         w,l=card()
         company_site=(current_company.get('website') or '').strip()
         default_research=should_default_research(objective,company_site,self.prompt.toPlainText())
-        self.use_ai=QCheckBox('Autorizar IA a ler os materiais e redigir rascunhos');self.use_ai.setChecked(has_local_ai)
         self.research=QCheckBox('Consultar fontes oficiais (MTE / NRs) e site institucional');self.research.setChecked(default_research)
         self.website=QLineEdit(company_site);self.website.setPlaceholderText('https://site-da-empresa.com.br/ (opcional)')
         self.auto_plan=QCheckBox('Planejar automaticamente todas as etapas pertinentes (multiagente)');self.auto_plan.setChecked(True)
-        self.cloud=QCheckBox('Autorizar envio deste pedido e contexto público à nuvem (pode ter custo)')
-        self.cloud.setVisible(has_cloud_ai)
-        self.cloud.toggled.connect(lambda checked:self.use_ai.setChecked(True) if checked else None)
-        self.procedure=QCheckBox('Incluir procedimento personalizado (IA e documentos)')
-        self.form=QCheckBox('Criar formulário preenchível (IA)')
+        self.cloud=QCheckBox('Autorizar envio à IA externa')
+        self.cloud_scope=label('O provedor pode receber o pedido, o contexto da empresa e os materiais públicos. O uso pode ter custo.','sub',True)
+        self.procedure=QCheckBox('Incluir procedimento personalizado')
+        self.form=QCheckBox('Criar formulário preenchível')
 
         self.config_summary=label('','sub',True)
         def update_summary(*_):
+            selected=ExecutionProfile(self.execution_profile.currentData())
+            self.cloud.setVisible(selected.allows_external_ai)
+            self.cloud_scope.setVisible(selected.allows_external_ai)
+            self.research.setEnabled(selected != ExecutionProfile.SYMBOLIC)
+            self.website.setEnabled(self.research.isEnabled() and self.research.isChecked())
             tags=[]
-            if self.use_ai.isChecked():
-                if has_local_ai:
-                    tags.append('IA local ativa')
-                if self.cloud.isChecked():
-                    tags.append('Nuvem autorizada para este trabalho')
-            else:
-                tags.append('Modo sem IA (análise determinística)')
-            if self.research.isChecked():tags.append('Pesquisa normativa/web ativa')
+            if self.research.isEnabled() and self.research.isChecked():tags.append('Pesquisa pública autorizada')
             if self.auto_plan.isChecked():tags.append('Planejamento automático')
-            if self.website.text().strip():tags.append('Site: '+self.website.text().strip())
+            if self.website.isEnabled() and self.website.text().strip():tags.append(self.website.text().strip())
             self.config_summary.setText(' · '.join(tags))
-        for cb in (self.use_ai,self.research,self.auto_plan,self.cloud):
+        for cb in (self.research,self.auto_plan,self.cloud):
             cb.toggled.connect(update_summary)
+        self.execution_profile.currentIndexChanged.connect(update_summary)
         self.website.textChanged.connect(update_summary)
         update_summary()
 
@@ -433,10 +445,10 @@ class Window(QMainWindow):
         l.addLayout(adv_header)
         l.addWidget(self.config_summary)
         l.addWidget(self.cloud)
+        l.addWidget(self.cloud_scope)
 
         self.advanced_panel=QWidget()
         ap=QVBoxLayout(self.advanced_panel);ap.setContentsMargins(6,8,6,4);ap.setSpacing(8)
-        ap.addWidget(self.use_ai)
         ap.addWidget(self.research)
         ap.addWidget(label('Site institucional para pesquisa pública','sub'))
         ap.addWidget(self.website)
@@ -449,8 +461,10 @@ class Window(QMainWindow):
             ap.addWidget(self.form)
             self.metric_label=label('Nenhum indicador configurado.','sub',True);ap.addWidget(self.metric_label)
             ap.addWidget(button('Calcular indicador de uma planilha',self.metric_dialog))
+        self.structured_input_button=button('Carregar insumos estruturados (JSON)',self.load_structured_inputs)
+        ap.addWidget(self.structured_input_button)
         if objective=='treinamento':
-            ap.addWidget(label('O curso requer IA e ao menos um material ou pesquisa autorizada.','sub',True))
+            ap.addWidget(label('Para compor sem IA, anexe um plano didático estruturado com conteúdo autorizado.','sub',True))
         ap.addWidget(label('Resultados normativos e materiais técnicos são rascunhos para revisão do consultor.','sub',True))
         self.advanced_panel.setVisible(False)
 
@@ -506,7 +520,8 @@ class Window(QMainWindow):
                 try:self.load_docs(prev+[new_id])
                 except RuntimeError:pass
             self.status.setText('Nova revisão importada com sucesso.')
-        self.async_run(lambda:self.s.replace_document(cid,did,path),done,'Importando nova revisão...')
+        profile=self.execution_profile.currentData()
+        self.async_run(lambda:self.s.replace_document(cid,did,path,execution_profile=profile),done,'Importando nova revisão...')
     def delete_selected_doc(self):
         item=self._active_doc_item()
         if item is None:QMessageBox.information(self,'Documentos','Selecione um documento na lista para remover.');return
@@ -521,11 +536,11 @@ class Window(QMainWindow):
             QMessageBox.warning(self,'Portal SGI',str(e))
     def import_file_paths(self,files):
         if not files:return
-        cid=self.cid;target=self.doclist;prev=self.selected_docs()
+        cid=self.cid;target=self.doclist;prev=self.selected_docs();profile=self.execution_profile.currentData()
         def run():
             ids=[];errors=[]
             for p in files:
-                try:ids.append(self.s.import_file(cid,p))
+                try:ids.append(self.s.import_file(cid,p,execution_profile=profile))
                 except Exception as e:errors.append(Path(p).name+': '+str(e))
             return ids,errors
         def done(result):
@@ -534,7 +549,7 @@ class Window(QMainWindow):
                 except RuntimeError:pass
             self.status.setText(f'{len(result[0])} arquivo(s) importado(s).')
             if result[1]:QMessageBox.warning(self,'Arquivos não importados','\n'.join(result[1]))
-        self.async_run(run,done,'Indexando arquivos e aplicando OCR...')
+        self.async_run(run,done,'Indexando arquivos...')
     def import_files(self):
         files,_=QFileDialog.getOpenFileNames(self,'Adicionar documentos','','Documentos (*.pdf *.docx *.pptx *.txt *.md *.csv *.xlsx *.png *.jpg *.jpeg)')
         self.import_file_paths(files)
@@ -571,16 +586,35 @@ class Window(QMainWindow):
             self.metric_config={'document_id':doc.currentData(),'name':name.text(),'sheet':sheet.currentText(),'period_col':date.currentText(),'value_col':value.currentText(),'denominator_col':den.currentText(),'operation':op.currentText(),'unit':'unidade'}
             self.metric_label.setText(name.text()+' · '+op.currentText()+' · '+value.currentText());d.accept()
         bb.accepted.connect(accept);bb.rejected.connect(d.reject);d.exec()
+    def load_structured_inputs(self):
+        path,_=QFileDialog.getOpenFileName(self,'Insumos estruturados','','JSON (*.json)')
+        if not path:
+            return
+        try:
+            with Path(path).open('rb') as stream:
+                raw=stream.read(524289)
+            if len(raw)>524288:
+                raise ValueError
+            data=json.loads(raw.decode('utf-8-sig'))
+            if not isinstance(data,dict):
+                raise ValueError
+        except (ValueError,OSError,RecursionError):
+            QMessageBox.warning(self,'Insumos estruturados','Escolha um objeto JSON UTF-8 de até 512 KB.')
+            return
+        self.structured_inputs=data
+        self.structured_input_button.setText('Insumos carregados · trocar arquivo')
+
     def submit(self):
-        cid=self.cid;obj=self.objective;prompt=self.prompt.toPlainText();ids=self.selected_docs();ai=self.use_ai.isChecked();metric=dict(self.metric_config);form=obj=='dados' and self.form.isChecked();proc=obj in ('qualidade','dados') and self.procedure.isChecked();research=self.research.isChecked();facts=dict(self.facts);website=self.website.text().strip();auto=self.auto_plan.isChecked();cloud=self.cloud.isChecked()
-        if (form or proc or obj=='treinamento') and not ai:QMessageBox.warning(self,'Portal SGI','Ative a IA para gerar este material.');return
+        cid=self.cid;obj=self.objective;prompt=self.prompt.toPlainText();ids=self.selected_docs();metric=dict(self.metric_config);form=obj=='dados' and self.form.isChecked();proc=obj in ('qualidade','dados') and self.procedure.isChecked();research=self.research.isChecked();facts=dict(self.facts);website=self.website.text().strip();auto=self.auto_plan.isChecked();cloud=self.cloud.isChecked()
+        profile=self.execution_profile.currentData()
+        inputs=self.structured_inputs
         self.submit_button.setEnabled(False)
         submit_button=self.submit_button
         def fail(msg):
             try:submit_button.setEnabled(True)
             except RuntimeError:pass
             QMessageBox.warning(self,'Portal SGI',msg)
-        self.async_run(lambda:self.s.create_job(cid,obj,prompt,ids,ai,metric,form,proc,research,facts=facts,website=website,auto=auto,cloud=cloud),lambda jid:self.job(cid,jid),'Preparando trabalho...',fail)
+        self.async_run(lambda:self.s.create_job(cid,obj,prompt,ids,metric=metric,form=form,procedure=proc,research=research,facts=facts,website=website,auto=auto,cloud=cloud,execution_profile=profile,structured_inputs=inputs),lambda jid:self.job(cid,jid),'Preparando trabalho...',fail)
     def history(self):
         self.page_start('Trabalhos realizados','Acompanhe a execução, retome trabalhos pausados e baixe resultados.')
         for j in self.s.jobs(self.cid):
@@ -667,7 +701,11 @@ class Window(QMainWindow):
         else:
             self.progress.setRange(0,1);self.progress.setValue(0);self.progress.setFormat('0%')
         self.steps.clear()
-        for i,t in enumerate(j['steps']):self.steps.addItem(('✓  ' if i<j['cursor'] else '○  ')+TOOLS.get(t,t))
+        for i,t in enumerate(j['steps']):
+            result=j['results'][i] if i<len(j['results']) else {}
+            state=result.get('review_state')
+            icon='!' if state in ('pendente de insumo','requer_correcao') else '✓' if i<j['cursor'] else '○'
+            self.steps.addItem(f'{icon}  {TOOLS.get(t,t)}')
         all_notes=[]
         all_warnings=[]
         for note in list(j.get('planning_notes') or []):
