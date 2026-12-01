@@ -1,0 +1,162 @@
+"""Portal integrations for the universal registry and the Windows request form."""
+
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import re
+
+from .capabilities import CapabilityRegistry, CapabilitySpec
+from .evidence import normalize
+from .goals import Condition, GoalSpec
+
+
+@dataclass(frozen=True)
+class Invocation:
+    target: str
+    goal: GoalSpec
+    inputs: dict
+    facts: dict
+    native: object = None
+
+
+def configured_approvals():
+    path = os.environ.get('PORTAL_SGI_CAPABILITY_APPROVALS')
+    if not path:
+        return ()
+    with Path(path).open(encoding='utf-8') as stream:
+        approved = json.load(stream)
+    if not isinstance(approved, list) or any(
+        not isinstance(entry, list) or len(entry) != 3 or any(not isinstance(value, str) or not value for value in entry)
+        for entry in approved
+    ):
+        raise ValueError('Informe distribuição, versão e ponto de entrada de cada extensão aprovada.')
+    return tuple(map(tuple, approved))
+
+
+def builtin_registry(approvals=()):
+    from .autonomy import TOOL_METADATA
+    from .consultation import TOOLS, run_tool
+
+    registry = CapabilityRegistry()
+    required = {
+        'auditoria': ('diagnostico',), 'matriz': ('diagnostico',),
+        'bi_auto': ('perfil_dados',), 'indicadores': ('perfil_dados',), 'analise': ('matriz',),
+    }
+    outputs = {
+        'pesquisa_empresa': 'captures', 'pesquisa': 'captures', 'normas_fontes': 'catalog',
+        'diagnostico': 'checks', 'perfil_dados': 'rows', 'bi_auto': 'series',
+        'indicadores': 'measurements', 'matriz': 'rows', 'processos': 'processes', 'analise': 'items',
+        'nrs': 'rows', 'auditoria': 'plan_id', 'nc_5w2h': 'findings', 'procedimento': 'sections',
+        'formulario': 'fields', 'curso': 'modules', 'revisoes': 'diff',
+    }
+    web = {'pesquisa_empresa', 'pesquisa', 'normas_fontes'}
+    composable = {'processos', 'formulario', 'procedimento', 'nc_5w2h', 'curso'}
+    conditions = {
+        'pesquisa_empresa': 'website', 'pesquisa': 'public_sources', 'normas_fontes': 'public_sources',
+        'matriz': 'criteria', 'analise': 'criteria', 'indicadores': 'metric',
+        'perfil_dados': 'spreadsheets', 'bi_auto': 'spreadsheets', 'revisoes': 'documents',
+    }
+
+    def bind(mode):
+        def execute(invocation):
+            db, company, job, folder, callbacks = invocation.native
+            return run_tool(db, company, job, invocation.target, folder, strategy=mode, **callbacks)
+        return execute
+
+    def register(tool, mode, *, quality=70, permissions=(), prerequisites=()):
+        meta = TOOL_METADATA[tool]
+        path = conditions.get(tool)
+        pre = tuple(Condition(path=p, operation='nonempty') for p in (*((path,) if path else ()), *prerequisites))
+        field = outputs.get(tool)
+        post = (Condition(path=field, operation='present' if tool == 'revisoes' else 'nonempty'),) if field else ()
+        registry.register(CapabilitySpec(
+            key=f'portal.{tool}.{mode}', output=tool, requires=required.get(tool, ()),
+            consumes=tuple(meta['consumes']), preconditions=pre, postconditions=post,
+            permissions=frozenset(permissions), quality=quality, label=TOOLS[tool],
+            aliases=_TERMS.get(tool, ()),
+            domain=meta['agent'], focus=meta['query_focus'], aggregate=tool == 'sintese_executiva',
+            transaction='write' if tool in ('auditoria', 'indicadores') else 'read',
+            checkpoint_option='course_checkpoints' if tool == 'curso' and mode == 'generation' else None,
+        ), bind(mode))
+
+    for tool in TOOLS:
+        if tool in composable | {'analise', 'sintese_executiva'}:
+            register(tool, 'generation', quality=80, permissions=('generation',))
+        if tool in composable:
+            available = ('documents',) if tool == 'curso' else (f'structured.{tool}',)
+            register(tool, 'structured', quality=90, prerequisites=available)
+        elif tool != 'analise':
+            register(tool, 'local', permissions=('public_web',) if tool in web else ())
+    registry.discover(approvals)
+    return registry
+
+
+_TERMS = {
+    'diagnostico': ('diagnostico', 'qualidade'), 'matriz': ('iso', 'criterios'), 'processos': ('processo', 'sipoc', 'bpmn', 'fluxograma'),
+    'auditoria': ('auditoria', 'auditar'), 'nrs': ('nr', 'nrs', 'seguranca', 'sst', 'ocupacional'),
+    'bi_auto': ('indicador', 'planilha', 'dashboard', 'estatistica'),
+    'curso': ('curso', 'treinamento', 'apostila', 'slides'), 'formulario': ('formulario', 'ficha'),
+    'procedimento': ('procedimento', 'instrucao', 'pop'),
+    'nc_5w2h': ('5w2h', 'nao conformidade', 'acao corretiva', 'plano de acao'),
+    'sintese_executiva': ('sintese', 'resumo executivo', 'relatorio executivo', 'consolidacao'),
+}
+_DEFAULT = {
+    'qualidade': ('diagnostico', 'auditoria'), 'seguranca': ('nrs',),
+    'dados': ('diagnostico', 'bi_auto'), 'treinamento': ('curso',),
+}
+
+
+def normalize_request(objective, request, options, registry, *, auto, form, procedure, intent=()):
+    """Interpret the legacy form into expected products. It never orders implementations."""
+    targets = list(_DEFAULT.get(objective, ()))
+    if auto:
+        message = normalize(request)
+        for target, specs in registry.outputs().items():
+            if objective == 'treinamento' and target in ('auditoria', 'nrs', 'matriz', 'processos', 'diagnostico'):
+                continue
+            aliases = {normalize(alias) for spec in specs for alias in spec.aliases if alias.strip()}
+            if any(re.search(r'(?<!\w)' + re.escape(alias) + r'\w*', message) for alias in aliases):
+                targets.append(target)
+        targets.extend(intent)
+    if options['metric'].get('document_id'):
+        targets = [t for t in targets if t != 'bi_auto']
+        targets.append('indicadores')
+    if form:
+        targets.append('formulario')
+    if procedure:
+        targets.append('procedimento')
+    targets.extend(options['structured_inputs'])
+    if objective == 'qualidade' and options['criterion_ids']:
+        targets.append('matriz')
+    if options['website']:
+        targets.insert(0, 'pesquisa_empresa')
+    if options['research_keys']:
+        targets.insert(0, 'normas_fontes' if auto and 'nrs' in targets else 'pesquisa')
+    return list(dict.fromkeys(targets))
+
+
+def planning_facts(goal, options, docs, hardware, *, external_allowed):
+    return {
+        'context': goal.context,
+        'documents': bool(docs),
+        'spreadsheets': any(Path(d.filename).suffix.lower() in ('.xlsx', '.csv') for d in docs),
+        'criteria': bool(options.get('criterion_ids')),
+        'metric': bool((options.get('metric') or {}).get('document_id')),
+        'website': bool(options.get('website')),
+        'public_sources': bool(options.get('research_keys')),
+        'generation': bool(options.get('source_ai_authorized') and options.get('providers')),
+        'external_data': bool(external_allowed and options.get('allow_external') and not options.get('structured_inputs')
+                              and all(d.confidentiality == 'público' for d in docs)),
+        'structured': {k: v is not None for k, v in (options.get('structured_inputs') or {}).items()},
+        'ram_gib': float(hardware.get('ram_gib') or 0),
+        'vram_gib': float(hardware.get('vram_gib') or 0),
+    }
+
+
+def step_specs(plan, request):
+    return [{
+        'tool': node.target, 'agent': node.contract.domain if node.contract else '',
+        'depends_on': list(node.requires), 'consumes': list(node.consumes),
+        'query_focus': f'{node.contract.focus} {request[:240]}'.strip() if node.contract else '',
+    } for node in plan.nodes]

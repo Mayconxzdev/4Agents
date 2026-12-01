@@ -701,11 +701,16 @@ class Window(QMainWindow):
         else:
             self.progress.setRange(0,1);self.progress.setValue(0);self.progress.setFormat('0%')
         self.steps.clear()
+        planned={n['target']:n for n in j.get('execution_plan',{}).get('nodes', [])}
         for i,t in enumerate(j['steps']):
             result=j['results'][i] if i<len(j['results']) else {}
             state=result.get('review_state')
             icon='!' if state in ('pendente de insumo','requer_correcao') else '✓' if i<j['cursor'] else '○'
-            self.steps.addItem(f'{icon}  {TOOLS.get(t,t)}')
+            node=planned.get(t,{})
+            title=result.get('label') or (node.get('contract') or {}).get('label') or TOOLS.get(t,t)
+            self.steps.addItem(f'{icon}  {title}')
+            reason=result.get('planning_reason') or node.get('reason')
+            if reason:self.steps.item(i).setToolTip(reason)
         all_notes=[]
         all_warnings=[]
         for note in list(j.get('planning_notes') or []):
@@ -717,6 +722,7 @@ class Window(QMainWindow):
                 if warn and warn not in all_warnings:all_warnings.append(str(warn))
         notice_lines=[]
         if j['error']:notice_lines.append('Erro: '+j['error'])
+        if j.get('goal_met') is False:notice_lines.append('Há entregáveis ou condições de conclusão pendentes.')
         if all_notes:notice_lines.append('Notas de planejamento:\n'+'\n'.join('• '+n for n in all_notes))
         self.error.setText('\n\n'.join(notice_lines).strip())
         if all_warnings:

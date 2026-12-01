@@ -102,6 +102,8 @@ Todo atendimento gera o mesmo objeto tipado `GoalSpec` (seja via pedido em texto
 O coordenador deve abrir apenas as dependências exigidas pelo resultado pedido. Um curso pode iniciar a investigação de requisitos. Um indicador pode começar pelos dados e depois apoiar uma auditoria. O plano registra qual versão das entradas satisfez cada condição. Introduzir ciclos mediante um novo evento ou revisão, com limites de tentativas e uma nova decisão quando necessária. Um resultado retido continua disponível para revisão e fica fora das etapas que exigem aprovação. As etapas independentes seguem.
 
 ### 3.2. `Capability Registry` Executável (Contratos Versionados)
+
+A implementação do núcleo Windows, a política de extensões e os ensaios de aceite estão descritos no [Núcleo autônomo do Portal SGI](NUCLEO_AUTONOMO_UNIVERSAL.md).
 Cada ferramenta interna ou conector externo entra no runtime via manifesto declarativo (`requires`, `produces`, `preconditions`, `postconditions`, `network`, `learned_model`, `generative_model`, `min_ram_measured_mb`, `license/spdx`, `quality_benchmark`, `fallbacks`).
 - O planejador busca capacidades por **pré-condição e pós-condição**, nunca por `if company == "Vesper"` ou `if tool == "X"`.
 - **Aprendizagem operacional segura:** o Portal registra latência real, pico de RAM, taxa de sucesso e qualidade medida por hardware/perfil de documento para ajustar pesos de seleção no futuro — **nunca** modificando código em runtime.

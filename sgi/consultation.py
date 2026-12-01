@@ -1046,19 +1046,33 @@ def _resolve_query_focus(opts: dict, tool: str, request_text: str) -> str:
     return query_focus_for(tool, request_text)
 
 
-def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=None, save_course_checkpoint=None):
+def validate_job_goal(db, company, job, folder, *, current=True):
     from .goals import ExecutionProfile, GoalSpec, InputRequired
 
-    opts = {**job.options, '_data_dir': folder}
+    opts = job.options
     saved_goal = opts.get('goal_spec')
     goal = GoalSpec.model_validate(saved_goal) if saved_goal is not None else None
+    if goal and (goal.company_id != company.id or goal.company_id != job.company_id
+                 or goal.request != job.request_text or (goal.version == 1 and goal.deliverables != job.steps)
+                 or [d.document_id for d in goal.documents] != opts.get('document_ids', [])):
+        raise ValueError('O objetivo salvo diverge do trabalho. Confira a restauração antes de retomar.')
+    docs = resolve_docs(db, company.id, opts.get('document_ids', []), folder, current=current)
+    if goal and any(
+        revision.sha256 != doc.sha256 or revision.revision != (doc.revision_index or 1)
+        for doc, revision in zip(docs, goal.documents, strict=True)
+    ):
+        raise ValueError('A revisão documental diverge do objetivo salvo.')
+    return goal, docs
+
+
+def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=None, save_course_checkpoint=None, strategy=None):
+    from .goals import ExecutionProfile, InputRequired
+
+    opts = {**job.options, '_data_dir': folder}
+    goal, docs = validate_job_goal(db, company, job, folder, current=tool != 'revisoes')
     execution_profile = goal.execution_profile if goal else None
     symbolic = execution_profile == ExecutionProfile.SYMBOLIC
     if goal:
-        if (goal.company_id != company.id or goal.company_id != job.company_id
-                or goal.request != job.request_text or goal.deliverables != job.steps
-                or [d.document_id for d in goal.documents] != opts.get('document_ids', [])):
-            raise ValueError('O objetivo salvo diverge do trabalho. Confira a restauração antes de retomar.')
         if not execution_profile.allows_generation:
             opts.update(providers=[], source_ai_authorized=False)
         if not execution_profile.allows_external_ai or opts.get('structured_inputs'):
@@ -1071,16 +1085,12 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         opts['_is_cancelled'] = is_cancelled
     if on_progress is not None:
         opts['_on_progress'] = on_progress
-    docs = resolve_docs(db, company.id, opts.get('document_ids', []), folder, current=tool != 'revisoes')
-    if goal and any(
-        revision.sha256 != doc.sha256 or revision.revision != (doc.revision_index or 1)
-        for doc, revision in zip(docs, goal.documents, strict=True)
-    ):
-        raise ValueError('A revisão documental diverge do objetivo salvo.')
+    if strategy in ('local', 'structured'):
+        opts.update(providers=[], source_ai_authorized=False, allow_external=False)
     if goal and opts.get('allow_external') and any(doc.confidentiality != 'público' for doc in docs):
         opts.update(allow_external=False, local_only=True)
     from .adaptive_ai import embedding_model
-    structured = (opts.get('structured_inputs') or {}).get(tool)
+    structured = (opts.get('structured_inputs') or {}).get(tool) if strategy != 'generation' else None
     semantic_model = embedding_model(folder) if tool in AI_TOOLS and opts.get('source_ai_authorized') and structured is None else None
     query_focus = _resolve_query_focus(opts, tool, job.request_text)
     excluded_methods = ()
@@ -1104,7 +1114,7 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         for ri, r in enumerate(job.results, 1):
             if r.get('tool') not in ('pesquisa', 'pesquisa_empresa', 'normas_fontes'):
                 continue
-            for i, capture in enumerate(r['data']['captures'], 1):
+            for i, capture in enumerate(r['data'].get('captures', ()), 1):
                 blocks = []
                 for n, line in enumerate(capture['text'].splitlines(), 1):
                     if len(line.strip()) >= 45:

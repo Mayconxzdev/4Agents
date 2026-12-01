@@ -26,7 +26,10 @@ from .job_runner import lock, find, Worker
 from .storage import initialize_storage
 from .native_exports import export_desktop
 from .analytics import profile
-from .goals import DocumentRevision, ExecutionProfile, GoalSpec
+from .goals import DocumentRevision, ExecutionProfile, GoalSpec, RequestedDeliverables
+from .capabilities import artifact_key, plan_goal
+from .capability_adapters import builtin_registry, configured_approvals, normalize_request, planning_facts, step_specs
+from .universal_queue import update_plan
 from .company_lookup import valid_cnpj, normalize_cnpj, _normalize_website
 from .provider_settings import save, environment_override
 from . import adaptive_ai as _adaptive
@@ -58,10 +61,12 @@ DEFAULT_CLOUD_PRESETS = [
 ]
 
 class Service:
-    def __init__(self,folder):
+    def __init__(self,folder,*,registry=None,approved_extensions=None):
         self.folder=Path(folder).resolve()
         self.engine,self.factory,_=initialize_storage(self.folder)
-        self.worker=Worker(self.factory,self.folder)
+        self.registry=registry if registry is not None else builtin_registry(
+            configured_approvals() if approved_extensions is None else approved_extensions)
+        self.worker=Worker(self.factory,self.folder,registry=self.registry)
         self.worker.start()
     def close(self):
         self.worker.shutdown()
@@ -477,13 +482,13 @@ class Service:
             'latency_ms':res.get('latency_ms',0),
             'reply':res.get('reply',''),
         }
-    def create_job(self,cid,objective,prompt,ids,ai=False,metric=None,form=False,procedure=False,research=False,facts=None,website='',auto=False,cloud=False,*,execution_profile=None,structured_inputs=None):
+    def create_job(self,cid,objective,prompt,ids,ai=False,metric=None,form=False,procedure=False,research=False,facts=None,website='',auto=False,cloud=False,*,execution_profile=None,structured_inputs=None,deliverables=None,goal_context=None,restrictions=None,requirements=None,quality_criteria=None,completion=None):
         prompt=prompt.strip()
         if not 10<=len(prompt)<=8000:raise ValueError('Descreva o trabalho em pelo menos 10 caracteres.')
-        if objective not in ('qualidade','seguranca','dados','treinamento'):raise ValueError('Objetivo inválido')
+        if deliverables is None and objective not in ('qualidade','seguranca','dados','treinamento'):raise ValueError('Objetivo inválido')
         ids=list(dict.fromkeys(ids));metric=metric or {}
         if metric.get('document_id') and metric['document_id'] not in ids:ids.append(metric['document_id'])
-        from .autonomy import build_step_specs, plan, public_url
+        from .autonomy import public_url
         explicit_profile = execution_profile is not None
         selected = ExecutionProfile(execution_profile) if explicit_profile else (
             ExecutionProfile.EXTERNAL_AI if ai and cloud else
@@ -519,32 +524,43 @@ class Service:
                 website=''
             if website:website=public_url(website)
             keys=['mte_catalogo','mte_nr1','mte_nr12','mte_nr4','mte_nr33','mte_nr35'] if research and auto else (['mte_catalogo'] if research else [])
-            intent=None;planning_notice=[]
+            intent=[];planning_notice=[]
             if ai and not providers:
                 planning_notice.append('Nenhum modelo autorizado disponível. O Portal usará os insumos e as ferramentas locais disponíveis.')
             if cloud and ai and any(d.confidentiality!='público' for d in docs):
                 raise ValueError('Nuvem bloqueada: há documentos locais/privados selecionados.')
-            if auto and ai:
+            if auto and ai and deliverables is None:
                 local_config={n:p for n,p in config.items() if p['local']}
                 if local_config:
-                    from .consultation import call_model,IntentPlan
+                    from .consultation import call_model
+                    outputs = self.registry.outputs()
+                    catalog = '\n'.join(f'{tool}: {specs[0].label}' for tool,specs in outputs.items())
                     try:
-                        intent,_=call_model(IntentPlan,'Classifique somente os ENTREGÁVEIS solicitados; temas citados dentro de um treinamento não são outros trabalhos. Objetivo inicial: '+objective+'\nPedido: '+prompt,[],{'providers':list(local_config),'provider_snapshot':{n:provider_signature(p) for n,p in local_config.items()},'_data_dir':self.folder,'local_only':True,'source_ai_authorized':True},company)
-                    except ValueError:planning_notice.append('Planejamento semântico indisponível; aplicado planejamento local por regras.')
-            steps,missing=plan(objective,prompt,docs,criteria,bool(providers),metric,form,procedure,research,website,auto,intent,include_structured=True,supplied_tools=tuple(structured_inputs or {}))
-            missing=planning_notice+missing
+                        parsed,_=call_model(RequestedDeliverables,'Identifique apenas os entregáveis explicitamente solicitados pelo seu identificador no catálogo.\n'+catalog+'\nPedido: '+prompt,[],{'providers':list(local_config),'provider_snapshot':{n:provider_signature(p) for n,p in local_config.items()},'_data_dir':self.folder,'local_only':True,'source_ai_authorized':True},company)
+                        intent=[item for item in parsed['deliverables'] if item in outputs]
+                    except ValueError:planning_notice.append('Interpretação por IA indisponível. O pedido foi interpretado localmente.')
             if cloud and ai:
                 if criteria:raise ValueError('Critérios autorizados só podem ser processados localmente; selecione o perfil local.')
                 company.external_ai_allowed=True
+            options={'native_context':True,'objective':objective,'document_ids':ids,'providers':providers,'provider_snapshot':{n:provider_signature(config[n]) for n in providers},'source_ai_authorized':bool(providers),'allow_external':bool(cloud and ai),'facts':{k:v for k,v in (facts or {}).items() if v in ('sim','não')},'metric':metric,'criterion_ids':criteria,'research_keys':keys,'website':website,'research_as_source':bool(keys or website),'planning_notes':planning_notice,'structured_inputs':structured_inputs or {}}
+            targets = deliverables if deliverables is not None else normalize_request(
+                objective, prompt, options, self.registry, auto=auto, form=form, procedure=procedure, intent=intent)
             goal = GoalSpec(
-                company_id=cid, objective=objective, request=prompt, deliverables=steps,
+                version=2, company_id=cid, objective=objective, request=prompt,
+                deliverables=list(dict.fromkeys(artifact_key(t) for t in targets)),
                 documents=[DocumentRevision(document_id=d.id, revision=d.revision_index or 1, sha256=d.sha256) for d in docs],
                 execution_profile=selected, public_research=bool(keys or website),
+                context=goal_context or {}, restrictions=restrictions or {},
+                requirements=[artifact_key(t) for t in requirements or ()],
+                quality_criteria={artifact_key(k): v for k,v in (quality_criteria or {}).items()}, completion=completion or [],
             )
-            options={'native_context':True,'objective':objective,'document_ids':ids,'providers':providers,'provider_snapshot':{n:provider_signature(config[n]) for n in providers},'source_ai_authorized':bool(providers),'allow_external':bool(cloud and ai),'facts':{k:v for k,v in (facts or {}).items() if v in ('sim','não')},'metric':metric,'criterion_ids':criteria,'research_keys':keys,'website':website,'research_as_source':bool(keys or website),'planning_notes':missing}
+            environment = planning_facts(goal, options, docs, self.hardware_profile(), external_allowed=company.external_ai_allowed)
+            graph = plan_goal(goal, self.registry, environment)
+            steps = [node.target for node in graph.nodes]
             options['goal_spec'] = goal.model_dump(mode='json')
-            options['structured_inputs'] = structured_inputs or {}
-            options['step_specs']=build_step_specs(steps,prompt,objective)
+            options['planning_environment'] = {k:environment[k] for k in ('ram_gib','vram_gib')}
+            options['execution_plan'] = graph.model_dump(mode='json')
+            options['step_specs'] = step_specs(graph, prompt)
             job=ConsultationJob(company_id=cid,request_text=prompt,options=options,steps=steps,results=[],status='na fila',automatic=True)
             db.add(job);db.flush();db.add(Event(company_id=cid,action='enfileirar',entity='trabalho',entity_id=job.id,details='Desktop local'));db.commit();jid=job.id
         self.worker.wake.set();return jid
@@ -561,6 +577,8 @@ class Service:
                         'label':r.get('label',''),
                         'data':r.get('data',{}),
                         'review_state':r.get('review_state',''),
+                        'capability':r.get('capability'),
+                        'planning_reason':r.get('planning_reason'),
                         'quality_warnings':list(r.get('quality_warnings') or []),
                         'planning_notes':list(r.get('planning_notes') or []),
                         'models_used':list(dict.fromkeys(m for m in (
@@ -578,6 +596,9 @@ class Service:
                     error=j.last_error,
                     progress=getattr(j,'progress',None) or {},
                     planning_notes=job_notes,
+                    decision_log=(j.options or {}).get('decision_log', []),
+                    execution_plan=(j.options or {}).get('execution_plan', {}),
+                    goal_met=(j.options or {}).get('goal_met'),
                     results=results,
                 ))
             return out
@@ -585,6 +606,18 @@ class Service:
         with self.factory() as db:
             lock(db);j=find(db,cid,jid)
             if j.status not in ('pausado','aguardando aprovação','em andamento'):raise ValueError('Trabalho não pode ser retomado.')
+            saved = j.options.get('goal_spec') or {}
+            if saved.get('version') == 2:
+                from .consultation import validate_job_goal
+
+                company=db.get(Company,cid)
+                goal, docs = validate_job_goal(db, company, j, self.folder, current='revisoes' not in j.steps[j.cursor:])
+                hardware=self.hardware_profile()
+                j.options={**j.options, 'planning_environment': {k: hardware.get(k, 0) for k in ('ram_gib','vram_gib')}}
+                environment=planning_facts(goal,j.options,docs,hardware,external_allowed=company.external_ai_allowed)
+                update_plan(j,self.registry,environment)
+                if j.cursor == len(j.steps):
+                    j.status='aguardando revisão';db.commit();return
             j.status='na fila';j.last_error='';db.commit()
         self.worker.wake.set()
     def stop_job(self, cid, jid, *, cancel=False):

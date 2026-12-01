@@ -11,6 +11,8 @@ from sqlalchemy import select,text
 from .models import ConsultationJob, Company, Event
 from .consultation import AI_TOOLS, TOOLS, run_tool
 from .goals import InputRequired
+from .capability_adapters import builtin_registry
+from .universal_queue import ImplementationFailed, current_node, run_node, update_plan
 
 class JobConflict(ValueError): pass
 
@@ -25,13 +27,14 @@ def find(db,cid,jid):
     return job
 
 
-def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False):
+def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False,registry=None):
     token=uuid4().hex
     with factory() as db:
         lock(db);job=find(db,cid,jid)
         if job.cursor!=cursor or job.cursor>=len(job.steps) or job.status in ('cancelado','executando') or (job.status=='na fila' and not queued) or (queued and job.status!='na fila'):
             raise JobConflict('Etapa já executada, ocupada ou trabalho encerrado')
         tool=job.steps[cursor]
+        universal = (job.options.get('goal_spec') or {}).get('version') == 2
         total_steps=len(job.steps)
         job.run_token=token;job.status='executando';job.last_error='';job.automatic=queued
         job.progress={'step_index':cursor,'total_steps':total_steps,'tool':tool,'stage':'iniciando','percent':0,'provider':''}
@@ -61,18 +64,40 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False):
             options['course_checkpoints']=dict(list(checkpoints.items())[-2:])
             current.options=options
             checkpoint_db.commit()
-    def finish(db,job,result):
+    def finish(db,job,result,facts=None):
         if job.run_token!=token or job.status!='executando' or job.cursor!=cursor: raise JobConflict('Execução cancelada ou alterada; resultado descartado')
         job.results=[*job.results,result];job.cursor+=1;job.run_token=None
         if tool=='curso' and 'course_checkpoints' in job.options:
             job.options={k:v for k,v in job.options.items() if k!='course_checkpoints'}
+        if universal:
+            update_plan(job, registry, facts)
         model = (result.get('model') or {}).get('model', '')
         job.progress={'step_index':job.cursor,'total_steps':total_steps,'tool':tool,'stage':'concluido','percent':100,'provider':str(model)}
         job.status='aguardando revisão' if job.cursor==len(job.steps) else ('na fila' if queued else 'em andamento')
         action = 'registrar pendência' if result.get('review_state') == 'pendente de insumo' else 'executar'
         db.add(Event(company_id=cid,user_id=actor,action=action,entity='trabalho',entity_id=jid,details=tool));db.commit()
     try:
-        if tool in AI_TOOLS or tool in ('pesquisa','pesquisa_empresa','perfil_dados','bi_auto','normas_fontes','sintese_executiva'):
+        if universal:
+            registry = registry if registry is not None else builtin_registry()
+            callbacks = {'is_cancelled': is_cancelled, 'on_progress': on_progress}
+            if tool == 'curso':
+                callbacks['save_course_checkpoint'] = save_course_checkpoint
+            with factory() as db:
+                job = find(db,cid,jid)
+                if job.run_token != token:
+                    raise JobConflict('Execução cancelada')
+                node = current_node(job)
+                if node.contract and node.contract.transaction == 'write':
+                    lock(db);job = find(db,cid,jid)
+                    if job.run_token != token:
+                        raise JobConflict('Execução cancelada')
+                    result, facts = run_node(db, db.get(Company,cid), job, folder, registry, {})
+                    finish(db,job,result,facts)
+                    return ''
+                result, facts = run_node(db, db.get(Company,cid), job, folder, registry, callbacks)
+            with factory() as db:
+                lock(db);job = find(db,cid,jid);finish(db,job,result,facts)
+        elif tool in AI_TOOLS or tool in ('pesquisa','pesquisa_empresa','perfil_dados','bi_auto','normas_fontes','sintese_executiva'):
             # Read-only computation: don't hold a SQLite write lock over the model request.
             with factory() as db:
                 job=find(db,cid,jid)
@@ -94,6 +119,24 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False):
                 if job.run_token!=token: raise JobConflict('Execução cancelada')
                 result=run_tool(db,db.get(Company,cid),job,tool,folder);finish(db,job,result)
         return ''
+    except ImplementationFailed as exc:
+        with factory() as db:
+            lock(db);job=find(db,cid,jid)
+            if job.run_token==token:
+                checkpoint = exc.node.contract.checkpoint_option if exc.node.contract else None
+                if exc.interrupted and checkpoint and job.options.get(checkpoint):
+                    job.run_token=None;job.status='pausado';job.last_error=str(exc)[:700]
+                    job.progress={'step_index':cursor,'total_steps':len(job.steps),'tool':tool,'stage':'pausado','percent':0}
+                    db.add(Event(company_id=cid,user_id=actor,action='pausar com checkpoint',entity='trabalho',entity_id=jid,details=exc.node.capability))
+                    db.commit()
+                    return job.last_error
+                update_plan(job,registry,exc.facts,exc)
+                job.run_token=None
+                job.status='aguardando revisão' if job.cursor==len(job.steps) else ('na fila' if queued else 'em andamento')
+                job.progress={'step_index':cursor,'total_steps':len(job.steps),'tool':tool,'stage':'replanejado','percent':0}
+                db.add(Event(company_id=cid,user_id=actor,action='replanejar',entity='trabalho',entity_id=jid,details=exc.node.capability))
+                db.commit()
+        return ''
     except Exception as exc:
         msg=str(exc)[:700] if isinstance(exc,(ValueError,KeyError,TypeError)) else f'Falha interna ({type(exc).__name__}); consulte diagnóstico local'
         with factory() as db:
@@ -106,8 +149,9 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False):
 
 
 class Worker:
-    def __init__(self,factory,folder):
+    def __init__(self,factory,folder,*,registry=None):
         self.factory=factory;self.folder=folder;self.stop=ThreadEvent();self.wake=ThreadEvent();self.thread=None
+        self.registry=registry
     def start(self):
         # Local server is single-instance. No automatic replay after crash/shutdown.
         self.stop.clear();self.wake.clear()
@@ -124,7 +168,7 @@ class Worker:
                     job=db.scalar(select(ConsultationJob).where(ConsultationJob.status=='na fila').order_by(ConsultationJob.id))
                     item=(job.company_id,job.id,job.cursor,job.queued_by) if job else None
                 if item:
-                    try: next_step(self.factory,self.folder,*item,queued=True)
+                    try: next_step(self.factory,self.folder,*item,queued=True,registry=self.registry)
                     except JobConflict: pass
                     continue
             except Exception:
