@@ -1,6 +1,6 @@
 """Modelo relacional para o consultor SGI. Cada registro operacional tem company_id."""
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, ForeignKeyConstraint, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -10,6 +10,10 @@ def utcnow():
 
 class Base(DeclarativeBase):
     pass
+
+
+class Scoped:
+    scope_id: Mapped[int | None] = mapped_column(ForeignKey('enterprise_scopes.id'), nullable=True)
 
 
 class User(Base):
@@ -36,7 +40,24 @@ class Company(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
-class Document(Base):
+class EnterpriseScope(Base):
+    __tablename__ = 'enterprise_scopes'
+    __table_args__ = (
+        UniqueConstraint('company_id', 'parent_key', 'kind', 'name_key'),
+        UniqueConstraint('company_id', 'id'),
+        ForeignKeyConstraint(['company_id', 'parent_id'], ['enterprise_scopes.company_id', 'enterprise_scopes.id']),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey('companies.id'), index=True)
+    parent_id: Mapped[int | None] = mapped_column(nullable=True)
+    parent_key: Mapped[int] = mapped_column(default=0)
+    kind: Mapped[str] = mapped_column(String(30))
+    name: Mapped[str] = mapped_column(String(180))
+    name_key: Mapped[str] = mapped_column(String(180))
+    identifier: Mapped[str] = mapped_column(String(60), default='')
+
+
+class Document(Scoped, Base):
     __tablename__ = "documents"
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -114,7 +135,7 @@ class EvidenceLink(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
-class AuditPlan(Base):
+class AuditPlan(Scoped, Base):
     """Plano de auditoria registrado e fechado apenas por revisão humana."""
     __tablename__ = "audit_plans"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -132,7 +153,7 @@ class AuditPlan(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
-class AuditCheck(Base):
+class AuditCheck(Scoped, Base):
     __tablename__ = "audit_checks"
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -147,7 +168,7 @@ class AuditCheck(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
-class Finding(Base):
+class Finding(Scoped, Base):
     __tablename__ = "findings"
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -161,7 +182,7 @@ class Finding(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
-class CorrectiveAction(Base):
+class CorrectiveAction(Scoped, Base):
     __tablename__ = "corrective_actions"
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -178,7 +199,7 @@ class CorrectiveAction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
-class Indicator(Base):
+class Indicator(Scoped, Base):
     __tablename__ = "indicators"
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -188,7 +209,7 @@ class Indicator(Base):
     formula_note: Mapped[str] = mapped_column(Text, default="")
 
 
-class Measurement(Base):
+class Measurement(Scoped, Base):
     __tablename__ = "measurements"
     __table_args__ = (UniqueConstraint("indicator_id", "period"),)
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -199,7 +220,7 @@ class Measurement(Base):
     source: Mapped[str] = mapped_column(String(180), default="")
 
 
-class FormTemplate(Base):
+class FormTemplate(Scoped, Base):
     __tablename__ = "form_templates"
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -209,7 +230,7 @@ class FormTemplate(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
-class FormSubmission(Base):
+class FormSubmission(Scoped, Base):
     __tablename__ = "form_submissions"
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -218,7 +239,7 @@ class FormSubmission(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
-class Course(Base):
+class Course(Scoped, Base):
     __tablename__ = "courses"
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
@@ -258,7 +279,7 @@ class ExecutionPlan(Base):
     executed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
-class Event(Base):
+class Event(Scoped, Base):
     __tablename__ = "events"
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id"), nullable=True)
@@ -269,7 +290,7 @@ class Event(Base):
     details: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
-class ConsultationJob(Base):
+class ConsultationJob(Scoped, Base):
     """Plan and source selection are persisted before execution; each step commits atomically."""
     __tablename__ = 'consultation_jobs'
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -285,7 +306,44 @@ class ConsultationJob(Base):
     queued_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
     automatic: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(40), default='aguardando aprovação')
+    replay_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class KnowledgeNode(Base):
+    __tablename__ = 'knowledge_nodes'
+    __table_args__ = (
+        UniqueConstraint('company_id', 'scope_key', 'id'),
+        UniqueConstraint('company_id', 'scope_key', 'identity', 'revision'),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey('companies.id'), index=True)
+    scope_key: Mapped[int] = mapped_column(Integer, default=0)
+    identity: Mapped[str] = mapped_column(String(240))
+    revision: Mapped[int] = mapped_column(default=1)
+    kind: Mapped[str] = mapped_column(String(40))
+    title: Mapped[str] = mapped_column(String(240))
+    state: Mapped[str] = mapped_column(String(30))
+    digest: Mapped[str] = mapped_column(String(64))
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    provenance: Mapped[dict] = mapped_column(JSON, default=dict)
+    stale: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class KnowledgeEdge(Base):
+    __tablename__ = 'knowledge_edges'
+    __table_args__ = (
+        ForeignKeyConstraint(['company_id', 'scope_key', 'dependent_id'],
+                             ['knowledge_nodes.company_id', 'knowledge_nodes.scope_key', 'knowledge_nodes.id']),
+        ForeignKeyConstraint(['company_id', 'scope_key', 'source_id'],
+                             ['knowledge_nodes.company_id', 'knowledge_nodes.scope_key', 'knowledge_nodes.id']),
+    )
+    company_id: Mapped[int] = mapped_column(Integer)
+    scope_key: Mapped[int] = mapped_column(Integer)
+    dependent_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    relation: Mapped[str] = mapped_column(String(30), primary_key=True)
 
 class IndexRun(Base):
     __tablename__ = 'index_runs'

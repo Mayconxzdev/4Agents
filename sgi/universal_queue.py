@@ -5,6 +5,7 @@ from .capability_adapters import Invocation, planning_facts, step_specs
 from .consultation import validate_job_goal
 from .goals import GoalSpec, InputRequired
 from .capabilities import plan_goal
+from .enterprise_memory import scoped_context
 
 
 class ImplementationFailed(Exception):
@@ -35,6 +36,9 @@ def run_node(db, company, job, folder, registry, callbacks):
     facts = planning_facts(goal, job.options, docs, job.options.get('planning_environment', {}),
                            external_allowed=company.external_ai_allowed)
     facts['evidence'] = _evidence(job.results)
+    memory = scoped_context(db, job)
+    facts['enterprise_memory'] = memory
+    facts['context'] = {**facts['context'], 'enterprise_memory': memory}
     if not node.capability:
         relevant = [v['reason'] for v in job.options.get('decision_log', ())
                     if v['target'] == node.target]
@@ -60,8 +64,13 @@ def run_node(db, company, job, folder, registry, callbacks):
         if item.input_type is not None:
             inputs = item.input_type.validate_python(inputs, strict=True)
         native = (db, company, job, folder, callbacks) if item.origin == 'internal' else None
-        result = item.execute(Invocation(node.target, goal.model_copy(deep=True), deepcopy(inputs),
-                                         deepcopy(facts), native))
+        invocation_facts = {**facts, 'evidence': inputs}
+        invocation_goal = goal.model_copy(deep=True)
+        invocation_goal.context['enterprise_memory'] = memory
+        if memory and 'external_data' in item.spec.permissions:
+            raise InputRequired('A memória deste trabalho é local.')
+        result = item.execute(Invocation(node.target, invocation_goal, deepcopy(inputs),
+                                         deepcopy(invocation_facts), native))
         if not isinstance(result, dict) or not isinstance(result.get('data'), dict):
             raise InputRequired('O adaptador retornou um resultado fora do contrato.')
         registry.validate_output(node.target, result['data'])
@@ -78,6 +87,8 @@ def run_node(db, company, job, folder, registry, callbacks):
                                    interrupted=not isinstance(exc, InputRequired)) from exc
     result.update(tool=node.target, label=result.get('label') or item.spec.label or node.target,
                   capability=item.spec.identity, execution_state='fulfilled', planning_reason=node.reason)
+    result.setdefault('context_used', list(inputs))
+    result.setdefault('memory_used', [entry['id'] for entry in memory] if not item.spec.identity.startswith('portal.') else [])
     return result, facts
 
 

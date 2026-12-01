@@ -372,14 +372,14 @@ def call_model(schema, prompt, sources, options, company, *, client_factory=http
     )
 
 
-def resolve_docs(db, company_id, ids, folder, *, current=True):
+def resolve_docs(db, company_id, ids, folder, *, current=True, scope_id=None):
     if len(ids) > 30 or len(set(ids)) != len(ids):
         raise ValueError('Selecione até 30 documentos distintos')
     docs = []
     for i in ids:
         doc = db.get(Document, i)
-        if not doc or doc.company_id != company_id or (current and not doc.is_current):
-            raise ValueError('Documento não pertence à empresa ou revisão não está vigente')
+        if not doc or doc.company_id != company_id or doc.scope_id != scope_id or (current and not doc.is_current):
+            raise ValueError('Documento fora da empresa, do escopo selecionado ou da revisão vigente')
         path = folder / 'uploads' / doc.storage_name
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != doc.sha256:
             raise ValueError('Integridade documental não confirmada')
@@ -1056,7 +1056,8 @@ def validate_job_goal(db, company, job, folder, *, current=True):
                  or goal.request != job.request_text or (goal.version == 1 and goal.deliverables != job.steps)
                  or [d.document_id for d in goal.documents] != opts.get('document_ids', [])):
         raise ValueError('O objetivo salvo diverge do trabalho. Confira a restauração antes de retomar.')
-    docs = resolve_docs(db, company.id, opts.get('document_ids', []), folder, current=current)
+    docs = resolve_docs(db, company.id, opts.get('document_ids', []), folder, current=current,
+                        scope_id=getattr(job, 'scope_id', None))
     if goal and any(
         revision.sha256 != doc.sha256 or revision.revision != (doc.revision_index or 1)
         for doc, revision in zip(docs, goal.documents, strict=True)
@@ -1067,6 +1068,7 @@ def validate_job_goal(db, company, job, folder, *, current=True):
 
 def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=None, save_course_checkpoint=None, strategy=None):
     from .goals import ExecutionProfile, InputRequired
+    from .enterprise_memory import scoped_context
 
     opts = {**job.options, '_data_dir': folder}
     goal, docs = validate_job_goal(db, company, job, folder, current=tool != 'revisoes')
@@ -1106,6 +1108,17 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
                     required_ids.update(sid for sid in row['source_ids'] if type(sid) is int)
     sources = select_sources(db, docs, job.request_text, semantic_model, query_focus=query_focus,
                              excluded_methods=excluded_methods, required_ids=required_ids)
+    memory = []
+    if goal and goal.version == 2 and (tool == 'diagnostico' or (tool in AI_TOOLS and opts.get('source_ai_authorized'))):
+        memory = scoped_context(db, job)
+    if tool in AI_TOOLS and opts.get('source_ai_authorized'):
+        if memory:
+            opts.update(allow_external=False, local_only=True)
+        for entry in memory[:4]:
+            sources.insert(0, {'id': -(900000000000 + entry['id']), 'knowledge_id': entry['id'],
+                              'document_id': None, 'title': entry['title'], 'edition': str(entry['revision']),
+                              'location': 'Memória verificada', 'text': json.dumps(entry['payload'], ensure_ascii=False)[:1100],
+                              'sha256': entry['digest'], 'confidentiality': 'local'})
     job_ctx = build_job_context(job, tool)
 
     research_sources = []
@@ -1304,6 +1317,13 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
             'checks': rows,
             'scope': f'{len(docs)} documento(s), {len(sources)} trecho(s) selecionados; não é avaliação ISO integral',
         }
+        base['documents_examined'] = [doc.id for doc in docs]
+        if memory:
+            base['data']['memoria_verificada'] = [
+                {'titulo': entry['title'], 'informação': entry['payload'], 'revisão': entry['revision']}
+                for entry in memory
+            ]
+            base['memory_used'] = [entry['id'] for entry in memory]
 
     elif tool == 'nrs':
         from . import nr_investigation
@@ -1347,6 +1367,7 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
     elif tool == 'auditoria':
         plan = AuditPlan(
             company_id=company.id,
+            scope_id=getattr(job,'scope_id',None),
             title=('Auditoria preliminar — ' + job.request_text)[:200],
             objective=job.request_text,
             scope=company.sector or 'Escopo a confirmar',
@@ -1379,10 +1400,11 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
                 questions.append(f"Confirmar aplicabilidade e evidências da {nr_row.get('code')} ({nr_row.get('title', '')[:120]}).")
         questions = list(dict.fromkeys(questions))
         for question in questions:
-            db.add(AuditCheck(company_id=company.id, plan_id=plan.id, question=question[:500], criterion='Critério a confirmar com auditor'))
+            db.add(AuditCheck(company_id=company.id, scope_id=getattr(job,'scope_id',None), plan_id=plan.id, question=question[:500], criterion='Critério a confirmar com auditor'))
         for s in sources[:12]:
             db.add(AuditCheck(
                 company_id=company.id,
+                scope_id=getattr(job,'scope_id',None),
                 plan_id=plan.id,
                 question=f'Conferir evidência em {s["title"]}, {s["location"]}'[:500],
                 document_id=s['document_id'],
@@ -1479,9 +1501,10 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         doc = next((d for d in docs if d.id == ident), None)
         if not doc:
             raise ValueError('Selecione o documento de dados no trabalho')
-        result = calculate((folder / 'uploads' / doc.storage_name).read_bytes(), doc.filename, cfg.get('sheet', ''), cfg.get('period_col', ''), cfg.get('value_col', ''), cfg.get('operation', ''), cfg.get('denominator_col', ''))
+        result = calculate((folder / 'uploads' / doc.storage_name).read_bytes(), doc.filename, cfg.get('sheet', ''), cfg.get('period_col', ''), cfg.get('value_col', ''), cfg.get('operation', ''), cfg.get('denominator_col', ''), trace=True)
         ind = Indicator(
             company_id=company.id,
+            scope_id=getattr(job,'scope_id',None),
             name=(cfg.get('name') or 'Indicador calculado')[:150],
             unit='%' if cfg['operation'] == 'percentual' else cfg.get('unit', 'unidade')[:40],
             formula_note=f'{cfg["operation"]}: {cfg.get("value_col", "")} / {cfg.get("denominator_col", "")}; período {cfg.get("period_col", "")}. Documento #{doc.id} SHA256 {doc.sha256}',
@@ -1489,7 +1512,8 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         db.add(ind)
         db.flush()
         for m in result['measurements']:
-            db.add(Measurement(company_id=company.id, indicator_id=ind.id, period=m['period'], value=m['value'], source=f'Doc #{doc.id}; {m["rows"]} registros; {doc.sha256[:16]}'))
+            m.update(document_id=doc.id, sheet=cfg.get('sheet',''))
+            db.add(Measurement(company_id=company.id, scope_id=getattr(job,'scope_id',None), indicator_id=ind.id, period=m['period'], value=m['value'], source=f'Doc #{doc.id}; {m["rows"]} registros; {doc.sha256[:16]}'))
         base['data'] = {**result, 'indicator_id': ind.id, 'document_id': doc.id, 'sha256': doc.sha256, 'mapping': cfg}
 
     elif tool == 'revisoes':
@@ -1634,18 +1658,21 @@ def materialize_draft(db, company, job, result):
     tool = result['tool']
     if tool == 'curso':
         obj = course_from_result(company, result)
+        obj.scope_id = getattr(job, 'scope_id', None)
     elif tool == 'formulario':
         verified = FormDraft.model_validate(d)
         from .form_engine import validate_schema
         obj = FormTemplate(
             company_id=company.id,
+            scope_id=getattr(job, 'scope_id', None),
             title=('[Rascunho] ' + verified.title)[:150],
             schema=validate_schema([f.model_dump() for f in verified.fields]),
         )
     elif tool == 'nc_5w2h':
         verified = NC5W2HDraft.model_validate({k: d[k] for k in ('findings', 'uncertainties') if k in d})
         from .auditing import materialize_nc_5w2h
-        ids = materialize_nc_5w2h(db, company, verified.model_dump(), result.get('sources') or [])
+        ids = materialize_nc_5w2h(db, company, verified.model_dump(), result.get('sources') or [],
+                                 scope_id=getattr(job,'scope_id',None))
         return ids[0] if ids else None
     else:
         raise ValueError('Tipo de rascunho não incorporável')

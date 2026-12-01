@@ -174,7 +174,7 @@ class Task(QRunnable):
         except Exception as e:self.signals.failed.emit(str(e) or type(e).__name__)
 class Window(QMainWindow):
     def __init__(self,service):
-        super().__init__();self.s=service;self.pool=QThreadPool(self);self.pool.setMaxThreadCount(2);self.pending=[];self.cid=None;self.objective='qualidade';self.ai_models=[];self.ai_checking=True;self.metric_config={};self.current_job=None
+        super().__init__();self.s=service;self.pool=QThreadPool(self);self.pool.setMaxThreadCount(2);self.pending=[];self.cid=None;self.scope_id=None;self.objective='qualidade';self.ai_models=[];self.ai_checking=True;self.metric_config={};self.current_job=None
         self.setWindowTitle('Portal SGI | Estúdio de consultoria');self.resize(1160,760);self.setMinimumSize(890,620)
         root=QWidget();root.setObjectName('canvas');self.setCentralWidget(root);outer=QHBoxLayout(root);outer.setContentsMargins(0,0,0,0);outer.setSpacing(0)
         side=QFrame();side.setObjectName('side');side.setFixedWidth(210);sl=QVBoxLayout(side);sl.setContentsMargins(14,25,14,20);sl.setSpacing(10)
@@ -185,6 +185,15 @@ class Window(QMainWindow):
         sl.addStretch();sl.addWidget(label('●  Ambiente local'));sl.addWidget(label('Dados neste computador',wrap=True));outer.addWidget(side)
         body=QWidget();bl=QVBoxLayout(body);bl.setContentsMargins(30,23,30,18);bl.setSpacing(15)
         top=QHBoxLayout();top.addWidget(label('ESPAÇO DE TRABALHO','eyebrow'));top.addStretch();self.company_combo=QComboBox();self.company_combo.setMinimumWidth(250);self.company_combo.currentIndexChanged.connect(self.company_changed);top.addWidget(self.company_combo);top.addWidget(button('+ Empresa',self.add_company,True));bl.addLayout(top)
+        scopes=QHBoxLayout()
+        self.scope_combo=QComboBox()
+        self.scope_combo.setAccessibleName('Estabelecimento ou unidade ativa')
+        self.scope_combo.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Fixed)
+        self.scope_combo.currentIndexChanged.connect(self.scope_changed)
+        scopes.addWidget(self.scope_combo,1)
+        scopes.addWidget(button('Unidades',self.manage_scopes))
+        scopes.addWidget(button('Memória',self.open_memory))
+        bl.addLayout(scopes)
         self.scroll=QScrollArea();self.scroll.setWidgetResizable(True);self.page=QWidget();self.page.setObjectName('canvas');self.content=QVBoxLayout(self.page);self.content.setContentsMargins(1,2,8,8);self.content.setSpacing(14);self.scroll.setWidget(self.page);bl.addWidget(self.scroll,1)
         self.status=label('Pronto. Seus dados ficam neste computador.','sub');bl.addWidget(self.status);outer.addWidget(body,1)
         self.reload_companies();self.home()
@@ -236,11 +245,43 @@ class Window(QMainWindow):
             b.setProperty('active',b.text()==active);b.style().unpolish(b);b.style().polish(b)
         self.content.addWidget(label(title,'heading'));self.content.addWidget(label(subtitle,'sub',True))
     def reload_companies(self,selected=None):
+        previous=self.cid
         self.company_combo.blockSignals(True);self.company_combo.clear();self.company_combo.addItem('Selecione uma empresa',None)
         for c in self.s.companies():self.company_combo.addItem(c['name'],c['id'])
         idx=self.company_combo.findData(selected if selected is not None else self.cid)
         self.company_combo.setCurrentIndex(idx if idx>0 else (1 if self.company_combo.count()>1 else 0));self.cid=self.company_combo.currentData();self.company_combo.blockSignals(False)
-    def company_changed(self):self.cid=self.company_combo.currentData();self.home()
+        self.reload_scopes(self.scope_id if previous==self.cid else None)
+    def company_changed(self):
+        self.cid=self.company_combo.currentData()
+        self.reload_scopes()
+        self.home()
+    def reload_scopes(self, selected=None):
+        self.scope_combo.blockSignals(True)
+        self.scope_combo.clear()
+        self.scope_combo.addItem('Empresa · contexto geral',None)
+        scopes=self.s.scopes(self.cid) if self.cid else []
+        names={scope['id']:scope['name'] for scope in scopes}
+        for scope in scopes:
+            parent=names.get(scope['parent_id'])
+            caption=f"{parent} / {scope['name']}" if parent else scope['name']
+            self.scope_combo.addItem(caption,scope['id'])
+        self.scope_combo.setCurrentIndex(max(0,self.scope_combo.findData(selected)))
+        self.scope_id=self.scope_combo.currentData()
+        self.scope_combo.blockSignals(False)
+    def scope_changed(self):
+        self.scope_id=self.scope_combo.currentData()
+        if self.active_page=='Novo trabalho':
+            self.work(self.objective)
+        else:
+            self.home()
+    def manage_scopes(self):
+        if self.cid:
+            from native_memory_ui import scopes_dialog
+            scopes_dialog(self)
+    def open_memory(self):
+        if self.cid:
+            from native_memory_ui import memory_dialog
+            memory_dialog(self)
     def home(self):
         self.page_start('O que vamos fazer hoje?','Escolha uma empresa e o trabalho desejado. A complexidade fica por conta do Portal.')
         if not self.ai_checking and not (self.ai_models or self.s.configured_ai_summary()['has_cloud']):
@@ -260,9 +301,9 @@ class Window(QMainWindow):
             grid.addWidget(w,i//2,i%2)
         self.content.addLayout(grid)
         w,l=card();l.addWidget(label('Atividade recente','cardtitle'))
-        for j in self.s.jobs(self.cid)[:4]:
+        for j in self.s.jobs(self.cid,scope_id=self.scope_id)[:4]:
             l.addWidget(button(f"#{j['id']} · {j['request'][:65]} · {j['status']}",lambda checked=False,j=j:self.job(j['company_id'],j['id'])))
-        if not self.s.jobs(self.cid):l.addWidget(label('Seus trabalhos aparecerão aqui.','sub'))
+        if not self.s.jobs(self.cid,scope_id=self.scope_id):l.addWidget(label('Seus trabalhos aparecerão aqui.','sub'))
         self.content.addWidget(w);self.content.addStretch()
     def companies(self):
         self.page_start('Empresas','Gerencie os atendimentos cadastrados ou procure uma nova empresa.')
@@ -479,7 +520,7 @@ class Window(QMainWindow):
     def load_docs(self,selected=None):
         old=set(selected or [])
         self.doclist.clear()
-        for d in self.s.docs(self.cid):
+        for d in self.s.docs(self.cid,scope_id=self.scope_id):
             conf=d.get('confidentiality','local')
             rev=d.get('revision_index',1)
             item=QListWidgetItem(f"{d['title']}  ·  [{conf}]  ·  rev {rev}  ·  {d['status']}")
@@ -503,7 +544,7 @@ class Window(QMainWindow):
         next_level='público' if current!='público' else 'local'
         checked=self.selected_docs()
         try:
-            self.s.set_document_confidentiality(self.cid,did,next_level)
+            self.s.set_document_confidentiality(self.cid,did,next_level,scope_id=self.scope_id)
             self.load_docs(checked)
             self.status.setText(f'Documento marcado como {next_level}.')
         except Exception as e:
@@ -521,7 +562,8 @@ class Window(QMainWindow):
                 except RuntimeError:pass
             self.status.setText('Nova revisão importada com sucesso.')
         profile=self.execution_profile.currentData()
-        self.async_run(lambda:self.s.replace_document(cid,did,path,execution_profile=profile),done,'Importando nova revisão...')
+        scope=self.scope_id
+        self.async_run(lambda:self.s.replace_document(cid,did,path,execution_profile=profile,scope_id=scope),done,'Importando nova revisão...')
     def delete_selected_doc(self):
         item=self._active_doc_item()
         if item is None:QMessageBox.information(self,'Documentos','Selecione um documento na lista para remover.');return
@@ -529,18 +571,18 @@ class Window(QMainWindow):
         if QMessageBox.question(self,'Remover documento',f"Remover permanentemente o documento selecionado?\n{item.text()}")!=QMessageBox.Yes:return
         checked=[x for x in self.selected_docs() if x!=did]
         try:
-            self.s.delete_document(self.cid,did)
+            self.s.delete_document(self.cid,did,scope_id=self.scope_id)
             self.load_docs(checked)
             self.status.setText('Documento removido.')
         except Exception as e:
             QMessageBox.warning(self,'Portal SGI',str(e))
     def import_file_paths(self,files):
         if not files:return
-        cid=self.cid;target=self.doclist;prev=self.selected_docs();profile=self.execution_profile.currentData()
+        cid=self.cid;target=self.doclist;prev=self.selected_docs();profile=self.execution_profile.currentData();scope=self.scope_id
         def run():
             ids=[];errors=[]
             for p in files:
-                try:ids.append(self.s.import_file(cid,p,execution_profile=profile))
+                try:ids.append(self.s.import_file(cid,p,execution_profile=profile,scope_id=scope))
                 except Exception as e:errors.append(Path(p).name+': '+str(e))
             return ids,errors
         def done(result):
@@ -564,7 +606,7 @@ class Window(QMainWindow):
         def save():self.facts={k:b.currentText() for k,b in boxes.items() if b.currentText() in ('sim','não')};d.accept()
         bb.accepted.connect(save);bb.rejected.connect(d.reject);d.exec()
     def metric_dialog(self):
-        docs=[x for x in self.s.docs(self.cid) if Path(x['filename']).suffix.lower() in ('.csv','.xlsx')]
+        docs=[x for x in self.s.docs(self.cid,scope_id=self.scope_id) if Path(x['filename']).suffix.lower() in ('.csv','.xlsx')]
         if not docs:QMessageBox.information(self,'Indicador','Adicione uma planilha CSV ou XLSX primeiro.');return
         d=QDialog(self);d.setWindowTitle('Calcular indicador');d.resize(560,420);l=QFormLayout(d);doc=QComboBox();sheet=QComboBox();date=QComboBox();value=QComboBox();den=QComboBox();op=QComboBox();op.addItems(['soma','média','contagem','percentual']);name=QLineEdit('Indicador mensal');note=label('Confira as colunas sugeridas.','sub',True)
         for x in docs:doc.addItem(x['title'],x['id'])
@@ -578,7 +620,8 @@ class Window(QMainWindow):
                 if found:box.setCurrentText(found)
             note.setText(str(p['rows'])+' linhas. Confirme o significado dos campos.')
         def load(*_):
-            cid=self.cid;did=doc.currentData();tab=sheet.currentText();self.async_run(lambda:self.s.sheet_profile(cid,did,tab),profile_done,'Identificando colunas...',note.setText)
+            cid=self.cid;did=doc.currentData();tab=sheet.currentText();scope=self.scope_id
+            self.async_run(lambda:self.s.sheet_profile(cid,did,tab,scope_id=scope),profile_done,'Identificando colunas...',note.setText)
         doc.currentIndexChanged.connect(lambda:(sheet.clear(),load()));sheet.currentIndexChanged.connect(load);load()
         bb=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);l.addRow(bb)
         def accept():
@@ -608,16 +651,18 @@ class Window(QMainWindow):
         cid=self.cid;obj=self.objective;prompt=self.prompt.toPlainText();ids=self.selected_docs();metric=dict(self.metric_config);form=obj=='dados' and self.form.isChecked();proc=obj in ('qualidade','dados') and self.procedure.isChecked();research=self.research.isChecked();facts=dict(self.facts);website=self.website.text().strip();auto=self.auto_plan.isChecked();cloud=self.cloud.isChecked()
         profile=self.execution_profile.currentData()
         inputs=self.structured_inputs
+        scope=self.scope_id
         self.submit_button.setEnabled(False)
         submit_button=self.submit_button
         def fail(msg):
             try:submit_button.setEnabled(True)
             except RuntimeError:pass
             QMessageBox.warning(self,'Portal SGI',msg)
-        self.async_run(lambda:self.s.create_job(cid,obj,prompt,ids,metric=metric,form=form,procedure=proc,research=research,facts=facts,website=website,auto=auto,cloud=cloud,execution_profile=profile,structured_inputs=inputs),lambda jid:self.job(cid,jid),'Preparando trabalho...',fail)
+        self.async_run(lambda:self.s.create_job(cid,obj,prompt,ids,metric=metric,form=form,procedure=proc,research=research,facts=facts,website=website,auto=auto,cloud=cloud,execution_profile=profile,structured_inputs=inputs,scope_id=scope),
+                       lambda jid:self.job(cid,jid) if (self.cid,self.scope_id)==(cid,scope) else None,'Preparando trabalho...',fail)
     def history(self):
         self.page_start('Trabalhos realizados','Acompanhe a execução, retome trabalhos pausados e baixe resultados.')
-        for j in self.s.jobs(self.cid):
+        for j in self.s.jobs(self.cid,scope_id=self.scope_id):
             w,l=card();l.addWidget(label(f"#{j['id']} · {j['status']}",'cardtitle'));l.addWidget(label(j['request'][:200],'sub',True));l.addWidget(button('Abrir trabalho',lambda checked=False,j=j:self.job(j['company_id'],j['id'])));self.content.addWidget(w)
         self.content.addStretch()
     def job(self,cid,jid):
@@ -625,7 +670,8 @@ class Window(QMainWindow):
         self.current_job=(cid,jid);w,l=card();self.jobtitle=label('','cardtitle',True);self.jobstate=label('','sub',True);self.progress=QProgressBar();self.steps=QListWidget();self.steps.setMaximumHeight(150);self.error=label('','sub',True);self.warnings_label=label('','warningbox',True);self.warnings_label.setVisible(False)
         for v in (self.jobtitle,self.jobstate,self.progress,self.steps,self.error,self.warnings_label):l.addWidget(v)
         row=QHBoxLayout()
-        self.resume_btn=button('Retomar',lambda:self.async_run(lambda:self.s.resume(cid,jid),lambda _:self.refresh_job(),'Retomando...'))
+        scope=self.scope_id
+        self.resume_btn=button('Retomar',lambda:self.async_run(lambda:self.s.resume(cid,jid,scope_id=scope),lambda _:self.refresh_job(),'Retomando...'))
         self.pause_btn=button('Pausar',lambda:self.stop_job(cid,jid))
         self.cancel_job_btn=button('Cancelar trabalho',lambda:self.stop_job(cid,jid,cancel=True))
         self.open_folder_btn=button('Abrir pasta de entregáveis',lambda:self.open_deliverables_folder(cid,jid),True)
@@ -637,17 +683,25 @@ class Window(QMainWindow):
         row.addStretch()
         row.addWidget(self.open_folder_btn)
         row.addWidget(self.export_btn)
-        l.addLayout(row);self.content.addWidget(w)
+        l.addLayout(row)
+        trace=QHBoxLayout()
+        self.replay_btn=button('Atualizar etapas afetadas',lambda:self.async_run(
+            lambda:self.s.replay_affected(cid,jid,scope_id=scope),
+            lambda new:self.job(cid,new) if (self.cid,self.scope_id)==(cid,scope) else None,'Atualizando dependências...'))
+        self.trace_btn=button('Evidências da etapa',lambda:self.show_artifact_evidence(cid,jid,scope))
+        trace.addWidget(self.replay_btn);trace.addWidget(self.trace_btn);trace.addStretch();l.addLayout(trace)
+        self.content.addWidget(w)
         w,l=card();l.addWidget(label('Resultados para revisão','cardtitle'));self.results=QPlainTextEdit();self.results.setReadOnly(True);self.results.setMinimumHeight(260);l.addWidget(self.results);self.content.addWidget(w);self.content.addStretch();self.last_render=None;self.refresh_job()
     def stop_job(self, cid, jid, *, cancel=False):
         if cancel and QMessageBox.question(self,'Cancelar trabalho',
             'Cancelar as etapas pendentes? Os resultados já concluídos continuarão no histórico.') != QMessageBox.Yes:
             return
-        self.async_run(lambda:self.s.stop_job(cid,jid,cancel=cancel),lambda _:self.refresh_job(),
+        scope=self.scope_id
+        self.async_run(lambda:self.s.stop_job(cid,jid,cancel=cancel,scope_id=scope),lambda _:self.refresh_job(),
                        'Cancelando trabalho...' if cancel else 'Pausando trabalho...')
     def refresh_job(self):
         if not self.current_job:return
-        cid,jid=self.current_job;j=next((j for j in self.s.jobs(cid) if j['id']==jid),None)
+        cid,jid=self.current_job;j=next((j for j in self.s.jobs(cid,scope_id=self.scope_id) if j['id']==jid),None)
         if not j:return
         prog=j.get('progress') or {}
         marker=(
@@ -655,6 +709,7 @@ class Window(QMainWindow):
             j['cursor'],
             j['error'],
             len(j['results']),
+            tuple((r['stale'],tuple(r['stale_parts'])) for r in j['results']),
             tuple(j.get('planning_notes') or ()),
             json.dumps(prog,sort_keys=True,default=str),
         )
@@ -706,6 +761,7 @@ class Window(QMainWindow):
             result=j['results'][i] if i<len(j['results']) else {}
             state=result.get('review_state')
             icon='!' if state in ('pendente de insumo','requer_correcao') else '✓' if i<j['cursor'] else '○'
+            if result.get('stale'):icon='!'
             node=planned.get(t,{})
             title=result.get('label') or (node.get('contract') or {}).get('label') or TOOLS.get(t,t)
             self.steps.addItem(f'{icon}  {title}')
@@ -737,25 +793,42 @@ class Window(QMainWindow):
         has_results=bool(j['results'])
         self.export_btn.setEnabled(has_results)
         self.open_folder_btn.setEnabled(has_results)
+        self.replay_btn.setVisible(j['status'] in ('aguardando revisão','pausado') and any(r['stale'] for r in j['results']))
+        self.trace_btn.setEnabled(any(r.get('artifact_id') for r in j['results']))
         blocks=[]
         for r in j['results']:
             header=r.get('label') or TOOLS.get(r.get('tool',''),r.get('tool','Resultado'))
             if r.get('review_state'):header+=f"  [{r['review_state']}]"
             parts=[header,readable(r.get('data',{}))[:20000]]
+            if r.get('stale'):
+                parts.insert(1,'A revisão da origem mudou. Atualize esta etapa.')
+            if r.get('stale_parts'):
+                parts.insert(2,'Componentes afetados · '+', '.join(r['stale_parts']))
             if r.get('models_used'):parts.insert(1,'IA utilizada: '+', '.join(r['models_used']))
             if r.get('planning_notes'):parts.append('NOTAS: '+'; '.join(str(x) for x in r['planning_notes']))
             if r.get('quality_warnings'):parts.append('ALERTAS DE QUALIDADE: '+'; '.join(str(x) for x in r['quality_warnings']))
             blocks.append('\n'.join(parts))
         self.results.setPlainText('\n\n'.join(blocks) or 'Aguardando resultados...')
     def open_deliverables_folder(self,cid,jid):
+        scope=self.scope_id
         def done(info):
             folder=info['folder']
             QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
             self.status.setText(f"Pasta de entregáveis pronta ({len(info['editable_files'])} editáveis): {folder}")
-        self.async_run(lambda:self.s.export_job_to_folder(cid,jid),done,'Extraindo entregáveis editáveis...')
+        self.async_run(lambda:self.s.export_job_to_folder(cid,jid,scope_id=scope),done,'Extraindo entregáveis editáveis...')
     def export_job(self,cid,jid):
+        scope=self.scope_id
         path,_=QFileDialog.getSaveFileName(self,'Salvar materiais',str(Path.home()/'Documents'/f'Trabalho-SGI-{jid}.zip'),'Arquivo ZIP (*.zip)')
-        if path:self.async_run(lambda:self.s.export(cid,jid,path),lambda _:self.status.setText('Materiais salvos em '+path),'Gerando arquivos...')
+        if path:self.async_run(lambda:self.s.export(cid,jid,path,scope_id=scope),lambda _:self.status.setText('Materiais salvos em '+path),'Gerando arquivos...')
+    def show_artifact_evidence(self,cid,jid,scope):
+        from native_memory_ui import evidence_dialog
+        job=next((item for item in self.s.jobs(cid,scope_id=scope) if item['id']==jid),None)
+        if job:
+            index=self.steps.currentRow()
+            result=job['results'][index] if 0<=index<len(job['results']) else next(
+                (r for r in job['results'] if r.get('artifact_id')), {})
+            if result.get('artifact_id'):
+                evidence_dialog(self,cid,scope,result['artifact_id'])
     def review_page(self):
         from native_review_ui import review_page
         review_page(self)
@@ -814,7 +887,7 @@ class Window(QMainWindow):
                 if not started:QMessageBox.warning(self,'Portal SGI','A base foi restaurada. A nova janela não pôde ser aberta.')
         self.async_run(lambda:self.s.restore_backup_copy(archive,target),done,'Restaurando backup...')
     def closeEvent(self,event):
-        if self.pending or any(j['status'] in ('na fila','executando') for j in self.s.jobs()):
+        if self.pending or self.s.has_active_jobs():
             QMessageBox.information(self,'Trabalho em andamento','Aguarde o término do processamento antes de fechar.');event.ignore();return
         event.accept()
 

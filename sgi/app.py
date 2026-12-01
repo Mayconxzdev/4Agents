@@ -42,7 +42,9 @@ from .documents import extract_content, company_report, course_package, ALLOWED_
 
 from .consultation import TOOLS, AI_TOOLS, Plan, configured_providers, provider_signature, resolve_docs, call_model, run_tool, materialize_draft
 from .indexing import extended_index, ocr_available
-from .job_runner import Worker, next_step, JobConflict
+from .job_runner import Worker, next_step, JobConflict, lock
+from .storage import next_document_id
+from .enterprise_memory import connect as connect_evidence, document_node, invalidate as invalidate_evidence
 from .research import PUBLIC_SOURCES
 from .guided import OBJECTIVES, guided_tools
 from .form_engine import schema_from_lines, validate_response
@@ -108,6 +110,16 @@ def create_app(data_dir: str | Path | None = None, testing: bool = False) -> Fas
 
     def db_conn():
         with Factory() as db:
+            from sqlalchemy import event
+            from sqlalchemy.orm import with_loader_criteria
+            from .models import Scoped
+
+            @event.listens_for(db, 'do_orm_execute')
+            def legacy_company_scope(execute):
+                if execute.is_select:
+                    execute.statement = execute.statement.options(
+                        with_loader_criteria(Scoped, lambda model: model.scope_id.is_(None), include_aliases=True)
+                    )
             yield db
 
     def csrf(request: Request):
@@ -129,7 +141,7 @@ def create_app(data_dir: str | Path | None = None, testing: bool = False) -> Fas
 
     def owned(db: Session, model, company_id: int, record_id: int):
         obj = db.get(model, record_id)
-        if obj is None or obj.company_id != company_id:
+        if obj is None or obj.company_id != company_id or getattr(obj, 'scope_id', None) is not None:
             raise HTTPException(404, "Registro não encontrado nesta empresa")
         return obj
 
@@ -333,7 +345,8 @@ def create_app(data_dir: str | Path | None = None, testing: bool = False) -> Fas
         path.write_bytes(raw)
         try:
             extracted, status=extract_content(original,raw)
-            doc=Document(company_id=company_id,title=(title.strip() or original)[:200],
+            lock(db)
+            doc=Document(id=next_document_id(db),company_id=company_id,title=(title.strip() or original)[:200],
                          filename=original[:255],storage_name=key,mime=file.content_type or "application/octet-stream",
                          sha256=sha256(raw).hexdigest(),size_bytes=len(raw),
                          category=category.strip()[:70],edition=edition.strip()[:60],
@@ -346,6 +359,7 @@ def create_app(data_dir: str | Path | None = None, testing: bool = False) -> Fas
                     location=p['location'],position=p['position'],body=p['body']))
             if status == 'extraído' and (not passages or passage_status.startswith('parcial')):
                 doc.extraction_status=passage_status[:40]
+            document_node(db, doc)
             event(db,user,company_id,"enviar","documento",doc.id,original);db.commit()
         except Exception:
             path.unlink(missing_ok=True)
@@ -357,7 +371,8 @@ def create_app(data_dir: str | Path | None = None, testing: bool = False) -> Fas
         company=company_or_404(db,company_id)
         q=q.strip()[:150]
         results=search_passages(db,company_id,q) if q else []
-        total=db.scalar(select(func.count(DocumentPassage.id)).where(DocumentPassage.company_id==company_id))
+        total=db.scalar(select(func.count(DocumentPassage.id)).join(Document,DocumentPassage.document_id==Document.id)
+                        .where(DocumentPassage.company_id==company_id,Document.scope_id.is_(None)))
         return render(request,"evidence.html",company=company,q=q,results=results,total=total)
 
     @app.post("/empresas/{company_id}/evidencias/reindexar",dependencies=[Depends(csrf_validate)])
@@ -428,7 +443,11 @@ def create_app(data_dir: str | Path | None = None, testing: bool = False) -> Fas
         path.write_bytes(raw)
         try:
             extracted,status=extract_content(original,raw)
-            current=Document(company_id=company_id,title=prev.title,filename=original[:255],
+            lock(db)
+            db.refresh(prev)
+            if not prev.is_current:
+                raise HTTPException(409,"Esta revisão não é a versão atual do documento")
+            current=Document(id=next_document_id(db),company_id=company_id,title=prev.title,filename=original[:255],
                 storage_name=key,mime=file.content_type or "application/octet-stream",
                 sha256=sha256(raw).hexdigest(),size_bytes=len(raw),category=prev.category,
                 edition=edition.strip(),confidentiality=prev.confidentiality,
@@ -442,6 +461,9 @@ def create_app(data_dir: str | Path | None = None, testing: bool = False) -> Fas
                     location=p['location'],position=p['position'],body=p['body']))
             if status == 'extraído' and (not passages or passage_status.startswith('parcial')):
                 current.extraction_status=passage_status[:40]
+            old_evidence = document_node(db, prev)
+            connect_evidence(db, document_node(db, current), old_evidence, 'supersedes')
+            invalidate_evidence(db, old_evidence)
             event(db,user,company_id,"revisar","documento",current.id,
                 f"Anterior: #{prev.id}; motivo: {note.strip()}")
             db.commit()

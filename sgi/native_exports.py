@@ -520,11 +520,22 @@ def form_doc(data: dict, *, company_name: str = "Organização", doc_code: str =
 
 
 def export_desktop(db, job, company):
+    from .enterprise_memory import artifacts
+
+    nodes = artifacts(db, job)
     base = export_bundle(job, company)
     out = BytesIO()
     with ZipFile(BytesIO(base)) as src, ZipFile(out, "w", ZIP_DEFLATED) as z:
         for name in src.namelist():
             z.writestr(name, src.read(name))
+        if nodes:
+            import json
+
+            trace = [{'tool': result['tool'], 'artifact_id': node.id, 'revision': node.revision,
+                      'stale': node.stale, 'stale_parts': [path for path, ident in result.get('evidence_parts', {}).items()
+                                                         if ident in nodes and nodes[ident].stale]}
+                     for result in job.results if (node := nodes.get(result.get('artifact_id'))) is not None]
+            z.writestr('rastreabilidade.json', json.dumps(trace, ensure_ascii=False, indent=2))
         for i, r in enumerate(job.results, 1):
             if r.get('review_state') == 'pendente de insumo':
                 continue

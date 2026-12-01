@@ -103,14 +103,14 @@ def extract_passages(filename: str, content: bytes) -> tuple[list[dict], str]:
     return entries[:MAX_PASSAGES],status
 
 
-def search_passages(db, company_id: int, query: str, limit: int=35):
+def search_passages(db, company_id: int, query: str, limit: int=35, *, scope_id=None):
     from .models import Document, DocumentPassage
     words=[w for w in re.findall(r'[^\W_]+',normalize(query),flags=re.UNICODE) if len(w)>=2][:8]
     if not words:return []
     # Consulta limitada à empresa e à revisão atual, inclusive nas buscas por páginas antigas.
     rows=db.execute(select(DocumentPassage,Document).join(Document,DocumentPassage.document_id==Document.id)
       .where(DocumentPassage.company_id==company_id,Document.company_id==company_id,
-             Document.is_current.is_(True)).order_by(Document.id.desc(),DocumentPassage.id).execution_options(yield_per=500))
+             Document.scope_id == scope_id, Document.is_current.is_(True)).order_by(Document.id.desc(),DocumentPassage.id).execution_options(yield_per=500))
     matches=[]
     for p,doc in rows:
         normalized=normalize(p.body)

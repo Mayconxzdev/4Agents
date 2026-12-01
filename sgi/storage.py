@@ -1,8 +1,19 @@
 from pathlib import Path
-from sqlalchemy import create_engine,select,event as sa_event
+from sqlalchemy import create_engine,select,event as sa_event, text
 from sqlalchemy.orm import sessionmaker
-from .models import Base,Requirement
+from .models import Base, Requirement, Scoped
 from .norms import SCREENING,OFFICIAL
+
+SCHEMA_VERSION = 5
+
+def next_document_id(db):
+    """Reserve above live and deleted IDs inside the caller's write transaction."""
+    return db.execute(text('''
+        SELECT max(
+            COALESCE((SELECT max(id) FROM documents), 0),
+            COALESCE((SELECT max(entity_id) FROM events WHERE entity='documento' AND action='excluir'), 0)
+        ) + 1
+    ''')).scalar_one()
 
 def initialize_storage(folder):
     folder=Path(folder).resolve()
@@ -17,6 +28,9 @@ def initialize_storage(folder):
         cursor.execute("PRAGMA busy_timeout=5000")
         cursor.close()
     with engine.connect() as conn:
+        if conn.exec_driver_sql('PRAGMA user_version').scalar_one() > SCHEMA_VERSION:
+            engine.dispose()
+            raise ValueError('A base foi criada por uma versão mais recente do Portal.')
         conn.exec_driver_sql("PRAGMA journal_mode=WAL")
         conn.exec_driver_sql("PRAGMA foreign_keys=ON")
         conn.commit()
@@ -54,7 +68,29 @@ def initialize_storage(folder):
             ('progress',"JSON NOT NULL DEFAULT '{}'"),
         ]:
             if name not in job_columns:conn.exec_driver_sql(f'ALTER TABLE consultation_jobs ADD COLUMN {name} {definition}')
-        conn.exec_driver_sql("PRAGMA user_version=4")
+        for mapper in Base.registry.mappers:
+            if not issubclass(mapper.class_, Scoped):
+                continue
+            table = mapper.local_table.name
+            present = {r[1] for r in conn.exec_driver_sql(f'PRAGMA table_info({table})')}
+            if 'company_id' not in present:
+                # Very early unowned rows must retain their content without assigning a company.
+                conn.exec_driver_sql(f'ALTER TABLE {table} ADD COLUMN company_id INTEGER REFERENCES companies(id)')
+            if 'scope_id' not in present:
+                conn.exec_driver_sql(f'ALTER TABLE {table} ADD COLUMN scope_id INTEGER REFERENCES enterprise_scopes(id)')
+            conn.exec_driver_sql(f'CREATE INDEX IF NOT EXISTS ix_{table}_scope ON {table}(company_id,scope_id)')
+            for operation in ('INSERT', 'UPDATE'):
+                conn.exec_driver_sql(f'''
+                    CREATE TRIGGER IF NOT EXISTS {table}_scope_{operation.lower()}
+                    BEFORE {operation} ON {table}
+                    WHEN NEW.scope_id IS NOT NULL AND NOT EXISTS (
+                        SELECT 1 FROM enterprise_scopes WHERE id=NEW.scope_id AND company_id=NEW.company_id
+                    ) BEGIN SELECT RAISE(ABORT, 'Escopo de outra empresa'); END
+                ''')
+        if 'replay_key' not in job_columns:
+            conn.exec_driver_sql('ALTER TABLE consultation_jobs ADD COLUMN replay_key VARCHAR(64)')
+        conn.exec_driver_sql('CREATE UNIQUE INDEX IF NOT EXISTS ix_job_replay ON consultation_jobs(replay_key)')
+        conn.exec_driver_sql(f'PRAGMA user_version={SCHEMA_VERSION}')
     from .search import initialize_fts
     fts_enabled = initialize_fts(engine)
     Factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

@@ -22,14 +22,18 @@ from .models import (
 from .documents import MAX_UPLOAD, ALLOWED_EXTENSIONS, validate_office_container
 from .indexing import extended_index
 from .consultation import configured_providers, provider_signature, resolve_docs, AI_TOOLS, TOOLS
-from .job_runner import lock, find, Worker
-from .storage import initialize_storage
+from .job_runner import lock, find_scoped, Worker
+from .storage import initialize_storage, next_document_id
 from .native_exports import export_desktop
 from .analytics import profile
 from .goals import DocumentRevision, ExecutionProfile, GoalSpec, RequestedDeliverables
 from .capabilities import artifact_key, plan_goal
 from .capability_adapters import builtin_registry, configured_approvals, normalize_request, planning_facts, step_specs
 from .universal_queue import update_plan
+from .enterprise_memory import (
+    artifacts, connect, document_node, event, invalidate, require_scope, same_scope, verified_context,
+)
+from .memory_service import MemoryService
 from .company_lookup import valid_cnpj, normalize_cnpj, _normalize_website
 from .provider_settings import save, environment_override
 from . import adaptive_ai as _adaptive
@@ -60,7 +64,7 @@ DEFAULT_CLOUD_PRESETS = [
     {'id': 'together', 'name': 'Together AI', 'base_url': 'https://api.together.xyz/v1', 'api_style': 'compatible'},
 ]
 
-class Service:
+class Service(MemoryService):
     def __init__(self,folder,*,registry=None,approved_extensions=None):
         self.folder=Path(folder).resolve()
         self.engine,self.factory,_=initialize_storage(self.folder)
@@ -158,8 +162,10 @@ class Service:
                 external_ai_allowed=False,
             )
             db.add(c);db.flush();db.add(Event(company_id=c.id,action='cadastrar',entity='empresa',entity_id=c.id,details='Desktop local'));db.commit();return c.id
-    def docs(self,cid):
+    def docs(self,cid,*,scope_id=None):
         with self.factory() as db:
+            if cid is not None:
+                require_scope(db, cid, scope_id)
             return [
                 dict(
                     id=d.id,
@@ -170,27 +176,29 @@ class Service:
                     revision_index=d.revision_index,
                     series_id=d.series_id,
                     size_bytes=d.size_bytes,
+                    scope_id=d.scope_id,
                 )
-                for d in db.scalars(select(Document).where(Document.company_id==cid,Document.is_current==True).order_by(Document.id.desc()))
+                for d in db.scalars(select(Document).where(Document.company_id==cid,Document.scope_id==scope_id,Document.is_current==True).order_by(Document.id.desc()))
             ]
-    def set_document_confidentiality(self,cid,did,level):
+    def set_document_confidentiality(self,cid,did,level,*,scope_id=None):
         if level not in ('local','público'):
             raise ValueError("Confidencialidade inválida. Use 'local' ou 'público'.")
         with self.factory() as db:
             lock(db)
             d=db.get(Document,did)
-            if not d or d.company_id!=cid or not d.is_current:
+            if not same_scope(d,cid,scope_id) or not d.is_current:
                 raise ValueError('Documento não encontrado ou não está vigente.')
             d.confidentiality=level
-            db.add(Event(company_id=cid,action='alterar confidencialidade',entity='documento',entity_id=d.id,details=level))
+            event(db,cid,scope_id,'alterar confidencialidade','documento',d.id,level)
             db.commit()
             return dict(id=d.id,confidentiality=d.confidentiality)
-    def delete_document(self,cid,did):
+    def delete_document(self,cid,did,*,scope_id=None):
         with self.factory() as db:
             lock(db)
             d=db.get(Document,did)
-            if not d or d.company_id!=cid:
+            if not same_scope(d,cid,scope_id):
                 raise ValueError('Documento não encontrado.')
+            invalidate(db, document_node(db,d))
             storage_name=d.storage_name
             filename=d.filename
             db.execute(delete(DocumentPassage).where(DocumentPassage.document_id==d.id))
@@ -202,12 +210,12 @@ class Service:
             db.delete(d)
             db.flush()
             still_used=db.scalar(select(func.count(Document.id)).where(Document.storage_name==storage_name))
-            db.add(Event(company_id=cid,action='excluir',entity='documento',entity_id=did,details=filename))
+            event(db,cid,scope_id,'excluir','documento',did,filename)
             db.commit()
         if storage_name and not still_used:
             (self.folder/'uploads'/storage_name).unlink(missing_ok=True)
         return True
-    def replace_document(self,cid,did,path,*,execution_profile=None):
+    def replace_document(self,cid,did,path,*,execution_profile=None,scope_id=None):
         path=Path(path); ext=path.suffix.lower()
         if ext not in ALLOWED_EXTENSIONS or path.stat().st_size>MAX_UPLOAD:
             raise ValueError('Formato não aceito ou arquivo acima de 15 MB: '+path.name)
@@ -218,8 +226,10 @@ class Service:
         digest=sha256(raw).hexdigest()
         with self.factory() as db:
             old=db.get(Document,did)
-            if not old or old.company_id!=cid or not old.is_current:
+            if not same_scope(old,cid,scope_id) or not old.is_current:
                 raise ValueError('Documento original não encontrado ou não está vigente.')
+            if old.sha256 == digest:
+                return old.id
         passages,report=self._index_attachment(path.name,raw,execution_profile)
         stored=uuid.uuid4().hex+ext;target=self.folder/'uploads'/stored
         target.write_bytes(raw)
@@ -227,14 +237,16 @@ class Service:
             with self.factory() as db:
                 lock(db)
                 old=db.get(Document,did)
-                if not old or old.company_id!=cid or not old.is_current:
+                if not same_scope(old,cid,scope_id) or not old.is_current:
                     raise ValueError('Documento original não encontrado ou não está vigente.')
                 series_id=old.series_id or old.id
                 old.series_id=series_id
                 old.is_current=False
                 next_rev=(old.revision_index or 1)+1
                 d=Document(
+                    id=next_document_id(db),
                     company_id=cid,
+                    scope_id=scope_id,
                     title=path.name[:200],
                     filename=path.name[:255],
                     storage_name=stored,
@@ -253,7 +265,11 @@ class Service:
                 db.add(d);db.flush()
                 for p in passages:db.add(DocumentPassage(company_id=cid,document_id=d.id,**p))
                 db.add(IndexRun(company_id=cid,document_id=d.id,report=report))
-                db.add(Event(company_id=cid,action='substituir',entity='documento',entity_id=d.id,details=f'Revisão {next_rev} (anterior #{old.id})'))
+                previous = document_node(db, old)
+                connect(db, document_node(db, d), previous, 'supersedes')
+                affected = invalidate(db, previous)
+                event(db,cid,scope_id,'substituir','documento',d.id,
+                      f'Revisão {next_rev} (anterior #{old.id}), {len(affected)-1} vínculo(s) afetado(s)')
                 db.commit();return d.id
         except Exception:target.unlink(missing_ok=True);raise
     def _index_attachment(self, filename, raw, execution_profile):
@@ -263,16 +279,18 @@ class Service:
             use_vision=selected.allows_generation, data_dir=self.folder,
         )
 
-    def import_file(self,cid,path,*,execution_profile=None):
+    def import_file(self,cid,path,*,execution_profile=None,scope_id=None):
         path=Path(path); ext=path.suffix.lower()
         if ext not in ALLOWED_EXTENSIONS or path.stat().st_size>MAX_UPLOAD:raise ValueError('Formato não aceito ou arquivo acima de 15 MB: '+path.name)
         raw=path.read_bytes()
         if not raw or len(raw)>MAX_UPLOAD:raise ValueError('Arquivo vazio ou grande demais')
         validate_office_container(path.name,raw)
         digest=sha256(raw).hexdigest()
+        duplicate=select(Document).where(Document.company_id==cid,Document.scope_id==scope_id,
+                                         Document.sha256==digest,Document.is_current.is_(True))
         with self.factory() as db:
-            if not db.get(Company,cid):raise ValueError('Empresa inexistente')
-            existing=db.scalar(select(Document).where(Document.company_id==cid,Document.sha256==digest,Document.is_current==True))
+            require_scope(db,cid,scope_id)
+            existing=db.scalar(duplicate)
             if existing:return existing.id
         passages,report=self._index_attachment(path.name,raw,execution_profile)
         stored=uuid.uuid4().hex+ext;target=self.folder/'uploads'/stored
@@ -280,16 +298,22 @@ class Service:
         try:
             with self.factory() as db:
                 lock(db)
-                d=Document(company_id=cid,title=path.name[:200],filename=path.name[:255],storage_name=stored,mime=mimetypes.guess_type(path.name)[0] or 'application/octet-stream',sha256=digest,size_bytes=len(raw),confidentiality='local',extracted_text='\n'.join(p['body'] for p in passages)[:200000],extraction_status='extraído' if report['status']=='indexado' else 'parcial: indexação ampliada')
+                existing=db.scalar(duplicate)
+                if existing:
+                    target.unlink(missing_ok=True)
+                    return existing.id
+                d=Document(company_id=cid,scope_id=scope_id,title=path.name[:200],filename=path.name[:255],storage_name=stored,mime=mimetypes.guess_type(path.name)[0] or 'application/octet-stream',sha256=digest,size_bytes=len(raw),confidentiality='local',extracted_text='\n'.join(p['body'] for p in passages)[:200000],extraction_status='extraído' if report['status']=='indexado' else 'parcial: indexação ampliada')
+                d.id=next_document_id(db)
                 db.add(d);db.flush();d.series_id=d.id
                 for p in passages:db.add(DocumentPassage(company_id=cid,document_id=d.id,**p))
                 db.add(IndexRun(company_id=cid,document_id=d.id,report=report))
-                db.add(Event(company_id=cid,action='importar',entity='documento',entity_id=d.id))
+                document_node(db, d)
+                event(db,cid,scope_id,'importar','documento',d.id)
                 db.commit();return d.id
         except Exception:target.unlink(missing_ok=True);raise
-    def sheet_profile(self,cid,did,sheet=''):
+    def sheet_profile(self,cid,did,sheet='',*,scope_id=None):
         with self.factory() as db:
-            d=resolve_docs(db,cid,[did],self.folder)[0]
+            d=resolve_docs(db,cid,[did],self.folder,scope_id=scope_id)[0]
             return profile((self.folder/'uploads'/d.storage_name).read_bytes(),d.filename,sheet)
     def discover_ai(self, inventory=None):
         from .adaptive_ai import detect
@@ -482,11 +506,12 @@ class Service:
             'latency_ms':res.get('latency_ms',0),
             'reply':res.get('reply',''),
         }
-    def create_job(self,cid,objective,prompt,ids,ai=False,metric=None,form=False,procedure=False,research=False,facts=None,website='',auto=False,cloud=False,*,execution_profile=None,structured_inputs=None,deliverables=None,goal_context=None,restrictions=None,requirements=None,quality_criteria=None,completion=None):
+    def create_job(self,cid,objective,prompt,ids,ai=False,metric=None,form=False,procedure=False,research=False,facts=None,website='',auto=False,cloud=False,*,execution_profile=None,structured_inputs=None,deliverables=None,goal_context=None,restrictions=None,requirements=None,quality_criteria=None,completion=None,scope_id=None,evidence_links=None):
         prompt=prompt.strip()
         if not 10<=len(prompt)<=8000:raise ValueError('Descreva o trabalho em pelo menos 10 caracteres.')
         if deliverables is None and objective not in ('qualidade','seguranca','dados','treinamento'):raise ValueError('Objetivo inválido')
         ids=list(dict.fromkeys(ids));metric=metric or {}
+        compare_history = bool(deliverables) and {artifact_key(key) for key in deliverables} == {'revisoes'} and not requirements
         if metric.get('document_id') and metric['document_id'] not in ids:ids.append(metric['document_id'])
         from .autonomy import public_url
         explicit_profile = execution_profile is not None
@@ -512,7 +537,8 @@ class Service:
         with self.factory() as db:
             company=db.get(Company,cid)
             if not company:raise ValueError('Empresa inexistente')
-            docs=resolve_docs(db,cid,ids,self.folder)
+            require_scope(db,cid,scope_id)
+            docs=resolve_docs(db,cid,ids,self.folder,current=not compare_history,scope_id=scope_id)
             if procedure and not docs and not explicit_profile:raise ValueError('Selecione referências para gerar o procedimento.')
             criterion_query = select(AuthorizedCriterion).where(AuthorizedCriterion.company_id==cid)
             if ai or not explicit_profile:
@@ -550,7 +576,8 @@ class Service:
                 deliverables=list(dict.fromkeys(artifact_key(t) for t in targets)),
                 documents=[DocumentRevision(document_id=d.id, revision=d.revision_index or 1, sha256=d.sha256) for d in docs],
                 execution_profile=selected, public_research=bool(keys or website),
-                context=goal_context or {}, restrictions=restrictions or {},
+                context={**(goal_context or {}), 'enterprise_memory': verified_context(db,cid,scope_id,prompt)},
+                restrictions=restrictions or {},
                 requirements=[artifact_key(t) for t in requirements or ()],
                 quality_criteria={artifact_key(k): v for k,v in (quality_criteria or {}).items()}, completion=completion or [],
             )
@@ -558,18 +585,22 @@ class Service:
             graph = plan_goal(goal, self.registry, environment)
             steps = [node.target for node in graph.nodes]
             options['goal_spec'] = goal.model_dump(mode='json')
+            options['evidence_links'] = evidence_links or {}
             options['planning_environment'] = {k:environment[k] for k in ('ram_gib','vram_gib')}
             options['execution_plan'] = graph.model_dump(mode='json')
             options['step_specs'] = step_specs(graph, prompt)
-            job=ConsultationJob(company_id=cid,request_text=prompt,options=options,steps=steps,results=[],status='na fila',automatic=True)
-            db.add(job);db.flush();db.add(Event(company_id=cid,action='enfileirar',entity='trabalho',entity_id=job.id,details='Desktop local'));db.commit();jid=job.id
+            job=ConsultationJob(company_id=cid,scope_id=scope_id,request_text=prompt,options=options,steps=steps,results=[],status='na fila',automatic=True)
+            db.add(job);db.flush();event(db,cid,scope_id,'enfileirar','trabalho',job.id,'Desktop local');db.commit();jid=job.id
         self.worker.wake.set();return jid
-    def jobs(self,cid=None):
+    def jobs(self,cid=None,*,scope_id=None):
         with self.factory() as db:
-            q=select(ConsultationJob).order_by(ConsultationJob.id.desc())
+            if scope_id is not None:
+                require_scope(db,cid,scope_id)
+            q=select(ConsultationJob).where(ConsultationJob.scope_id==scope_id).order_by(ConsultationJob.id.desc())
             if cid is not None:q=q.where(ConsultationJob.company_id==cid)
             out=[]
             for j in db.scalars(q.limit(100)):
+                nodes=artifacts(db,j)
                 job_notes=list((j.options or {}).get('planning_notes') or [])
                 results=[
                     {
@@ -579,6 +610,10 @@ class Service:
                         'review_state':r.get('review_state',''),
                         'capability':r.get('capability'),
                         'planning_reason':r.get('planning_reason'),
+                        'artifact_id':r.get('artifact_id'),
+                        'artifact_revision':r.get('artifact_revision'),
+                        'stale':bool(nodes.get(r.get('artifact_id')) and nodes[r['artifact_id']].stale),
+                        'stale_parts':[path for path,nid in r.get('evidence_parts',{}).items() if nid in nodes and nodes[nid].stale],
                         'quality_warnings':list(r.get('quality_warnings') or []),
                         'planning_notes':list(r.get('planning_notes') or []),
                         'models_used':list(dict.fromkeys(m for m in (
@@ -589,6 +624,7 @@ class Service:
                 out.append(dict(
                     id=j.id,
                     company_id=j.company_id,
+                    scope_id=j.scope_id,
                     request=j.request_text,
                     status=j.status,
                     cursor=j.cursor,
@@ -602,9 +638,13 @@ class Service:
                     results=results,
                 ))
             return out
-    def resume(self,cid,jid):
+    def has_active_jobs(self):
         with self.factory() as db:
-            lock(db);j=find(db,cid,jid)
+            return db.scalar(select(ConsultationJob.id).where(
+                ConsultationJob.status.in_(('na fila','executando'))).limit(1)) is not None
+    def resume(self,cid,jid,*,scope_id=None):
+        with self.factory() as db:
+            lock(db);j=find_scoped(db,cid,jid,scope_id)
             if j.status not in ('pausado','aguardando aprovação','em andamento'):raise ValueError('Trabalho não pode ser retomado.')
             saved = j.options.get('goal_spec') or {}
             if saved.get('version') == 2:
@@ -618,12 +658,14 @@ class Service:
                 update_plan(j,self.registry,environment)
                 if j.cursor == len(j.steps):
                     j.status='aguardando revisão';db.commit();return
-            j.status='na fila';j.last_error='';db.commit()
+            j.status='na fila';j.last_error=''
+            event(db,cid,scope_id,'retomar','trabalho',jid)
+            db.commit()
         self.worker.wake.set()
-    def stop_job(self, cid, jid, *, cancel=False):
+    def stop_job(self, cid, jid, *, cancel=False, scope_id=None):
         with self.factory() as db:
             lock(db)
-            job = find(db, cid, jid)
+            job = find_scoped(db, cid, jid, scope_id)
             states = {'executando', 'na fila'}
             if cancel:
                 states.update({'pausado', 'aguardando aprovação', 'em andamento'})
@@ -635,20 +677,19 @@ class Service:
             job.progress = {'stage': job.status, 'percent': 0}
             if cancel and 'course_checkpoints' in job.options:
                 job.options = {k: v for k, v in job.options.items() if k != 'course_checkpoints'}
-            db.add(Event(company_id=cid, action='cancelar' if cancel else 'pausar',
-                         entity='trabalho', entity_id=jid, details='Etapas concluídas preservadas'))
+            event(db,cid,scope_id,'cancelar' if cancel else 'pausar','trabalho',jid,'Etapas concluídas preservadas')
             db.commit()
-    def export(self,cid,jid,path):
+    def export(self,cid,jid,path,*,scope_id=None):
         with self.factory() as db:
-            j=find(db,cid,jid)
+            j=find_scoped(db,cid,jid,scope_id)
             if not j.results:raise ValueError('Ainda não há resultados.')
             raw=export_desktop(db,j,db.get(Company,cid))
         dest=Path(path);tmp=dest.with_name(dest.name+'.'+uuid.uuid4().hex+'.tmp')
         try:tmp.write_bytes(raw);os.replace(tmp,dest)
         finally:tmp.unlink(missing_ok=True)
-    def export_job_to_folder(self,cid,jid,target_dir=None):
+    def export_job_to_folder(self,cid,jid,target_dir=None,*,scope_id=None):
         with self.factory() as db:
-            j=find(db,cid,jid)
+            j=find_scoped(db,cid,jid,scope_id)
             if not j.results:raise ValueError('Ainda não há resultados.')
             raw=export_desktop(db,j,db.get(Company,cid))
         dest_dir=Path(target_dir).resolve() if target_dir else (self.folder/'exports'/f'Trabalho-SGI-{jid}').resolve()
@@ -718,6 +759,10 @@ class Service:
         target = Path(target).resolve()
         if target == self.folder or self.folder in target.parents or target.exists():
             raise ValueError('Escolha uma pasta nova fora da base em uso.')
-        target.mkdir(parents=False, exist_ok=False)
-        restore(Path(archive), target, confirm=True, check_server=False)
+        with tempfile.TemporaryDirectory(dir=target.parent, prefix='.sgi-restore-') as stage:
+            prepared = Path(stage) / 'base'
+            restore(Path(archive), prepared, confirm=True, check_server=False)
+            if target.exists():
+                raise ValueError('A pasta de destino passou a existir durante a restauração.')
+            prepared.rename(target)
         return target

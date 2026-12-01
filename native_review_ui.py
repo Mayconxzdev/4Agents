@@ -276,10 +276,10 @@ def audit_dialog(win,check):
     cid=win.cid;d,f,b=dialog(win,'Revisar verificação de auditoria');question=QLabel(check['question']);question.setWordWrap(True);f.addRow('Verificação',question)
     outcome=QComboBox();outcome.addItems(['não verificado','atendido','não atendido','não aplicável']);outcome.setCurrentText(check['outcome'])
     docs=QComboBox();docs.addItem('Nenhuma',None)
-    for x in win.s.docs(cid):docs.addItem(x['title'],x['id'])
+    for x in win.s.docs(cid,scope_id=win.scope_id):docs.addItem(x['title'],x['id'])
     docs.setCurrentIndex(max(0,docs.findData(check['document_id'])));note=QPlainTextEdit(check['evidence_note'] or '');name=QLineEdit(check['reviewed_by'] or '')
     for k,w in [('Resultado',outcome),('Evidência',docs),('Justificativa',note),('Responsável',name)]:f.addRow(k,w)
-    b.accepted.connect(lambda:perform(win,d,lambda:review.review_check(win.s,cid,check['id'],outcome.currentText(),note.toPlainText(),name.text(),docs.currentData()),win.review_page));d.exec()
+    b.accepted.connect(lambda:perform(win,d,lambda:review.review_check(win.s,cid,check['id'],outcome.currentText(),note.toPlainText(),name.text(),docs.currentData(),scope_id=win.scope_id),win.review_page));d.exec()
 
 def fill_form(win,template):
     cid=win.cid;d,f,b=dialog(win,template['title']);widgets={}
@@ -288,7 +288,7 @@ def fill_form(win,template):
         if typ in ('yesno','choice','document'):
             w=QComboBox();w.addItem('', '')
             if typ=='document':
-                for x in win.s.docs(cid):w.addItem(x['title'],str(x['id']))
+                for x in win.s.docs(cid,scope_id=win.scope_id):w.addItem(x['title'],str(x['id']))
             else:
                 for x in (['sim','não'] if typ=='yesno' else field['options']):w.addItem(x,x)
         elif typ=='textarea':w=QPlainTextEdit()
@@ -305,14 +305,14 @@ def fill_form(win,template):
     for w in widgets.values():
         if isinstance(w,QComboBox):w.currentIndexChanged.connect(conditional)
     conditional()
-    b.accepted.connect(lambda:perform(win,d,lambda:review.submit_form(win.s,cid,template['id'],values()),win.review_page));d.exec()
+    b.accepted.connect(lambda:perform(win,d,lambda:review.submit_form(win.s,cid,template['id'],values(),scope_id=win.scope_id),win.review_page));d.exec()
 
 def review_page(win):
     from native_main import card,label,button
     if not win.cid:win.add_company();return
     cid=win.cid;win.page_start('Revisão e acervo','Valide as evidências e incorpore os materiais elaborados. Nenhuma aprovação é automática.')
     w,l=card();l.addWidget(label('Acervo documental','cardtitle'))
-    docs=win.s.docs(cid)
+    docs=win.s.docs(cid,scope_id=win.scope_id)
     if not docs:
         l.addWidget(label('Nenhum documento vigente cadastrado para esta empresa.','sub',True))
     for doc in docs:
@@ -350,16 +350,16 @@ def review_page(win):
     for x in review.criteria(win.s,cid):l.addWidget(label(f"{x['reference']} · {x['edition']} · {x['code']} — {x['summary']}",'sub',True))
     win.content.addWidget(w)
     w,l=card();l.addWidget(label('Auditorias e verificações','cardtitle'))
-    for p in review.audits(win.s,cid)[:12]:
+    for p in review.audits(win.s,cid,scope_id=win.scope_id)[:12]:
         l.addWidget(label(p['title'],'cardtitle',True))
         for c in p['checks'][:60]:l.addWidget(button(c['outcome']+' · '+c['question'][:85],lambda _,c=c:audit_dialog(win,c)))
     win.content.addWidget(w)
     w,l=card();l.addWidget(label('Formulários incorporados','cardtitle'))
-    for t in review.forms(win.s,cid):l.addWidget(button(t['title'],lambda _,t=t:fill_form(win,t)))
+    for t in review.forms(win.s,cid,scope_id=win.scope_id):l.addWidget(button(t['title'],lambda _,t=t:fill_form(win,t)))
     win.content.addWidget(w);win.content.addStretch()
 
 def incorporate_dialog(win,cid,jid):
-    j=next(x for x in win.s.jobs(cid) if x['id']==jid)
+    j=next(x for x in win.s.jobs(cid,scope_id=win.scope_id) if x['id']==jid)
     candidates=[(i,r) for i,r in enumerate(j['results']) if r.get('tool') in ('curso','formulario') and r.get('review_state')=='aguardando revisão']
     if not candidates:QMessageBox.information(win,'Revisão','Não há curso ou formulário aguardando incorporação.');return
     d,f,b=dialog(win,'Incorporar rascunho revisado');choice=QComboBox()
@@ -368,7 +368,7 @@ def incorporate_dialog(win,cid,jid):
     f.addRow('Material',choice);f.addRow('Responsável',who);f.addRow(confirm)
     def commit():
         if not confirm.isChecked():raise ValueError('Confirme a revisão.')
-        review.incorporate(win.s,cid,jid,choice.currentData(),who.text())
+        review.incorporate(win.s,cid,jid,choice.currentData(),who.text(),scope_id=win.scope_id)
     b.accepted.connect(lambda:perform(win,d,commit,lambda:win.job(cid,jid)));d.exec()
 
 def cloud_dialog(win):

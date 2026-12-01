@@ -425,6 +425,7 @@ def test_indicator_csv_atomic_import_overwrite_and_company_scope(ctx):
 def test_schema_upgrade_additive_and_old_database_preserved(tmp_path):
     import sqlite3
     from sgi.app import create_app
+    from sgi.storage import SCHEMA_VERSION
     target=tmp_path/'portal_sgi.sqlite3'
     with sqlite3.connect(target) as conn:
         conn.execute('CREATE TABLE documents (id INTEGER PRIMARY KEY, title TEXT, extracted_text TEXT)')
@@ -432,9 +433,10 @@ def test_schema_upgrade_additive_and_old_database_preserved(tmp_path):
     application=create_app(tmp_path,testing=True)
     with sqlite3.connect(target) as conn:
         columns={r[1] for r in conn.execute('PRAGMA table_info(documents)')}
-        assert {'series_id','revision_index','is_current'}.issubset(columns)
+        assert {'series_id','revision_index','is_current','scope_id'}.issubset(columns)
         assert conn.execute('SELECT id,series_id,revision_index,is_current FROM documents').fetchone()==(47,47,1,1)
-        assert conn.execute('PRAGMA user_version').fetchone()[0]==4
+        assert conn.execute('SELECT company_id,scope_id FROM documents WHERE id=47').fetchone()==(None,None)
+        assert conn.execute('PRAGMA user_version').fetchone()[0]==SCHEMA_VERSION==5
     assert application.version=='0.5.0'
 
 

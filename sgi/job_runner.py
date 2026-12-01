@@ -8,11 +8,12 @@ from __future__ import annotations
 from threading import Thread, Event as ThreadEvent
 from uuid import uuid4
 from sqlalchemy import select,text
-from .models import ConsultationJob, Company, Event
+from .models import ConsultationJob, Company
 from .consultation import AI_TOOLS, TOOLS, run_tool
 from .goals import InputRequired
 from .capability_adapters import builtin_registry
 from .universal_queue import ImplementationFailed, current_node, run_node, update_plan
+from .enterprise_memory import event, record_result
 
 class JobConflict(ValueError): pass
 
@@ -27,6 +28,13 @@ def find(db,cid,jid):
     return job
 
 
+def find_scoped(db, cid, jid, scope_id):
+    job = find(db, cid, jid)
+    if job.scope_id != scope_id:
+        raise JobConflict('Trabalho fora do escopo selecionado.')
+    return job
+
+
 def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False,registry=None):
     token=uuid4().hex
     with factory() as db:
@@ -38,6 +46,7 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False,registry=None):
         total_steps=len(job.steps)
         job.run_token=token;job.status='executando';job.last_error='';job.automatic=queued
         job.progress={'step_index':cursor,'total_steps':total_steps,'tool':tool,'stage':'iniciando','percent':0,'provider':''}
+        event(db,cid,job.scope_id,'reservar etapa','trabalho',jid,tool,actor)
         db.commit()
     def is_cancelled():
         with factory() as check_db:
@@ -63,9 +72,11 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False,registry=None):
             checkpoints[key]=state
             options['course_checkpoints']=dict(list(checkpoints.items())[-2:])
             current.options=options
+            event(checkpoint_db,cid,current.scope_id,'gravar checkpoint','trabalho',jid,tool,actor)
             checkpoint_db.commit()
     def finish(db,job,result,facts=None):
         if job.run_token!=token or job.status!='executando' or job.cursor!=cursor: raise JobConflict('Execução cancelada ou alterada; resultado descartado')
+        record_result(db,job,result)
         job.results=[*job.results,result];job.cursor+=1;job.run_token=None
         if tool=='curso' and 'course_checkpoints' in job.options:
             job.options={k:v for k,v in job.options.items() if k!='course_checkpoints'}
@@ -75,7 +86,7 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False,registry=None):
         job.progress={'step_index':job.cursor,'total_steps':total_steps,'tool':tool,'stage':'concluido','percent':100,'provider':str(model)}
         job.status='aguardando revisão' if job.cursor==len(job.steps) else ('na fila' if queued else 'em andamento')
         action = 'registrar pendência' if result.get('review_state') == 'pendente de insumo' else 'executar'
-        db.add(Event(company_id=cid,user_id=actor,action=action,entity='trabalho',entity_id=jid,details=tool));db.commit()
+        event(db,cid,job.scope_id,action,'trabalho',jid,tool,actor);db.commit()
     try:
         if universal:
             registry = registry if registry is not None else builtin_registry()
@@ -127,14 +138,14 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False,registry=None):
                 if exc.interrupted and checkpoint and job.options.get(checkpoint):
                     job.run_token=None;job.status='pausado';job.last_error=str(exc)[:700]
                     job.progress={'step_index':cursor,'total_steps':len(job.steps),'tool':tool,'stage':'pausado','percent':0}
-                    db.add(Event(company_id=cid,user_id=actor,action='pausar com checkpoint',entity='trabalho',entity_id=jid,details=exc.node.capability))
+                    event(db,cid,job.scope_id,'pausar com checkpoint','trabalho',jid,exc.node.capability,actor)
                     db.commit()
                     return job.last_error
                 update_plan(job,registry,exc.facts,exc)
                 job.run_token=None
                 job.status='aguardando revisão' if job.cursor==len(job.steps) else ('na fila' if queued else 'em andamento')
                 job.progress={'step_index':cursor,'total_steps':len(job.steps),'tool':tool,'stage':'replanejado','percent':0}
-                db.add(Event(company_id=cid,user_id=actor,action='replanejar',entity='trabalho',entity_id=jid,details=exc.node.capability))
+                event(db,cid,job.scope_id,'replanejar','trabalho',jid,exc.node.capability,actor)
                 db.commit()
         return ''
     except Exception as exc:
@@ -144,7 +155,7 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False,registry=None):
             if job.run_token==token:
                 job.run_token=None;job.status='pausado';job.last_error=msg
                 job.progress={'step_index':cursor,'total_steps':total_steps,'tool':tool,'stage':'pausado','percent':0,'provider':''}
-                db.add(Event(company_id=cid,user_id=actor,action='pausar por falha',entity='trabalho',entity_id=jid,details=f'{tool}: {type(exc).__name__}'));db.commit()
+                event(db,cid,job.scope_id,'pausar por falha','trabalho',jid,f'{tool}: {type(exc).__name__}',actor);db.commit()
         return msg
 
 
@@ -159,6 +170,7 @@ class Worker:
             lock(db)
             for job in db.scalars(select(ConsultationJob).where(ConsultationJob.status.in_(['na fila','executando']))):
                 job.status='pausado';job.run_token=None;job.last_error='Servidor reiniciado. Confira a última etapa e autorize a retomada; nenhuma chamada é repetida automaticamente.'
+                event(db,job.company_id,job.scope_id,'recuperar após reinício','trabalho',job.id)
             db.commit()
         self.thread=Thread(target=self.loop,daemon=True,name='sgi-job-worker');self.thread.start()
     def loop(self):

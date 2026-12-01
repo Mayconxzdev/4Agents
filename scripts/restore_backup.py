@@ -63,6 +63,11 @@ def restore(archive:Path,folder:Path, confirm:bool=False, check_server:bool=True
             with closing(sqlite3.connect(str(dbfile))) as db:
                 result=db.execute('PRAGMA integrity_check').fetchone()[0]
                 if result!='ok': raise ValueError("Banco com inconsistência interna")
+                from sgi.storage import SCHEMA_VERSION
+                if db.execute('PRAGMA user_version').fetchone()[0] > SCHEMA_VERSION:
+                    raise ValueError('O backup veio de uma versão mais recente do Portal.')
+                if db.execute('PRAGMA foreign_key_check').fetchone() is not None:
+                    raise ValueError('O backup contém referências inconsistentes.')
                 expected={'users','companies','documents','requirements','events'}
                 tables={row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                 if not expected.issubset(tables): raise ValueError("Não é um banco Portal SGI válido")

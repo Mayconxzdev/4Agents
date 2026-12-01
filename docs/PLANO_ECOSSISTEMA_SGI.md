@@ -109,6 +109,8 @@ Cada ferramenta interna ou conector externo entra no runtime via manifesto decla
 - **Aprendizagem operacional segura:** o Portal registra latência real, pico de RAM, taxa de sucesso e qualidade medida por hardware/perfil de documento para ajustar pesos de seleção no futuro — **nunca** modificando código em runtime.
 
 ### 3.3. Grafo de Evidências, Dependência Computacional e Event Log Imutável
+
+A implementação da infraestrutura local, os caminhos pela interface e a homologação desta etapa ficam registrados na [documentação de memória empresarial e evidências](MEMORIA_E_EVIDENCIAS_SGI.md).
 - **Linhagem por afirmação e célula:** cada conclusão, achado ou indicador guarda as linhas/páginas/revisões de origem (`xlsx!aba:linhas`, `doc_rev:página`, `rule_id:versão`, `capability:versão`).
 - **Invalidação cirúrgica (BFS/DFS):** ao trocar `Procedimento Rev. 3 -> Rev. 4`, apenas o checklist, o indicador, o módulo de curso e a avaliação ligados à `Rev. 3` recebem status `"revisão necessária"`, mantendo intacto tudo que não foi afetado.
 - **Journal de eventos idempotente:** `DocumentImported`, `GoalNormalized`, `CapabilitySelected`, `ClaimValidated`, `SourceSuperseded`, `DependentInvalidated`, `HumanApproved`, `ExportRendered` — com `idempotency_key` e checkpoints para retomada sem duplicar CAPAs ou revisões após queda.

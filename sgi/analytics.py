@@ -8,19 +8,26 @@ from openpyxl import load_workbook
 from pathlib import Path
 
 
-def table(raw, filename, sheet=''):
+def table(raw, filename, sheet='', *, positions=None):
     ext=Path(filename).suffix.lower()
     if ext=='.csv':
         try: text=raw.decode('utf-8-sig')
         except UnicodeDecodeError: text=raw.decode('cp1252')
-        try: dialect=csv.Sniffer().sniff(text[:8192],delimiters=',;\t')
-        except csv.Error: dialect=csv.excel
+        sample=text[:8192]
+        try: dialect=csv.Sniffer().sniff(sample,delimiters=',;\t')
+        except csv.Error:
+            try: dialect=csv.Sniffer().sniff('\n'.join(line for line in sample.splitlines() if line.strip()),delimiters=',;\t')
+            except csv.Error: dialect=csv.excel
         it=csv.reader(io.StringIO(text),dialect)
         header=next(it,[]); rows=[]
+        previous_line=it.line_num
         for row in it:
+            physical_line, previous_line = previous_line + 1, it.line_num
             if not any(row):continue
             if len(row)!=len(header): raise ValueError('Linha CSV com número de colunas divergente')
             rows.append(row)
+            if positions is not None:
+                positions.append(physical_line)
             if len(rows)>50000: raise ValueError('Limite de 50 mil linhas; divida o arquivo')
     elif ext=='.xlsx':
         wb=load_workbook(io.BytesIO(raw),read_only=True,data_only=True)
@@ -29,9 +36,11 @@ def table(raw, filename, sheet=''):
             ws=wb[sheet] if sheet else wb[wb.sheetnames[0]]
             if (ws.max_column or 0)>150: raise ValueError('Planilha excede 150 colunas')
             it=ws.values; header=next(it,[]); rows=[]
-            for row in it:
+            for physical_line,row in enumerate(it,2):
                 if not any(v is not None for v in row):continue
                 rows.append(row)
+                if positions is not None:
+                    positions.append(physical_line)
                 if len(rows)>50000: raise ValueError('Limite de 50 mil linhas; divida a planilha')
         finally: wb.close()
     else: raise ValueError('Escolha CSV ou XLSX')
@@ -103,14 +112,22 @@ def enrich_measurements(measurements, *, target=None, higher_is_better=True):
     return enriched
 
 
-def calculate(raw, filename, sheet, period_col, value_col, operation, denominator_col='', *, target=None, higher_is_better=True):
-    headers,rows=table(raw,filename,sheet)
+def calculate(raw, filename, sheet, period_col, value_col, operation, denominator_col='', *, target=None, higher_is_better=True, trace=False):
+    positions=[] if trace else None
+    headers,rows=table(raw,filename,sheet,positions=positions)
     if operation not in ('soma','média','contagem','percentual'): raise ValueError('Operação inválida')
     if period_col not in headers or (operation!='contagem' and value_col not in headers) or (operation=='percentual' and denominator_col not in headers): raise ValueError('Colunas não encontradas: '+', '.join(headers)[:500])
     groups=defaultdict(lambda:[Decimal(0),Decimal(0),0]); pi=headers.index(period_col)
+    ranges=defaultdict(list)
     for i,row in enumerate(rows,2):
         try:
             p=period(row[pi]); g=groups[p]; g[2]+=1
+            if trace:
+                physical=positions[i-2]
+                if ranges[p] and ranges[p][-1][1] == physical-1:
+                    ranges[p][-1][1]=physical
+                else:
+                    ranges[p].append([physical,physical])
             if operation!='contagem': g[0]+=decimal(row[headers.index(value_col)])
             if operation=='percentual':
                 num=decimal(row[headers.index(value_col)]); den=decimal(row[headers.index(denominator_col)])
@@ -124,6 +141,17 @@ def calculate(raw, filename, sheet, period_col, value_col, operation, denominato
         values.append({'period':p,'value':float(val),'rows':n,'numerator':str(num),'denominator':str(den) if operation=='percentual' else None})
     values = enrich_measurements(values, target=target, higher_is_better=higher_is_better)
     result = {'headers':headers,'rows':len(rows),'operation':operation,'measurements':values}
+    if trace:
+        from openpyxl.utils import get_column_letter
+
+        columns = [period_col]
+        if operation != 'contagem':
+            columns.append(value_col)
+        if operation == 'percentual':
+            columns.append(denominator_col)
+        coordinates = [get_column_letter(headers.index(name) + 1) for name in dict.fromkeys(columns)]
+        for entry in values:
+            entry['coordinates'] = {'row_ranges': ranges[entry['period']], 'columns': coordinates}
     if target is not None:
         result['target'] = float(decimal(target))
         result['higher_is_better'] = bool(higher_is_better)

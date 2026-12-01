@@ -94,13 +94,14 @@ def build_nc_5w2h_drafts(company, data: dict, sources: list[dict]) -> dict:
     }
 
 
-def materialize_nc_5w2h(db, company, data: dict, sources: list[dict]) -> list[int]:
+def materialize_nc_5w2h(db, company, data: dict, sources: list[dict], *, scope_id=None) -> list[int]:
     """Cria registros Finding e CorrectiveAction no banco somente após aprovação humana explícita."""
     drafts = build_nc_5w2h_drafts(company, data, sources)
     finding_ids = []
     for f_draft, a_draft in zip(drafts['finding_drafts'], drafts['corrective_action_drafts']):
         finding = Finding(
             company_id=company.id,
+            scope_id=scope_id,
             title=f"[Rascunho] {f_draft['title']}"[:200],
             description=f_draft['description'],
             kind=f_draft['kind'],
@@ -113,6 +114,7 @@ def materialize_nc_5w2h(db, company, data: dict, sources: list[dict]) -> list[in
         db.flush()
         action = CorrectiveAction(
             company_id=company.id,
+            scope_id=scope_id,
             finding_id=finding.id,
             title=a_draft['title'][:200],
             owner=a_draft['owner'][:120],
