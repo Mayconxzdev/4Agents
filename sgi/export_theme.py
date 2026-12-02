@@ -207,24 +207,33 @@ def configure_docx(
     company_name: str,
     classification: str = "Rascunho técnico • Revisão profissional obrigatória",
     different_first_page: bool = True,
+    profile=None,
 ) -> None:
-    """Apply corporate typography, margins, headers and footers with document code/revision."""
+    """Apply corporate or adaptive typography, margins, headers and footers with document code/revision."""
+    p_primary = getattr(profile, "primary", PRIMARY) if profile else PRIMARY
+    p_dark = getattr(profile, "primary_dark", PRIMARY_DARK) if profile else PRIMARY_DARK
+    p_accent = getattr(profile, "accent", ACCENT) if profile else ACCENT
+    p_text = getattr(profile, "text_main", TEXT_MAIN) if profile else TEXT_MAIN
+    p_muted = getattr(profile, "text_muted", TEXT_MUTED) if profile else TEXT_MUTED
+    font_name = getattr(profile, "font_docx", "Calibri") if profile else "Calibri"
+    body_pt = getattr(profile, "body_pt", 10.5) if profile else 10.5
+
     normal = doc.styles["Normal"]
-    normal.font.name = "Calibri"
-    normal.font.size = Pt(10.5)
-    normal.font.color.rgb = DocxRGB.from_string(TEXT_MAIN)
+    normal.font.name = font_name
+    normal.font.size = Pt(body_pt)
+    normal.font.color.rgb = DocxRGB.from_string(p_text)
     normal.paragraph_format.space_after = Pt(5)
-    normal.paragraph_format.line_spacing = 1.15
+    normal.paragraph_format.line_spacing = 1.18
 
     for style_name, size, color_hex in (
-        ("Title", 22, PRIMARY_DARK),
-        ("Heading 1", 15, PRIMARY),
-        ("Heading 2", 12.5, ACCENT),
-        ("Heading 3", 11, PRIMARY_DARK),
+        ("Title", 22, p_dark),
+        ("Heading 1", 15, p_primary),
+        ("Heading 2", 12.5, p_accent),
+        ("Heading 3", 11, p_dark),
     ):
         if style_name in doc.styles:
             st = doc.styles[style_name]
-            st.font.name = "Calibri"
+            st.font.name = font_name
             st.font.size = Pt(size)
             st.font.bold = True
             st.font.color.rgb = DocxRGB.from_string(color_hex)
@@ -241,23 +250,23 @@ def configure_docx(
     hp = hdr.paragraphs[0]
     hp.alignment = WD_ALIGN_PARAGRAPH.LEFT
     r_left = hp.add_run(f"PORTAL SGI  |  {company_name}")
-    r_left.font.name = "Calibri"
+    r_left.font.name = font_name
     r_left.font.size = Pt(8.5)
     r_left.font.bold = True
-    r_left.font.color.rgb = DocxRGB.from_string(PRIMARY)
+    r_left.font.color.rgb = DocxRGB.from_string(p_primary)
     r_right = hp.add_run(f"    •    Código: {doc_code}  |  Rev. {revision}")
-    r_right.font.name = "Calibri"
+    r_right.font.name = font_name
     r_right.font.size = Pt(8.5)
-    r_right.font.color.rgb = DocxRGB.from_string(TEXT_MUTED)
+    r_right.font.color.rgb = DocxRGB.from_string(p_muted)
 
     # Main footer
     ftr = section.footer
     fp = ftr.paragraphs[0]
     fp.alignment = WD_ALIGN_PARAGRAPH.LEFT
     rf = fp.add_run(f"{classification}    |    ")
-    rf.font.name = "Calibri"
+    rf.font.name = font_name
     rf.font.size = Pt(8.5)
-    rf.font.color.rgb = DocxRGB.from_string(TEXT_MUTED)
+    rf.font.color.rgb = DocxRGB.from_string(p_muted)
     _append_page_field(fp)
 
 
@@ -695,18 +704,25 @@ def safe_excel_value(val):
     return text
 
 
-def xlsx_styles() -> dict[str, object]:
-    thin = Side(border_style="thin", color=BORDER)
-    bottom_primary = Side(border_style="medium", color=PRIMARY)
+def xlsx_styles(profile=None) -> dict[str, object]:
+    p_primary = getattr(profile, "primary", PRIMARY) if profile else PRIMARY
+    p_dark = getattr(profile, "primary_dark", PRIMARY_DARK) if profile else PRIMARY_DARK
+    p_text = getattr(profile, "text_main", TEXT_MAIN) if profile else TEXT_MAIN
+    p_muted = getattr(profile, "text_muted", TEXT_MUTED) if profile else TEXT_MUTED
+    p_bg = getattr(profile, "bg_surface", BG_LIGHT) if profile else BG_LIGHT
+    p_callout = getattr(profile, "bg_callout", BG_CALLOUT) if profile else BG_CALLOUT
+    p_border = getattr(profile, "border", BORDER) if profile else BORDER
+    thin = Side(border_style="thin", color=p_border)
+    bottom_primary = Side(border_style="medium", color=p_primary)
     return {
-        "title_font": Font(name="Calibri", size=14, bold=True, color=PRIMARY_DARK),
-        "subtitle_font": Font(name="Calibri", size=10, italic=True, color=TEXT_MUTED),
-        "header_fill": PatternFill("solid", fgColor=PRIMARY),
+        "title_font": Font(name="Calibri", size=14, bold=True, color=p_dark),
+        "subtitle_font": Font(name="Calibri", size=10, italic=True, color=p_muted),
+        "header_fill": PatternFill("solid", fgColor=p_primary),
         "header_font": Font(name="Calibri", size=10, bold=True, color=WHITE),
-        "zebra_fill": PatternFill("solid", fgColor=BG_LIGHT),
-        "accent_fill": PatternFill("solid", fgColor=BG_CALLOUT),
-        "body_font": Font(name="Calibri", size=10, color=TEXT_MAIN),
-        "bold_font": Font(name="Calibri", size=10, bold=True, color=TEXT_MAIN),
+        "zebra_fill": PatternFill("solid", fgColor=p_bg),
+        "accent_fill": PatternFill("solid", fgColor=p_callout),
+        "body_font": Font(name="Calibri", size=10, color=p_text),
+        "bold_font": Font(name="Calibri", size=10, bold=True, color=p_text),
         "success_fill": PatternFill("solid", fgColor=SUCCESS_BG),
         "success_font": Font(name="Calibri", size=10, bold=True, color=SUCCESS),
         "danger_fill": PatternFill("solid", fgColor=DANGER_BG),

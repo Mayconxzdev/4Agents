@@ -1,20 +1,30 @@
-﻿PORTAL SGI PARA WINDOWS
+﻿PORTAL SGI 2.0 PARA WINDOWS
+===========================
 
-Depois de instalar, abra Portal SGI pelo menu Iniciar ou abra PortalSGI.exe na pasta instalada.
-O aplicativo usa o seu perfil do Windows e abre sem navegador e sem senha do Portal.
+1. COMO ABRIR
+   Abra o Portal SGI pelo Menu Iniciar (ou pelo executável PortalSGI.exe na pasta instalada).
+   Ele funciona diretamente no seu Windows: sem navegador, sem senha própria, sem precisar instalar Python, Microsoft Office ou Docker.
 
-Para redigir e analisar com IA, abra Configurações > Assistente de configuração de IA.
-Na aba local, instale e abra o Ollama caso necessário. Consulte o catálogo e cole a tag
-de um modelo de texto. O Portal detecta os modelos instalados e mostra os disponíveis.
-Na aba de nuvem, consulte o catálogo com a sua chave, escolha o modelo e valide a conexão.
-A autorização de nuvem é feita em cada trabalho. Considere os custos do provedor.
+2. PRIMEIRA UTILIZAÇÃO
+   Na primeira abertura, o Portal verifica seu computador automaticamente e ajuda a cadastrar sua primeira empresa pelo nome ou CNPJ.
+   Você pode importar documentos ou autorizar uma pasta do computador (inclusive pastas sincronizadas do OneDrive/SharePoint) em Rotina e Automação.
 
-Selecione ou cadastre a empresa, anexe as fontes autorizadas e descreva o trabalho.
-Escolha o modo em Novo trabalho antes de anexar digitalizações.
-O modo Local pode usar OCR sem geração de texto. O modo Offline usa fontes digitais locais.
-Para compor um curso a partir de material autorizado, consulte Modelos\MODELO_PLANO_DIDATICO_SGI.txt.
-Acompanhe o andamento no Histórico de trabalhos e confira os arquivos em Revisão e acervo.
-Revise os materiais e confirme as evidências antes de utilizá-los em um atendimento.
+3. COMO TRABALHAR SEM ESCOLHER AGENTES OU FERRAMENTAS
+   Na tela inicial (Visão geral), descreva o que precisa resolver — por exemplo, preparar uma auditoria, tratar desvios de uma planilha de indicadores, atualizar um procedimento ou montar um treinamento.
+   O Portal coordena automaticamente Qualidade/ISO, Segurança/NRs, Documentos/Indicadores e Capacitação, e consolida tudo em uma única tela de Revisão Consolidada.
 
-Crie um backup em Configurações antes de atualizar. A pasta de dados é independente do instalador.
-Por padrão, ela fica em %USERPROFILE%\.portal_sgi.
+4. ATALHOS E ACESSIBILIDADE
+   - Ctrl+K : Busca rápida em empresas, documentos, trabalhos, pendências e cursos
+   - Ctrl+N : Novo trabalho
+   - F1     : Diagnóstico simplificado do computador
+   Em Configurações, você pode ampliar o tamanho do texto (100%, 115% ou 130%) e ativar o modo Alto Contraste (WCAG AAA).
+
+5. INTELIGÊNCIA ARTIFICIAL (OPCIONAL)
+   O Portal funciona offline sem IA para leitura documental, NRs, planilhas, formulários, relatórios, apresentações, dashboards e cursos.
+   Se desejar redação assistida por IA, abra Configurações > Assistente de IA (local via Ollama ou provedor em nuvem com sua autorização).
+
+6. SEUS DADOS, BACKUP, ATUALIZAÇÃO E DESINSTALAÇÃO
+   Todos os seus dados ficam salvos neste computador em %USERPROFILE%\.portal_sgi.
+   Em Configurações > Backup, Restauração e Rollback, você pode criar cópias verificadas, restaurar versões anteriores ou desfazer atualizações com segurança.
+   Ao desinstalar o Portal SGI, o desinstalador pergunta se você deseja manter seus dados preservados (opção recomendada e padrão).
+   O inventário de dependências (SBOM) e as licenças de terceiros acompanham esta instalação em LICENCAS_TERCEIROS.txt.

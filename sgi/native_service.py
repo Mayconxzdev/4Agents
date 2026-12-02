@@ -1298,3 +1298,207 @@ class Service(MemoryService):
     def external_integrations(self):
         from .routine_automation import external_integrations_catalog
         return external_integrations_catalog()
+
+    # -----------------------------------------------------------------------
+    # Desktop UX, Diagnostics, Adaptive Editorial & Windows Distribution
+    # -----------------------------------------------------------------------
+
+    def hardware_diagnostics(self):
+        from .windows_distribution import detect_hardware_and_environment
+        return detect_hardware_and_environment(self.folder)
+
+    def ux_preferences(self):
+        from .windows_distribution import load_ux_preferences
+        return load_ux_preferences(self.folder)
+
+    def save_ux_preferences(self, updates):
+        from .windows_distribution import save_ux_preferences as _save
+        return _save(self.folder, updates)
+
+    def global_search(self, cid, query, *, scope_id=None):
+        from .windows_distribution import global_workspace_search
+        return global_workspace_search(self, cid, query, scope_id=scope_id)
+
+    def create_snapshot(self, *, reason='backup_manual', target_zip=None):
+        from .windows_distribution import create_versioned_snapshot
+        return create_versioned_snapshot(self.folder, reason=reason, target_zip=target_zip)
+
+    def list_snapshots(self):
+        from .windows_distribution import list_snapshots as _list
+        return _list(self.folder)
+
+    def restore_snapshot_with_rollback(self, snapshot_path, *, confirm=False):
+        from .windows_distribution import restore_snapshot_with_rollback as _restore
+        return _restore(self.folder, snapshot_path, confirm=confirm)
+
+    def prepare_upgrade(self, *, target_version=None):
+        from .windows_distribution import APP_VERSION, prepare_upgrade as _prep
+        return _prep(self.folder, target_version=target_version or APP_VERSION)
+
+    def rollback_last_upgrade(self, *, confirm=False):
+        from .windows_distribution import rollback_last_upgrade as _rb
+        return _rb(self.folder, confirm=confirm)
+
+    def generate_sbom_and_licenses(self, output_dir, *, payload_dir=None, installer_path=None):
+        from .windows_distribution import generate_sbom_and_licenses as _gen
+        return _gen(output_dir, payload_dir=payload_dir, installer_path=installer_path)
+
+    def verify_distribution_integrity(self, payload_dir, manifest_path):
+        from .windows_distribution import verify_distribution_integrity as _ver
+        return _ver(payload_dir, manifest_path)
+
+    def export_editorial_suite(self, cid, jid, output_dir, *, audience='diretoria', brand_hex=None, scope_id=None):
+        """Render an adaptive editorial deliverables package (PDF report, PPTX slides, HTML dashboard, SVG process diagram & operational form) from a completed job."""
+        from .editorial_design import (
+            render_adaptive_dashboard_html,
+            render_editorial_form_pdf,
+            render_editorial_handbook_pdf,
+            render_editorial_report_pdf,
+            render_editorial_slides_pptx,
+            render_process_diagram_svg,
+        )
+        out = Path(output_dir).expanduser().resolve()
+        out.mkdir(parents=True, exist_ok=True)
+        review = self.consolidated_review(cid, jid, scope_id=scope_id)
+        company = next((c for c in self.companies() if c['id'] == cid), {'name': 'Organização'})
+        job = next((j for j in self.jobs(cid, scope_id=scope_id) if j['id'] == jid), {})
+        results = list(job.get('results') or [])
+
+        sections = []
+        slides_data = []
+        process_steps = []
+        form_items = []
+        course_payload = None
+        for r in results:
+            lbl = r.get('label') or r.get('tool') or 'Entrega'
+            data = r.get('data') or {}
+            summary = str(data.get('summary') or data.get('rationale') or '').strip()
+            bullets = []
+            if isinstance(data.get('actions'), list):
+                bullets.extend(str(a.get('what') or a.get('title') or a)[:110] for a in data['actions'][:5])
+            if isinstance(data.get('checks'), list):
+                bullets.extend(str(c.get('question') or c.get('title') or c)[:110] for c in data['checks'][:5])
+                form_items.extend(str(c.get('question') or c.get('title') or c)[:95] for c in data['checks'][:6])
+            if isinstance(data.get('steps'), list):
+                for st_i in data['steps'][:6]:
+                    if isinstance(st_i, dict):
+                        process_steps.append({'name': str(st_i.get('name') or st_i.get('title') or st_i), 'owner': str(st_i.get('owner') or 'Responsável')})
+                    else:
+                        process_steps.append({'name': str(st_i), 'owner': 'Operação'})
+            if r.get('tool') == 'curso' and isinstance(data, dict):
+                course_payload = data
+            if not bullets:
+                bullets = [f'Etapa {lbl} concluída com status "{r.get("review_state") or "aguardando revisão"}".']
+            sections.append({
+                'title': lbl,
+                'paragraphs': [summary] if summary else [f'Síntese estruturada gerada a partir do acervo verificado da empresa {company.get("name")}.'],
+                'bullets': bullets[:5],
+            })
+            slides_data.append({
+                'title': lbl,
+                'bullets': bullets[:4],
+                'takeaway': summary[:145] if summary else f'Validar entregas de {lbl} na revisão consolidada.',
+            })
+
+        kpis = [
+            {'label': 'Entregas geradas', 'value': str(len(results)), 'status': 'ok', 'status_label': 'Concluído'},
+            {'label': 'Domínios integrados', 'value': str(len(review.get('domains_involved') or [])), 'status': 'ok', 'status_label': 'Cooperativo'},
+            {'label': 'Vínculos cruzados', 'value': str(len(review.get('cross_domain_links') or [])), 'status': 'ok', 'status_label': 'Rastreável'},
+            {'label': 'Alertas de revisão', 'value': str(len(review.get('warnings') or [])), 'status': 'warn' if review.get('warnings') else 'ok', 'status_label': 'Revisar' if review.get('warnings') else 'Sem alertas'},
+        ]
+
+        created: dict[str, str] = {}
+        report_pdf, rep_profile = render_editorial_report_pdf(
+            company=company,
+            title=f"Relatório Consolidado — {(job.get('prompt') or 'Trabalho SGI')[:68]}",
+            subtitle=f"{company.get('name')} · Trabalho #{jid}",
+            doc_code=f'SGI-REL-{jid:03d}',
+            audience=audience,
+            brand_hex=brand_hex,
+            kpis=kpis,
+            executive_summary=f"Consolidado automático com {len(results)} entregas em {len(review.get('domains_involved') or [])} domínios cooperando.",
+            sections=sections,
+            chart_spec={
+                'title': 'Entregas por Etapa Executada',
+                'labels': [str(r.get('tool') or f'E{i}') for i, r in enumerate(results, 1)],
+                'values': [max(1, len(r.get('data') or {})) for r in results],
+            },
+            traceability_rows=[[f'#{i}', str(r.get('label') or r.get('tool')), str(r.get('review_state') or 'rascunho')] for i, r in enumerate(results, 1)],
+        )
+        p_rep = out / f'Relatorio-Executivo-Trabalho-{jid}.pdf'
+        p_rep.write_bytes(report_pdf)
+        created['report_pdf'] = str(p_rep)
+
+        slides_pptx, sld_profile = render_editorial_slides_pptx(
+            company=company,
+            title=f"Apresentação Executiva — {company.get('name')}",
+            subtitle=(job.get('prompt') or 'Síntese de resultados SGI')[:100],
+            audience=audience,
+            brand_hex=brand_hex,
+            slides_data=slides_data,
+        )
+        p_sld = out / f'Apresentacao-Trabalho-{jid}.pptx'
+        p_sld.write_bytes(slides_pptx)
+        created['slides_pptx'] = str(p_sld)
+
+        form_pdf, frm_profile = render_editorial_form_pdf(
+            company=company,
+            title=f"Formulário de Verificação Operacional — Trabalho #{jid}",
+            doc_code=f'FQ-SGI-{jid:03d}',
+            fields=['Data da Verificação', 'Unidade / Área', 'Responsável pela Conferência', 'Turno / Referência'],
+            checklist_items=form_items or [s['title'] for s in sections],
+            instructions='Marque C (Conforme), NC (Não Conforme) ou N/A e registre evidências objetivas.',
+            brand_hex=brand_hex,
+        )
+        p_frm = out / f'Formulario-Verificacao-Trabalho-{jid}.pdf'
+        p_frm.write_bytes(form_pdf)
+        created['form_pdf'] = str(p_frm)
+
+        dash_html, dash_profile = render_adaptive_dashboard_html(
+            company=company,
+            title=f"Painel Executivo — {company.get('name')}",
+            period_label=f'Trabalho #{jid}',
+            kpis=kpis,
+            series=[{
+                'name': 'Cobertura de Dados por Entrega',
+                'points': [{'label': str(r.get('tool') or f'E{i}'), 'value': max(1, len(r.get('data') or {}))} for i, r in enumerate(results, 1)],
+            }],
+            alerts=list(review.get('warnings') or [])[:6],
+            brand_hex=brand_hex,
+        )
+        p_dash = out / f'Dashboard-Executivo-Trabalho-{jid}.html'
+        p_dash.write_text(dash_html, encoding='utf-8')
+        created['dashboard_html'] = str(p_dash)
+
+        proc_svg, proc_profile = render_process_diagram_svg(
+            company=company,
+            process_title=f"Fluxo Integrado — Trabalho #{jid}",
+            steps=process_steps or [{'name': s['title'], 'owner': 'SGI'} for s in sections[:5]],
+            brand_hex=brand_hex,
+        )
+        p_svg = out / f'Diagrama-Processo-Trabalho-{jid}.svg'
+        p_svg.write_text(proc_svg, encoding='utf-8')
+        created['process_svg'] = str(p_svg)
+
+        if course_payload:
+            hb_pdf, _ = render_editorial_handbook_pdf(
+                company=company,
+                course=course_payload,
+                doc_code=f'SGI-APO-{jid:03d}',
+                brand_hex=brand_hex,
+            )
+            p_hb = out / f'Apostila-Capacitacao-Trabalho-{jid}.pdf'
+            p_hb.write_bytes(hb_pdf)
+            created['handbook_pdf'] = str(p_hb)
+
+        return {
+            'output_dir': str(out),
+            'files': created,
+            'profiles': {
+                'report': rep_profile.as_dict(),
+                'slides': sld_profile.as_dict(),
+                'form': frm_profile.as_dict(),
+                'dashboard': dash_profile.as_dict(),
+                'process': proc_profile.as_dict(),
+            },
+        }

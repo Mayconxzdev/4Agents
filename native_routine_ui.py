@@ -241,10 +241,12 @@ def consolidated_review_dialog(win, cid: int, jid: int):
     reviewer_ed.setPlaceholderText('Responsável pela revisão consolidada (ex.: Consultora Ana)')
     btn_batch_inc = QPushButton('Incorporar todos os rascunhos prontos')
     btn_batch_inc.setObjectName('primary')
-    btn_organize = QPushButton('Organizar pasta de entregas (+ ICS + EML)')
+    btn_organize = QPushButton('Organizar entregas (+ ICS + EML)')
+    btn_editorial = QPushButton('Pacote editorial (PDF, Slides, Painel)')
     inc_bar.addWidget(reviewer_ed, 1)
     inc_bar.addWidget(btn_batch_inc)
     inc_bar.addWidget(btn_organize)
+    inc_bar.addWidget(btn_editorial)
     tl1.addLayout(inc_bar)
     tabs.addTab(t1, 'Entregas e Incorporação em Lote')
 
@@ -327,6 +329,17 @@ def consolidated_review_dialog(win, cid: int, jid: int):
             f"{rep['total_files']} arquivo(s) organizados em:\n{rep['organized_folder']}",
         )
 
+    def do_editorial():
+        folder = QFileDialog.getExistingDirectory(d, 'Escolher pasta para o pacote editorial', str(Path.home() / 'Documents'))
+        if not folder:
+            return
+        rep = win.s.export_editorial_suite(cid, jid, Path(folder) / f'Pacote-Editorial-Trabalho-{jid}', scope_id=scope)
+        QMessageBox.information(
+            d,
+            'Pacote editorial gerado',
+            f"{len(rep['files'])} material(is) editoriais gerados em:\n{rep['output_dir']}",
+        )
+
     def do_recover():
         rep = win.s.recover_job(cid, jid, scope_id=scope)
         QMessageBox.information(d, 'Recuperação operacional', str(rep.get('action') or rep.get('reason')))
@@ -334,6 +347,7 @@ def consolidated_review_dialog(win, cid: int, jid: int):
 
     btn_batch_inc.clicked.connect(do_batch_inc)
     btn_organize.clicked.connect(do_organize)
+    btn_editorial.clicked.connect(do_editorial)
     btn_recover.clicked.connect(do_recover)
     load()
 

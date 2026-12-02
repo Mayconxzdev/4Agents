@@ -9,55 +9,12 @@ from sgi.consultation import TOOLS
 from sgi.documents import ALLOWED_EXTENSIONS
 from sgi.goals import ExecutionProfile
 from PySide6.QtCore import Qt, QObject, Signal, QRunnable, QThreadPool, QTimer, QProcess
-from PySide6.QtGui import QFont, QDesktopServices, QColor, QPainter, QPen, QBrush
+from PySide6.QtGui import QFont, QDesktopServices, QColor, QPainter, QPen, QBrush, QKeySequence, QShortcut
 from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QSizePolicy,QVBoxLayout,QHBoxLayout,QGridLayout,QFrame,QLabel,QPushButton,QLineEdit,QPlainTextEdit,QComboBox,QListWidget,QListWidgetItem,QCheckBox,QFileDialog,QDialog,QDialogButtonBox,QFormLayout,QMessageBox,QScrollArea,QStackedWidget,QProgressBar,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSpinBox,QInputDialog)
+from native_ux_polish import build_stylesheet
 
-STYLE="""
-* {font-family:'Segoe UI'; font-size:13px; color:#25394a;}
-QMainWindow,QWidget#canvas {background:#f3f6f8;}
-QFrame#side {background:#132c3b; border:0;}
-QFrame#side QLabel {color:#e7f2f4;}
-QPushButton {background:white;border:1px solid #d7e1e5;border-radius:7px;padding:9px 14px;min-height:20px;text-align:center;}
-QPushButton:hover {background:#e7f1f1;border-color:#91b9b8;}
-QPushButton:disabled {color:#97a4aa;background:#eef1f2;}
-QPushButton#primary {background:#006f72;color:white;border:1px solid #006f72;font-weight:600;}
-QPushButton#primary:hover {background:#005b5d;}
-QPushButton#nav {background:transparent;color:#d4e5e9;border:0;text-align:left;padding:12px 15px;}
-QPushButton#nav:hover,QPushButton#nav:checked {background:#254657;color:white;}
-QPushButton#agentcard {background:white;border:1px solid #d7e1e5;border-radius:10px;padding:12px 14px;text-align:left;}
-QPushButton#agentcard:hover {background:#eef6f6;border-color:#84b5b4;}
-QPushButton#agentcard[selected="true"] {background:#e2f2f1;border:2px solid #006f72;color:#123442;}
-QPushButton#linktoggle {background:transparent;border:0;color:#006f72;font-weight:600;text-align:left;padding:4px 2px;}
-QPushButton#linktoggle:hover {color:#004f52;text-decoration:underline;}
-QLabel#brand {font-size:23px;font-weight:700;color:white;}
-QLabel#eyebrow {font-size:11px;font-weight:700;color:#087779;}
-QLabel#heading {font-size:28px;font-weight:650;color:#142e40;}
-QLabel#sub {color:#607685;font-size:13px;}
-QLabel#cardtitle {font-size:17px;font-weight:650;color:#183a49;}
-QLabel#number {font-size:22px;font-weight:700;color:#006f72;}
-QLabel#tilebadge {background:#e0f0ef;color:#006f72;border-radius:8px;font-size:16px;font-weight:700;padding:8px;}
-QLabel#warningbox {background:#fff6e5;border:1px solid #e6c07b;border-radius:8px;padding:10px 12px;color:#6d4700;}
-QFrame#hero {background:#e1efef;border:1px solid #c6dedf;border-radius:12px;}
-QFrame#banner {background:#eef5f8;border:1px solid #c4dce6;border-radius:10px;}
-QPushButton#nav[active="true"] {background:#285063;border-left:3px solid #79cebf;color:white;font-weight:600;}
-QScrollBar:vertical {background:#edf2f4;width:9px;margin:0;}
-QScrollBar::handle:vertical {background:#bacbd1;border-radius:4px;min-height:28px;}
-QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;}
-QFrame#card {background:white;border:1px solid #dce5e9;border-radius:12px;}
-QLineEdit,QPlainTextEdit,QComboBox,QSpinBox {background:white;border:1px solid #cad8de;border-radius:6px;padding:8px;selection-background-color:#0a7a7c;}
-QLineEdit:focus,QPlainTextEdit:focus,QComboBox:focus {border:2px solid #007c7e;}
-QListWidget,QTableWidget {background:white;border:1px solid #dce5e9;border-radius:7px;alternate-background-color:#f6f8f9;}
-QListWidget#dropzone {border:2px dashed #b9ced4;border-radius:9px;background:#fafcfd;}
-QListWidget#dropzone[dragActive="true"] {border:2px dashed #006f72;background:#e1f1f1;}
-QListWidget::item {padding:7px;}
-QListWidget::item:selected,QTableWidget::item:selected {background:#d6eeee;color:#133c48;}
-QHeaderView::section {background:#e8eff2;padding:7px;border:0;font-weight:600;}
-QProgressBar {border:0;background:#e3ecee;border-radius:5px;text-align:center;min-height:18px;font-weight:600;color:#142e40;}
-QProgressBar::chunk {background:#007b7d;border-radius:5px;}
-QScrollArea {border:0;background:transparent;}
-QCheckBox {spacing:7px;}
-"""
+STYLE = build_stylesheet(font_scale=1.0, high_contrast=False)
 OBJECTIVES={
 'qualidade':('01','Qualidade e ISO','Diagnóstico, processos, auditorias e procedimentos.','Analise os documentos e prepare um diagnóstico, mapa de processos e plano de auditoria.'),
 'seguranca':('02','Segurança e NRs','Investigue atividades, riscos e referências normativas.','Investigue as NRs pertinentes, documentos candidatos e lacunas de informação.'),
@@ -150,7 +107,7 @@ def button(text,callback=None,primary=False):
     if callback:b.clicked.connect(callback)
     return b
 def card():
-    w=QFrame();w.setObjectName('card');l=QVBoxLayout(w);l.setContentsMargins(18,16,18,16);l.setSpacing(10);return w,l
+    w=QFrame();w.setObjectName('card');w.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Minimum);l=QVBoxLayout(w);l.setContentsMargins(18,16,18,16);l.setSpacing(10);return w,l
 def clear(layout):
     while layout.count():
         item=layout.takeAt(0)
@@ -185,7 +142,17 @@ class Window(QMainWindow):
             b=button(title,func);b.setObjectName('nav');sl.addWidget(b);self.nav.append(b)
         sl.addStretch();sl.addWidget(label('●  Ambiente local'));sl.addWidget(label('Dados neste computador',wrap=True));outer.addWidget(side)
         body=QWidget();bl=QVBoxLayout(body);bl.setContentsMargins(30,23,30,18);bl.setSpacing(15)
-        top=QHBoxLayout();top.addWidget(label('ESPAÇO DE TRABALHO','eyebrow'));top.addStretch();self.company_combo=QComboBox();self.company_combo.setMinimumWidth(250);self.company_combo.currentIndexChanged.connect(self.company_changed);top.addWidget(self.company_combo);top.addWidget(button('+ Empresa',self.add_company,True));bl.addLayout(top)
+        top=QHBoxLayout()
+        self.search_btn=button('Buscar  (Ctrl+K)',self.open_global_search)
+        self.search_btn.setAccessibleName('Busca rápida no Portal SGI')
+        top.addWidget(self.search_btn)
+        top.addStretch()
+        self.company_combo=QComboBox();self.company_combo.setMinimumWidth(250);self.company_combo.setAccessibleName('Empresa ativa');self.company_combo.currentIndexChanged.connect(self.company_changed);top.addWidget(self.company_combo)
+        top.addWidget(button('+ Empresa',self.add_company,True))
+        diag_btn=button('Diagnóstico',self.open_diagnostics)
+        diag_btn.setAccessibleName('Diagnóstico simplificado do computador')
+        top.addWidget(diag_btn)
+        bl.addLayout(top)
         scopes=QHBoxLayout()
         self.scope_combo=QComboBox()
         self.scope_combo.setAccessibleName('Estabelecimento ou unidade ativa')
@@ -195,8 +162,11 @@ class Window(QMainWindow):
         scopes.addWidget(button('Unidades',self.manage_scopes))
         scopes.addWidget(button('Memória',self.open_memory))
         bl.addLayout(scopes)
-        self.scroll=QScrollArea();self.scroll.setWidgetResizable(True);self.page=QWidget();self.page.setObjectName('canvas');self.content=QVBoxLayout(self.page);self.content.setContentsMargins(1,2,8,8);self.content.setSpacing(14);self.scroll.setWidget(self.page);bl.addWidget(self.scroll,1)
-        self.status=label('Pronto. Seus dados ficam neste computador.','sub');bl.addWidget(self.status);outer.addWidget(body,1)
+        self.scroll=QScrollArea();self.scroll.setWidgetResizable(True);self.page=QWidget();self.page.setObjectName('canvas');self.content=QVBoxLayout(self.page);self.content.setContentsMargins(1,2,8,12);self.content.setSpacing(14);self.content.setSizeConstraint(QVBoxLayout.SetMinimumSize);self.scroll.setWidget(self.page);bl.addWidget(self.scroll,1)
+        self.status=label('Pronto para trabalhar offline. Seus dados ficam neste computador.','sub');bl.addWidget(self.status);outer.addWidget(body,1)
+        QShortcut(QKeySequence('Ctrl+K'),self,activated=self.open_global_search)
+        QShortcut(QKeySequence('Ctrl+N'),self,activated=lambda:self.work())
+        QShortcut(QKeySequence('F1'),self,activated=self.open_diagnostics)
         self.reload_companies();self.home()
         if hasattr(self.s,'discover_ai'):
             self.async_run(self.s.discover_ai,self.ai_ready,'Verificando IA local...',failed=lambda _msg:self.ai_ready(self.s.configured_ai_summary().get('local',[])))
@@ -295,16 +265,21 @@ class Window(QMainWindow):
             deliverables=['pesquisa_empresa'],scope_id=scope,
         ),lambda jid:self.job(cid,jid) if (self.cid,self.scope_id)==(cid,scope) else None,'Preparando pesquisa empresarial...')
     def home(self):
-        self.page_start('O que vamos fazer hoje?','Escolha uma empresa e o trabalho desejado. A complexidade fica por conta do Portal.')
-        if not self.ai_checking and not (self.ai_models or self.s.configured_ai_summary()['has_cloud']):
-            self.content.addWidget(self._ai_setup_banner())
+        self.page_start('O que vamos fazer hoje?','Escolha uma empresa e descreva o que precisa resolver. O Portal coordena tudo localmente.')
         hero,hl=card();hero.setObjectName('hero');hero_row=QHBoxLayout();textcol=QVBoxLayout()
         current=next((c for c in self.s.companies() if c['id']==self.cid),None)
         textcol.addWidget(label(current['name'] if current else 'Seu primeiro atendimento','cardtitle',True))
         subtitle_bits=[x for x in ((current or {}).get('sector',''),(current or {}).get('cnae_principal',''),(current or {}).get('website','')) if x]
-        textcol.addWidget(label(' · '.join(subtitle_bits) if current and subtitle_bits else ('Atividade a confirmar' if current else 'Pesquise pelo nome ou CNPJ e comece.'), 'sub',True))
+        textcol.addWidget(label(' · '.join(subtitle_bits) if current and subtitle_bits else ('Pronto para importar documentos e iniciar trabalhos.' if current else 'Cadastre sua primeira empresa pelo nome ou CNPJ — sem senha e sem configuração técnica.'), 'sub',True))
         hero_row.addLayout(textcol,1)
-        if current:hero_row.addWidget(button('Perfil empresarial',self.open_enterprise_profile))
+        if current:
+            radar=self.s.routine_radar(self.cid,scope_id=self.scope_id)
+            alerts_n=int(radar.get('total_alerts') or 0)
+            if alerts_n>0:
+                hero_row.addWidget(button(f'Pendências ({alerts_n})',self.routine_page))
+            hero_row.addWidget(button('Perfil empresarial',self.open_enterprise_profile))
+        else:
+            hero_row.addWidget(button('Configuração inicial',self.open_first_run))
         hero_row.addWidget(button('Trocar empresa' if current else 'Cadastrar empresa',self.companies if current else self.add_company,True));hl.addLayout(hero_row)
         self.content.addWidget(hero)
         coop_card,cl=card()
@@ -312,7 +287,19 @@ class Window(QMainWindow):
         cl.addWidget(label('Descreva o que precisa resolver (auditoria, documento revisado, queda de indicador, nova NR ou treinamento). O Portal seleciona os domínios, reaproveita evidências e consolida a revisão.','sub',True))
         coop_row=QHBoxLayout()
         self.coop_input=QLineEdit()
+        self.coop_input.setAccessibleName('Pedido de trabalho cooperativo')
         self.coop_input.setPlaceholderText('Ex.: A partir da planilha de indicadores, tratar desvios em 5W2H e preparar reciclagem da equipe...')
+        def _quick_import():
+            if not self.cid:self.add_company();return
+            paths,_=QFileDialog.getOpenFileNames(self,'Importar documentos para a empresa ativa',str(Path.home()/'Documents'),'Documentos suportados (*.pdf *.docx *.xlsx *.csv *.pptx *.txt *.md *.png *.jpg *.jpeg)')
+            if not paths:return
+            cid_cur,scope_cur=self.cid,self.scope_id
+            def _imp():
+                count=0
+                for p in paths:
+                    self.s.import_file(cid_cur,Path(p),scope_id=scope_cur);count+=1
+                return count
+            self.async_run(_imp,lambda n:(self.status.setText(f'{n} arquivo(s) importado(s) com sucesso.'),self.home()),'Importando documentos...')
         def _run_coop():
             if not self.cid:self.add_company();return
             txt=self.coop_input.text().strip()
@@ -327,20 +314,20 @@ class Window(QMainWindow):
                     QMessageBox.information(self,'Informação indispensável',msg)
             self.async_run(lambda:self.s.start_cooperative_work(cid_cur,txt,scope_id=scope_cur,ai=False),_done,'Coordenando domínios automaticamente...')
         coop_row.addWidget(self.coop_input,1)
+        coop_row.addWidget(button('Importar arquivos',_quick_import))
         coop_row.addWidget(button('Coordenar e executar',_run_coop,True))
         cl.addLayout(coop_row)
         self.content.addWidget(coop_card)
         grid=QGridLayout();grid.setSpacing(12)
-        accents=['#007777','#1b6796','#7a5b9c','#976a26']
-        for i,(key,(num,title,desc,prompt)) in enumerate(OBJECTIVES.items()):
-            w,l=card();head=QHBoxLayout();badge=label(num,'tilebadge');badge.setAlignment(Qt.AlignCenter);badge.setFixedSize(46,42);badge.setStyleSheet('background:#e6eff1;color:'+accents[i]+';border-radius:8px;font-weight:700;font-size:16px;');head.addWidget(badge);head.addWidget(label(title,'cardtitle',True),1);l.addLayout(head)
-            l.addWidget(label(desc,'sub',True));actions=QHBoxLayout();actions.addStretch();actions.addWidget(button('Começar  →',lambda checked=False,k=key:self.work(k)));l.addLayout(actions)
+        for i,(key,(_num,title,desc,prompt)) in enumerate(OBJECTIVES.items()):
+            w,l=card();l.addWidget(label(title,'cardtitle',True))
+            l.addWidget(label(desc,'sub',True));actions=QHBoxLayout();actions.addStretch();actions.addWidget(button('Abrir área  →',lambda checked=False,k=key:self.work(k)));l.addLayout(actions)
             grid.addWidget(w,i//2,i%2)
         self.content.addLayout(grid)
         w,l=card();l.addWidget(label('Atividade recente','cardtitle'))
         for j in self.s.jobs(self.cid,scope_id=self.scope_id)[:4]:
             l.addWidget(button(f"#{j['id']} · {j['request'][:65]} · {j['status']}",lambda checked=False,j=j:self.job(j['company_id'],j['id'])))
-        if not self.s.jobs(self.cid,scope_id=self.scope_id):l.addWidget(label('Seus trabalhos aparecerão aqui.','sub'))
+        if not self.s.jobs(self.cid,scope_id=self.scope_id):l.addWidget(label('Seus trabalhos aparecerão aqui assim que você iniciar o primeiro atendimento.','sub'))
         self.content.addWidget(w);self.content.addStretch()
     def companies(self):
         self.page_start('Empresas','Gerencie os atendimentos cadastrados ou procure uma nova empresa.')
@@ -945,34 +932,102 @@ class Window(QMainWindow):
         self.ai_ready(summary.get('local',self.ai_models))
         if self.current_job is None and self.active_page!='Configurações':
             self.settings()
+    def open_global_search(self):
+        from native_ux_polish import global_search_dialog
+        d=global_search_dialog(self)
+        d.exec()
+    def open_diagnostics(self):
+        from native_ux_polish import simplified_diagnostics_dialog
+        d=simplified_diagnostics_dialog(self)
+        d.exec()
+    def open_first_run(self):
+        from native_ux_polish import first_run_onboarding_dialog
+        d=first_run_onboarding_dialog(self)
+        d.exec()
+    def open_backup_manager(self):
+        from native_ux_polish import backup_rollback_dialog
+        d=backup_rollback_dialog(self)
+        d.exec()
     def open_ecosystem_lab(self):
         from native_ecosystem_ui import ecosystem_lab_dialog
         d=ecosystem_lab_dialog(self)
         d.exec()
     def settings(self):
-        self.page_start('Configurações','O Portal funciona no perfil Windows atual, sem senha e sem servidor web.')
+        from native_ux_polish import apply_ux_theme
+        self.page_start('Configurações','Ajustes simples de conforto visual, diagnóstico, backup e recursos opcionais.')
+        prefs=self.s.ux_preferences()
+
+        # 1) Acessibilidade e conforto visual
+        w,l=card();l.addWidget(label('Acessibilidade e conforto visual','cardtitle'))
+        l.addWidget(label('Ajuste o tamanho do texto e o contraste. Atalhos: Ctrl+K (Busca rápida), Ctrl+N (Novo trabalho), F1 (Diagnóstico).','sub',True))
+        a_row=QHBoxLayout()
+        scale_cb=QComboBox()
+        scale_cb.setAccessibleName('Tamanho da fonte da interface')
+        for lbl_s, val_s in (('Texto normal (100%)',1.0),('Texto grande (115%)',1.15),('Texto ampliado (130%)',1.30)):
+            scale_cb.addItem(lbl_s,val_s)
+        cur_sc=float(prefs.get('font_scale',1.0))
+        scale_idx=min(range(scale_cb.count()),key=lambda i:abs(scale_cb.itemData(i)-cur_sc))
+        scale_cb.setCurrentIndex(scale_idx)
+        hc_chk=QCheckBox('Ativar modo Alto Contraste (WCAG AAA)')
+        hc_chk.setChecked(bool(prefs.get('high_contrast',False)))
+        def _apply_a11y():
+            updated=self.s.save_ux_preferences({'font_scale':scale_cb.currentData(),'high_contrast':hc_chk.isChecked()})
+            apply_ux_theme(self,updated)
+            self.status.setText('Preferências de acessibilidade aplicadas.')
+        a_row.addWidget(scale_cb)
+        a_row.addWidget(hc_chk,1)
+        a_row.addWidget(button('Aplicar aparência',_apply_a11y,True))
+        l.addLayout(a_row)
+        self.content.addWidget(w)
+
+        # 2) Diagnóstico, Primeira Utilização e Backup/Rollback
+        w,l=card();l.addWidget(label('Saúde do computador, backup e restauração','cardtitle'))
+        l.addWidget(label(f"Pasta de dados local: {self.s.folder}",'sub',True))
+        d_row=QHBoxLayout()
+        d_row.addWidget(button('Diagnóstico do computador',self.open_diagnostics,True))
+        d_row.addWidget(button('Gerenciador de Rollback',self.open_backup_manager))
+        d_row.addWidget(button('Assistente inicial',self.open_first_run))
+        l.addLayout(d_row)
+        b_row=QHBoxLayout()
+        b_row.addWidget(button('Criar backup',self.backup))
+        b_row.addWidget(button('Restaurar backup em nova pasta',self.restore_backup))
+        b_row.addWidget(button('Abrir pasta de dados',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.s.folder)))))
+        l.addLayout(b_row)
+        self.content.addWidget(w)
+
+        # 3) Inteligência Artificial (opcional)
         summary=self.s.configured_ai_summary()
-        w,l=card();l.addWidget(label('Inteligência Artificial (Local e Nuvem)','cardtitle'))
+        w,l=card();l.addWidget(label('Inteligência Artificial (opcional)','cardtitle'))
         local_models=self.ai_models or summary.get('local',[])
-        local_txt=', '.join(local_models) or ('Verificando modelos' if self.ai_checking else 'Nenhum modelo local disponível')
+        local_txt=', '.join(local_models) or ('Verificando modelos' if self.ai_checking else 'Nenhum modelo local instalado (opcional)')
         if local_models:
             mode_label='Fixo: '+summary['preferred_model'] if summary.get('local_mode')=='pinned' and summary.get('preferred_model') else 'Automático por tarefa'
             local_txt=f'{local_txt} ({mode_label})'
-        cloud_txt=', '.join(summary['cloud']) or 'Nenhum provedor em nuvem configurado'
-        l.addWidget(label('IA local (Ollama): '+local_txt,'sub',True))
-        l.addWidget(label('IA em nuvem: '+cloud_txt,'sub',True))
+        cloud_txt=', '.join(summary['cloud']) or 'Não configurado (opcional)'
+        l.addWidget(label('IA local (privada): '+local_txt,'sub',True))
+        l.addWidget(label('IA em nuvem (somente com autorização): '+cloud_txt,'sub',True))
         row=QHBoxLayout()
-        row.addWidget(button('Assistente de configuração de IA',lambda:self.open_ai_wizard(0),True))
+        row.addWidget(button('Assistente de IA',lambda:self.open_ai_wizard(0),True))
         row.addWidget(button('Detectar IA instalada',lambda:self.async_run(self.s.discover_ai,lambda x:(self.ai_ready(x),None if self.active_page=='Configurações' else self.settings()),'Detectando IA...')))
-        row.addWidget(button('Configurar provedor em nuvem',lambda:self.open_ai_wizard(1)))
+        row.addWidget(button('Provedor em nuvem',lambda:self.open_ai_wizard(1)))
         l.addLayout(row)
-        l.addWidget(label('A IA local é gratuita e privada. Provedores em nuvem são opcionais e nunca recebem documentos marcados como "local".','sub',True))
         self.content.addWidget(w)
-        w,l=card();l.addWidget(label('Ecossistema Tecnológico Adaptativo (Discovery Lab)','cardtitle'))
-        l.addWidget(label('Qualificação isolada de capacidades, seleção contextual por hardware/política, fallback automático, monitoramento de versões e rollback.','sub',True))
-        l.addWidget(button('Abrir Discovery Lab',self.open_ecosystem_lab,True))
-        self.content.addWidget(w)
-        w,l=card();l.addWidget(label('Seus dados','cardtitle'));l.addWidget(label(str(self.s.folder),'sub',True));l.addWidget(button('Abrir pasta de dados',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.s.folder)))));l.addWidget(button('Criar backup',self.backup));l.addWidget(button('Restaurar backup em nova pasta',self.restore_backup));self.content.addWidget(w);self.content.addStretch()
+
+        # 4) Opções avançadas (recolhidas por padrão para manter a interface limpa)
+        adv_chk=QCheckBox('Mostrar opções técnicas avançadas (Discovery Lab e provedores)')
+        adv_chk.setChecked(bool(prefs.get('show_advanced_controls',False)))
+        adv_card,al=card()
+        al.addWidget(label('Ecossistema Tecnológico Adaptativo (Discovery Lab)','cardtitle'))
+        al.addWidget(label('Qualificação isolada de capacidades, seleção por hardware/política, fallback automático e rollback técnico.','sub',True))
+        al.addWidget(button('Abrir Discovery Lab',self.open_ecosystem_lab))
+        adv_card.setVisible(adv_chk.isChecked())
+        def _toggle_adv(checked):
+            adv_card.setVisible(bool(checked))
+            self.s.save_ux_preferences({'show_advanced_controls':bool(checked)})
+        adv_chk.toggled.connect(_toggle_adv)
+        self.content.addWidget(adv_chk)
+        self.content.addWidget(adv_card)
+        self.content.addStretch()
     def backup(self):
         p,_=QFileDialog.getSaveFileName(self,'Salvar backup',str(Path.home()/'Documents'/'Portal-SGI-backup.zip'),'Arquivo ZIP (*.zip)')
         if p:self.async_run(lambda:self.s.backup(p),lambda _:self.status.setText('Backup salvo.'),'Criando backup...')
@@ -996,16 +1051,23 @@ class Window(QMainWindow):
         event.accept()
 
 def main():
+    from native_ux_polish import apply_ux_theme, first_run_onboarding_dialog
     parser=argparse.ArgumentParser();parser.add_argument('--data-dir',type=Path,default=Path(os.environ.get('PORTAL_SGI_DATA',str(Path.home()/'.portal_sgi'))));parser.add_argument('--smoke',type=Path);args=parser.parse_args()
     app=QApplication(sys.argv[:1]);app.setStyle('Fusion');app.setStyleSheet(STYLE);app.setFont(QFont('Segoe UI',10))
     with instance_lock(args.data_dir) as locked:
         if not locked:QMessageBox.information(None,'Portal SGI','O Portal já está aberto.');return 1
-        service=Service(args.data_dir);win=Window(service);win.show()
+        service=Service(args.data_dir)
+        service.prepare_upgrade()
+        win=Window(service)
+        prefs=apply_ux_theme(win)
+        win.show()
         if args.smoke:
             def finish():
                 if win.pending:QTimer.singleShot(200,finish);return
                 win.grab().save(str(args.smoke));app.quit()
             QTimer.singleShot(1000,finish)
+        elif not prefs.get('first_run_completed') and not service.companies():
+            QTimer.singleShot(250, lambda: first_run_onboarding_dialog(win).exec())
         try:return app.exec()
         finally:service.close()
 if __name__=='__main__':raise SystemExit(main())
