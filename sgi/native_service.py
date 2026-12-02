@@ -602,6 +602,16 @@ class Service(MemoryService):
             for j in db.scalars(q.limit(100)):
                 nodes=artifacts(db,j)
                 job_notes=list((j.options or {}).get('planning_notes') or [])
+                goal_version = (j.options.get('goal_spec') or {}).get('version')
+                can_replay = goal_version == 2 and j.status in ('pausado','aguardando revisão') and any(
+                    node.stale for node in nodes.values() if node.kind == 'artefato'
+                )
+                pending = set(j.steps[j.cursor:]) - {'revisoes'}
+                if not can_replay and goal_version == 2 and j.status == 'pausado' and pending:
+                    can_replay = db.scalar(select(Document.id).where(
+                        Document.company_id==j.company_id, Document.scope_id==j.scope_id,
+                        Document.id.in_(j.options.get('document_ids', ())), Document.is_current.is_(False),
+                    ).limit(1)) is not None
                 results=[
                     {
                         'tool':r.get('tool',''),
@@ -635,6 +645,7 @@ class Service(MemoryService):
                     decision_log=(j.options or {}).get('decision_log', []),
                     execution_plan=(j.options or {}).get('execution_plan', {}),
                     goal_met=(j.options or {}).get('goal_met'),
+                    can_replay=can_replay,
                     results=results,
                 ))
             return out

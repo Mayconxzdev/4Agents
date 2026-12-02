@@ -90,6 +90,12 @@ def initialize_storage(folder):
         if 'replay_key' not in job_columns:
             conn.exec_driver_sql('ALTER TABLE consultation_jobs ADD COLUMN replay_key VARCHAR(64)')
         conn.exec_driver_sql('CREATE UNIQUE INDEX IF NOT EXISTS ix_job_replay ON consultation_jobs(replay_key)')
+        for operation in ('UPDATE', 'DELETE'):
+            conn.exec_driver_sql(f'''
+                CREATE TRIGGER IF NOT EXISTS events_append_only_{operation.lower()}
+                BEFORE {operation} ON events
+                BEGIN SELECT RAISE(ABORT, 'O histórico de eventos aceita somente novos registros'); END
+            ''')
         conn.exec_driver_sql(f'PRAGMA user_version={SCHEMA_VERSION}')
     from .search import initialize_fts
     fts_enabled = initialize_fts(engine)

@@ -709,6 +709,7 @@ class Window(QMainWindow):
             j['cursor'],
             j['error'],
             len(j['results']),
+            j.get('can_replay'),
             tuple((r['stale'],tuple(r['stale_parts'])) for r in j['results']),
             tuple(j.get('planning_notes') or ()),
             json.dumps(prog,sort_keys=True,default=str),
@@ -793,7 +794,7 @@ class Window(QMainWindow):
         has_results=bool(j['results'])
         self.export_btn.setEnabled(has_results)
         self.open_folder_btn.setEnabled(has_results)
-        self.replay_btn.setVisible(j['status'] in ('aguardando revisão','pausado') and any(r['stale'] for r in j['results']))
+        self.replay_btn.setVisible(bool(j.get('can_replay')))
         self.trace_btn.setEnabled(any(r.get('artifact_id') for r in j['results']))
         blocks=[]
         for r in j['results']:
