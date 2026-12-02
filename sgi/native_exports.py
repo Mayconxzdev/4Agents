@@ -685,6 +685,19 @@ def export_desktop(db, job, company):
                 z.writestr(prefix + "/fmea-prioridades.png", fmea_png)
                 z.writestr(prefix + "/matriz-riscos-fmea.xlsx", qexp.fmea_xlsx(data, company_name=company.name))
                 z.writestr(prefix + "/relatorio-fmea.docx", qexp.fmea_docx(data, company_name=company.name, fmea_png=fmea_png, doc_code=f"SGI-FMEA-{job.id:03d}"))
+            if r["tool"] == "curso":
+                from .consultation import course_from_result
+                from .course_exports import build_full_course_artifacts
+                course_obj = course_from_result(company, r)
+                artifacts, _report = build_full_course_artifacts(course_obj, company, include_video=True)
+                for fname, raw_bytes in artifacts.items():
+                    # Core 8 COURSE_BUNDLE_FORMATS are already written by job_export.export_bundle; avoid duplicate zip entries
+                    if fname in (
+                        "plano-de-aula.docx", "apostila.docx", "apostila.pdf", "slides.pptx",
+                        "caderno-exercicios.docx", "avaliacao.docx", "gabarito.docx", "divulgacao.pdf",
+                    ):
+                        continue
+                    z.writestr(prefix + "/" + fname, raw_bytes)
             if r["tool"] == "spc_msa":
                 from . import quality_exports as qexp, quality_visuals as qvis
                 spc_pngs: list[tuple[str, bytes]] = []

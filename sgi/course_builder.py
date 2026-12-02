@@ -279,6 +279,46 @@ def _emit_checkpoint(callback: Callable[[dict[str, Any]], Any] | None, state: di
         callback(copy.deepcopy(state))
 
 
+def _enrich_course_payload(
+    validated_draft: dict[str, Any],
+    sources: list[dict[str, Any]],
+    company: Any,
+) -> dict[str, Any]:
+    """Attach LearningGraph, pedagogical coverage audit, branding, guides and narration script."""
+    from .course_pedagogy import (
+        build_instructor_guide_and_support,
+        build_learning_graph,
+        build_narration_script,
+        evaluate_pedagogical_coverage,
+        resolve_course_branding,
+    )
+
+    palette = resolve_course_branding(company, str(validated_draft.get('audience') or ''))
+    learning_graph = build_learning_graph(validated_draft, sources)
+    ped_audit = evaluate_pedagogical_coverage(validated_draft, sources, learning_graph)
+    guides = build_instructor_guide_and_support(validated_draft, learning_graph, company)
+    narration = build_narration_script(validated_draft, company)
+
+    return {
+        **validated_draft,
+        'learning_graph': learning_graph,
+        'pedagogical_audit': ped_audit,
+        'visual_theme': {
+            'id': palette['id'],
+            'label': palette['label'],
+            'primary_hex': palette['primary_hex'],
+            'primary_dark_hex': palette['primary_dark_hex'],
+            'accent_hex': palette['accent_hex'],
+            'didactic_tone': palette['didactic_tone'],
+            'audience_focus': palette['audience_focus'],
+        },
+        'instructor_guide': guides['instructor_guide'],
+        'support_materials': guides['support_materials'],
+        'promotional_kit': guides['promotional_kit'],
+        'narration_script': narration,
+    }
+
+
 def build_course(
     prompt: str,
     sources: list[dict[str, Any]],
@@ -378,10 +418,13 @@ def build_course(
             continue
 
         unit_sources = select_unit_sources(sources, topic, prompt, limit=unit_source_limit)
+        min_target_words = 180 if minutes >= 45 else 130
         request = (
             prompt
             + f'\nProduza exclusivamente a unidade {i + 1} de {count}: "{topic}". '
             f'Tempo previsto: {minutes} minutos. '
+            f'Desenvolva explicação técnica aprofundada (pelo menos {min_target_words} palavras no campo "content", '
+            'proporcional à duração prevista). '
             'Estruture com: objetivos de aprendizagem claros (learning_objectives), teoria aprofundada (content), '
             'estudo de caso explicitamente hipotético (case_study), exercício prático detalhado (practical_exercise), '
             'gabarito/critérios de avaliação do exercício (exercise_rubric), pontos-chave de síntese (key_takeaways) '
@@ -397,7 +440,7 @@ def build_course(
             retry_req = (
                 request
                 + f'\nATENÇÃO: Na tentativa anterior o campo "content" teve apenas {len(unit["content"].split())} palavras. '
-                'Aprofunde a explicação técnica para pelo menos 130 palavras mantendo apenas fontes fornecidas.'
+                f'Aprofunde a explicação técnica para pelo menos {min_target_words} palavras mantendo apenas fontes fornecidas.'
             )
             unit, m = call(Unit, retry_req, unit_sources, stage_opts, company)
             if not set(unit['source_ids']) <= valid:
@@ -430,18 +473,66 @@ def build_course(
         + ['Carga horária planejada; instrutor deve validar profundidade e duração real.']
     )[:20]
     validated = CourseDraft.model_validate(data).model_dump()
-    return validated, {
+    enriched = _enrich_course_payload(validated, sources, company)
+    return enriched, {
         **meta,
         'stages': len(models),
         'models': [x.get('model') for x in models],
         'resumed_units': resumed_units,
         'num_ctx': COURSE_NUM_CTX,
+        'pedagogical_depth_status': enriched['pedagogical_audit']['depth_status'],
     }
 
 
-def _course_question_from_unit(title: str, body: str, bullets: list[str], source_ids: list[int]) -> list[dict[str, Any]]:
-    """Derive verifiable review questions strictly from explicit facts in the unit text."""
+def _course_question_from_unit(
+    title: str,
+    body: str,
+    bullets: list[str],
+    source_ids: list[int],
+    *,
+    other_facts: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Derive verifiable objective (A/B/C/D) and dissertative questions strictly from explicit facts."""
     out: list[dict[str, Any]] = []
+    sentences = [s.strip() for s in re.split(r'(?<=[.!?])\s+', body) if len(s.strip()) >= 35]
+    correct_fact = (bullets[0] if bullets else (sentences[0] if sentences else '')).strip()[:160]
+
+    # Build grounded multiple-choice question when corpus provides distinct contrasting items
+    distractors = [
+        f.strip()[:160]
+        for f in (other_facts or [])
+        if f and f.strip() and normalize(f) != normalize(correct_fact)
+    ]
+    unique_dist: list[str] = []
+    seen_d = {normalize(correct_fact)}
+    for d in distractors:
+        nd = normalize(d)
+        if nd not in seen_d:
+            seen_d.add(nd)
+            unique_dist.append(d)
+        if len(unique_dist) >= 3:
+            break
+
+    if correct_fact and len(unique_dist) >= 2:
+        while len(unique_dist) < 3:
+            unique_dist.append('Dispensar registro formal ou verificação documental na etapa')
+        opts = [correct_fact, unique_dist[0], unique_dist[1], unique_dist[2]]
+        # Deterministic rotation by title hash so correct answer isn't always A)
+        pos = sum(ord(ch) for ch in title) % 4
+        ordered = opts[-pos:] + opts[:-pos] if pos else opts
+        labels = ['A', 'B', 'C', 'D']
+        correct_lbl = labels[pos]
+        q_stem = (
+            f'Conforme as fontes autorizadas da unidade "{title[:90]}", qual diretriz ou controle se aplica diretamente a esta etapa?\n'
+            + '\n'.join(f'{lbl}) {txt}' for lbl, txt in zip(labels, ordered))
+        )
+        out.append({
+            'question': q_stem[:590],
+            'answer': f'{correct_lbl}) {correct_fact}'[:1150],
+            'rationale': f'A alternativa {correct_lbl} reproduz requisito explícito documentado na unidade "{title[:90]}".'[:1150],
+            'source_ids': list(source_ids),
+        })
+
     if bullets:
         sample = '; '.join(b[:110] for b in bullets[:3])
         out.append({
@@ -450,7 +541,6 @@ def _course_question_from_unit(title: str, body: str, bullets: list[str], source
             'rationale': f'Resposta sustentada diretamente pelos itens documentados na seção "{title[:90]}" das fontes autorizadas.'[:1150],
             'source_ids': list(source_ids),
         })
-    sentences = [s.strip() for s in re.split(r'(?<=[.!?])\s+', body) if len(s.strip()) >= 35]
     if sentences:
         out.append({
             'question': f'Qual é a diretriz principal estabelecida nos documentos de referência para "{title[:90]}"?',
@@ -548,7 +638,9 @@ def compose_course_from_corpus(
             title = f'Unidade: {title}'
         bullets = list(sec['bullets'])
         words = len(body.split())
-        est_minutes = max(20, min(90, int(round(max(20, words / 6.0) / 5.0) * 5)))
+        # Classroom pacing combines exposition + applied case + practical activity + debrief
+        raw_min = 12 + (words / 3.2) + (5 if bullets else 0)
+        est_minutes = max(20, min(90, int(round(max(20, raw_min) / 5.0) * 5)))
         sids = resolve_sids(sec.get('source_id'))
         practice = (
             'Executar verificação prática dos itens documentados: ' + '; '.join(b[:120] for b in bullets[:4])
@@ -681,12 +773,32 @@ def compose_course_from_corpus(
     else:
         total_minutes = sustained_minutes
 
+    # Pool of contrasting facts from all units to form grounded A/B/C/D options
+    unit_fact_pool: list[tuple[int, str]] = []
+    for u_idx, u in enumerate(selected_units):
+        b_list = list(u.get('bullets') or [])
+        s_list = [s.strip() for s in re.split(r'(?<=[.!?])\s+', str(u.get('content') or '')) if len(s.strip()) >= 35]
+        fact = (b_list[0] if b_list else (s_list[0] if s_list else '')).strip()
+        if fact:
+            unit_fact_pool.append((u_idx, fact))
+
+    target_q_count = max(4 if total_minutes >= 120 else 3, min(40, len(selected_units) * 2))
+    per_unit_q = max(2, min(3, math.ceil(target_q_count / max(1, len(selected_units)))))
     modules: list[dict[str, Any]] = []
     questions: list[dict[str, Any]] = list(extracted_qa)
-    for u in selected_units:
+    for u_idx, u in enumerate(selected_units):
+        case_text = str(u.get('case_study') or '').strip()
+        if not case_text:
+            top_bullets = '; '.join(b[:90] for b in (u.get('bullets') or [])[:2])
+            case_text = (
+                f'Estudo aplicado (baseado no acervo): Analise a execução de "{u["title"][:90]}" '
+                + (f'considerando os controles ({top_bullets})' if top_bullets else 'considerando os requisitos documentados')
+                + ' e identifique eventuais desvios de registro antes da liberação.'
+            )
         entry = {
             'learning_objectives': u['learning_objectives'],
             'content': u['content'],
+            'case_study': case_text,
             'practical_exercise': u['practical_exercise'],
             'exercise_rubric': u['exercise_rubric'],
             'key_takeaways': u.get('bullets', [])[:5],
@@ -697,8 +809,16 @@ def compose_course_from_corpus(
             'content': composed[:5950],
             'source_ids': u['source_ids'],
         })
-        if len(questions) < max(3, len(selected_units) * 2):
-            questions.extend(_course_question_from_unit(u['title'], u['content'], u.get('bullets', []), u['source_ids']))
+        other_facts = [f for j, f in unit_fact_pool if j != u_idx]
+        if len(questions) < 40:
+            unit_qs = _course_question_from_unit(
+                u['title'],
+                u['content'],
+                u.get('bullets', []),
+                u['source_ids'],
+                other_facts=other_facts,
+            )
+            questions.extend(unit_qs[:per_unit_q])
 
     # Ensure 3..40 questions with valid rationale lengths
     clean_questions: list[dict[str, Any]] = []
@@ -779,4 +899,5 @@ def compose_course_from_corpus(
         )[:20],
     }
     validated = CourseDraft.model_validate(data).model_dump()
-    return validated, source_list, missing_questions
+    enriched = _enrich_course_payload(validated, source_list, company)
+    return enriched, source_list, missing_questions

@@ -1301,17 +1301,23 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
 
         try:
             if strategy == 'derived':
+                from .quality_gate import review_generated
                 data, lineage, missing_q = compose_course_from_corpus(
                     job.request_text, docs, folder,
                     sources=sources, job_ctx=job_ctx, company=company, guided_answers=guided_answers,
+                    requested_hours=opts.get('course_hours'),
                 )
+                qg_warnings = review_generated(data, lineage, job_ctx['authorized_hints'])
                 out = {**base, 'data': data, 'sources': lineage,
-                       'review_state': 'aguardando revisão', 'quality_warnings': [],
+                       'review_state': 'requer_correcao' if qg_warnings else 'aguardando revisão',
+                       'quality_warnings': qg_warnings,
                        'quality_gate': {'method': 'composição didática determinística (sem IA)', 'attempts': 1, 'retried': False}}
                 if missing_q:
                     out['missing_questions'] = missing_q
                 return out
-            data, lineage = compose_course_from_documents(job.request_text, docs, folder)
+            data, lineage = compose_course_from_documents(
+                job.request_text, docs, folder, requested_hours=opts.get('course_hours'),
+            )
         except CourseMaterialError as exc:
             raise InputRequired(str(exc)) from exc
         return {**base, 'data': data, 'sources': lineage, 'context_used': [],
@@ -2033,7 +2039,8 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
 def course_from_result(company, result):
     """Construct an unsaved course from a verified result; exports never approve it."""
     d = result['data']
-    verified = CourseDraft.model_validate(d)
+    core = {k: d[k] for k in CourseDraft.model_fields if k in d}
+    verified = CourseDraft.model_validate(core)
     refs = '\n'.join(
         f"Trecho #{s['id']}: {s['title']}, {s['location']}, edição {s['edition']}, SHA-256 {s['sha256']}"
         + (' — ' + s['source_url'] if s.get('source_url') else '')
@@ -2041,7 +2048,7 @@ def course_from_result(company, result):
     )
     modules = [{'title': m.title, 'content': m.content + '\nFontes candidatas: ' + ', '.join('#' + str(x) for x in m.source_ids)} for m in verified.modules]
     questions = [{'question': q.question, 'answer': q.answer, 'rationale': q.rationale + ' | Fontes candidatas: ' + ', '.join('#' + str(x) for x in q.source_ids)} for q in verified.questions]
-    return Course(
+    course = Course(
         company_id=company.id,
         title=('[Rascunho] ' + verified.title)[:180],
         audience=verified.audience,
@@ -2053,6 +2060,12 @@ def course_from_result(company, result):
         references=refs + '\nPendente de revisão técnica: ' + '; '.join(verified.uncertainties),
         promotional_text=verified.promotional_text,
     )
+    extra_keys = (
+        'learning_graph', 'pedagogical_audit', 'visual_theme',
+        'instructor_guide', 'support_materials', 'promotional_kit', 'narration_script',
+    )
+    course._extra = {k: d[k] for k in extra_keys if k in d}
+    return course
 
 
 def materialize_draft(db, company, job, result):

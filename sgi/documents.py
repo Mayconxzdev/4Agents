@@ -10,12 +10,13 @@ from docx import Document as Docx
 from docx.shared import Pt, Cm
 from openpyxl import load_workbook
 from pptx import Presentation
+from pptx.dml.color import RGBColor as PptxRGB
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.util import Inches, Pt as PPTPt
 from pypdf import PdfReader
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image as RLImage, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from . import export_theme as theme
 
@@ -595,6 +596,23 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
     refs_lineage = _collect_lineage_lines(course, modules, questions)
     company_name = getattr(company, "name", "Organização")
 
+    from .course_pedagogy import build_learning_graph, resolve_course_branding
+    from .course_visuals import render_learning_graph_png, render_workload_chart_png
+
+    extra = getattr(course, "_extra", None) or {}
+    course_dict = {
+        "title": title,
+        "audience": audience,
+        "objectives": objectives,
+        "prerequisites": prerequisites,
+        "duration_hours": course.duration_hours or 2.0,
+        "modules": modules,
+        "questions": questions,
+        "promotional_text": course.promotional_text or "",
+    }
+    brand_palette = resolve_course_branding(company, audience)
+    learning_graph = extra.get("learning_graph") or build_learning_graph(course_dict)
+
     # 1) PLANO DE AULA (plano-de-aula.docx)
     if format == "plano":
         doc = Docx()
@@ -683,6 +701,26 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
             col_widths_cm=[3.2, 4.6, 4.6, 4.6],
         )
         doc.add_paragraph()
+
+        trace_rows = learning_graph.get("traceability_matrix") or []
+        if trace_rows:
+            doc.add_heading("6. Matriz de Rastreabilidade (LearningGraph)", 1)
+            theme.add_styled_table(
+                doc,
+                ["Objetivo", "Bloom", "Módulo", "Questões"],
+                [
+                    [
+                        str(r.get("objective", ""))[:130],
+                        str(r.get("bloom_level", "")),
+                        f"M{r.get('module_order', '')}: {str(r.get('module_title', ''))[:55]}",
+                        ", ".join(f"Q{q:02d}" for q in (r.get("question_indices") or [])) or "A vincular",
+                    ]
+                    for r in trace_rows[:16]
+                ],
+                col_widths_cm=[7.4, 2.4, 4.6, 2.6],
+            )
+            doc.add_paragraph()
+
         theme.add_callout_box(
             doc,
             "Controle de Revisão",
@@ -724,6 +762,13 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
             theme.add_styled_table(doc, ["Módulo", "Título da Unidade", "Tempo Estimado"], toc_rows, col_widths_cm=[2.6, 11.4, 3.0])
         else:
             doc.add_paragraph("Nenhum módulo cadastrado até o momento.")
+        lg_png = render_learning_graph_png(learning_graph, title, company_name, brand_palette)
+        wl_png = render_workload_chart_png(course_dict, company_name, brand_palette)
+        doc.add_heading("Arquitetura Pedagógica e Distribuição de Carga", 2)
+        doc.add_picture(BytesIO(lg_png), width=Cm(16.0))
+        doc.add_paragraph("Grafo de Aprendizagem: sequência de pré-requisitos, módulos, práticas e verificação de objetivos.")
+        doc.add_picture(BytesIO(wl_png), width=Cm(15.8))
+        doc.add_paragraph("Distribuição da carga horária por unidade entre teoria, aplicação prática e avaliação.")
         doc.add_page_break()
 
         for index, m in enumerate(modules, 1):
@@ -806,6 +851,13 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
                 col_widths=[80, 405],
             ))
             blocks.append(Spacer(1, 12))
+        lg_png = render_learning_graph_png(learning_graph, title, company_name, brand_palette)
+        wl_png = render_workload_chart_png(course_dict, company_name, brand_palette)
+        blocks.append(Paragraph("Arquitetura Pedagógica e Carga Horária", st["H2"]))
+        blocks.append(RLImage(BytesIO(lg_png), width=470, height=275))
+        blocks.append(Spacer(1, 8))
+        blocks.append(RLImage(BytesIO(wl_png), width=470, height=264))
+        blocks.append(Spacer(1, 12))
 
         for i, m in enumerate(modules, 1):
             parsed = _parse_module_sections(m.get("content") or "")
@@ -846,17 +898,30 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
         blank_layout = prs.slide_layouts[6]
         slide_num = 0
 
+        p_primary = PptxRGB(*brand_palette["primary_rgb"])
+        p_dark = PptxRGB(*brand_palette["primary_dark_rgb"])
+        p_accent = PptxRGB(*brand_palette["accent_rgb"])
+        p_bg = PptxRGB(*brand_palette["bg_light_rgb"])
+        p_callout = PptxRGB(*brand_palette["callout_rgb"])
+        p_text = PptxRGB(*brand_palette["text_rgb"])
+        p_muted = PptxRGB(*brand_palette["muted_rgb"])
+
+        def _set_notes(slide, notes_text: str) -> None:
+            if notes_text:
+                tf = slide.notes_slide.notes_text_frame
+                tf.text = notes_text[:2500]
+
         def add_cover_slide():
             nonlocal slide_num
             slide_num += 1
             s = prs.slides.add_slide(blank_layout)
             bg = s.background.fill
             bg.solid()
-            bg.fore_color.rgb = theme.PPT_DARK
+            bg.fore_color.rgb = p_dark
 
             accent_bar = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(0.32), Inches(7.5))
             accent_bar.fill.solid()
-            accent_bar.fill.fore_color.rgb = theme.PPT_ACCENT
+            accent_bar.fill.fore_color.rgb = p_accent
             accent_bar.line.fill.background()
 
             tag_box = s.shapes.add_textbox(Inches(0.95), Inches(1.0), Inches(11.2), Inches(0.45))
@@ -865,7 +930,7 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
             pt.font.name = "Calibri"
             pt.font.size = PPTPt(13)
             pt.font.bold = True
-            pt.font.color.rgb = theme.PPT_ACCENT
+            pt.font.color.rgb = p_accent
 
             title_box = s.shapes.add_textbox(Inches(0.95), Inches(1.65), Inches(11.4), Inches(2.1))
             title_box.text_frame.word_wrap = True
@@ -878,7 +943,7 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
 
             rule = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.95), Inches(3.85), Inches(2.2), Inches(0.07))
             rule.fill.solid()
-            rule.fill.fore_color.rgb = theme.PPT_ACCENT
+            rule.fill.fore_color.rgb = p_accent
             rule.line.fill.background()
 
             meta_box = s.shapes.add_textbox(Inches(0.95), Inches(4.2), Inches(11.2), Inches(2.2))
@@ -897,22 +962,29 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
 
             ftr = s.shapes.add_textbox(Inches(0.95), Inches(6.9), Inches(11.4), Inches(0.35))
             pf = ftr.text_frame.paragraphs[0]
-            pf.text = "SGI-TRE-SLD  •  Rev. 01  •  Material para revisão do instrutor"
+            pf.text = f"SGI-TRE-SLD  •  Perfil: {brand_palette['label']}  •  Material para revisão do instrutor"
             pf.font.name = "Calibri"
             pf.font.size = PPTPt(10)
             pf.font.color.rgb = theme.PPT_LIGHT_TEXT
 
-        def add_content_slide(kicker: str, heading: str, bullets: list[str], *, highlight_box: str = ""):
+            _set_notes(
+                s,
+                f"Notas do Instrutor (Abertura — 10 min): Boas-vindas à turma de {audience} da {company_name}. "
+                f"Apresentar carga horária ({duration}), pré-requisitos ({prerequisites}) e alinhamento dos objetivos. "
+                f"Tom didático: {brand_palette['didactic_tone']}",
+            )
+
+        def add_content_slide(kicker: str, heading: str, bullets: list[str], *, highlight_box: str = "", notes: str = ""):
             nonlocal slide_num
             slide_num += 1
             s = prs.slides.add_slide(blank_layout)
             bg = s.background.fill
             bg.solid()
-            bg.fore_color.rgb = theme.PPT_BG_LIGHT
+            bg.fore_color.rgb = p_bg
 
             top_bar = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.33), Inches(1.25))
             top_bar.fill.solid()
-            top_bar.fill.fore_color.rgb = theme.PPT_PRIMARY
+            top_bar.fill.fore_color.rgb = p_primary
             top_bar.line.fill.background()
 
             tk = s.shapes.add_textbox(Inches(0.75), Inches(0.16), Inches(11.8), Inches(0.32))
@@ -941,13 +1013,13 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
                 pb.space_after = PPTPt(12)
                 pb.font.name = "Calibri"
                 pb.font.size = PPTPt(18 if len(bullets) <= 5 else 16)
-                pb.font.color.rgb = theme.PPT_TEXT
+                pb.font.color.rgb = p_text
 
             if highlight_box:
                 card = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.85), Inches(5.55), Inches(11.6), Inches(1.1))
                 card.fill.solid()
-                card.fill.fore_color.rgb = theme.PPT_CALLOUT
-                card.line.color.rgb = theme.PPT_ACCENT
+                card.fill.fore_color.rgb = p_callout
+                card.line.color.rgb = p_accent
                 tf = card.text_frame
                 tf.word_wrap = True
                 pc = tf.paragraphs[0]
@@ -955,21 +1027,85 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
                 pc.font.name = "Calibri"
                 pc.font.size = PPTPt(14)
                 pc.font.bold = True
-                pc.font.color.rgb = theme.PPT_DARK
+                pc.font.color.rgb = p_dark
 
             ftr = s.shapes.add_textbox(Inches(0.75), Inches(7.02), Inches(11.8), Inches(0.32))
             pf = ftr.text_frame.paragraphs[0]
             pf.text = f"{company_name}  •  SGI-TRE-SLD Rev. 01  •  Slide {slide_num}"
             pf.font.name = "Calibri"
             pf.font.size = PPTPt(10)
-            pf.font.color.rgb = theme.PPT_MUTED
+            pf.font.color.rgb = p_muted
+
+            _set_notes(s, notes or f"Slide {slide_num} — {heading}: conduzir exposição dialogada conectando aos exemplos da {company_name}.")
+
+        def add_visual_slide(kicker: str, heading: str, png_bytes: bytes, caption: str, notes: str):
+            nonlocal slide_num
+            slide_num += 1
+            s = prs.slides.add_slide(blank_layout)
+            bg = s.background.fill
+            bg.solid()
+            bg.fore_color.rgb = p_bg
+
+            top_bar = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.33), Inches(1.15))
+            top_bar.fill.solid()
+            top_bar.fill.fore_color.rgb = p_primary
+            top_bar.line.fill.background()
+
+            tk = s.shapes.add_textbox(Inches(0.75), Inches(0.14), Inches(11.8), Inches(0.3))
+            pk = tk.text_frame.paragraphs[0]
+            pk.text = kicker.upper()
+            pk.font.name = "Calibri"
+            pk.font.size = PPTPt(11)
+            pk.font.bold = True
+            pk.font.color.rgb = theme.PPT_LIGHT_TEXT
+
+            th = s.shapes.add_textbox(Inches(0.75), Inches(0.42), Inches(11.8), Inches(0.6))
+            ph = th.text_frame.paragraphs[0]
+            ph.text = heading[:95]
+            ph.font.name = "Calibri"
+            ph.font.size = PPTPt(22)
+            ph.font.bold = True
+            ph.font.color.rgb = theme.PPT_WHITE
+
+            s.shapes.add_picture(BytesIO(png_bytes), Inches(0.95), Inches(1.32), width=Inches(11.4))
+
+            ftr = s.shapes.add_textbox(Inches(0.75), Inches(7.02), Inches(11.8), Inches(0.32))
+            pf = ftr.text_frame.paragraphs[0]
+            pf.text = f"{caption}  •  Slide {slide_num}"
+            pf.font.name = "Calibri"
+            pf.font.size = PPTPt(10)
+            pf.font.color.rgb = p_muted
+            _set_notes(s, notes)
 
         add_cover_slide()
 
         agenda_items = [f"{i:02d}. {m['title']}" for i, m in enumerate(modules, 1)] or ["Programa a desenvolver pelo instrutor."]
         for idx in range(0, len(agenda_items), 6):
             suffix = f" ({idx // 6 + 1})" if len(agenda_items) > 6 else ""
-            add_content_slide("Agenda da Formação", "Roteiro de Conteúdo" + suffix, agenda_items[idx:idx + 6])
+            add_content_slide(
+                "Agenda da Formação",
+                "Roteiro de Conteúdo" + suffix,
+                agenda_items[idx:idx + 6],
+                notes=f"Apresentar a sequência dos {len(modules)} módulos, horários de intervalos e critérios da avaliação final.",
+            )
+
+        if extra:
+            lg_png = render_learning_graph_png(learning_graph, title, company_name, brand_palette)
+            wl_png = render_workload_chart_png(course_dict, company_name, brand_palette)
+            add_visual_slide(
+                "Arquitetura Pedagógica",
+                "Grafo de Aprendizagem (LearningGraph)",
+                lg_png,
+                f"{company_name} • Rastreabilidade de pré-requisitos, módulos, práticas e objetivos",
+                "Explique aos participantes como cada módulo se conecta aos pré-requisitos e às verificações práticas.",
+            )
+            add_visual_slide(
+                "Planejamento de Tempo",
+                "Distribuição de Carga Horária por Unidade",
+                wl_png,
+                f"{company_name} • Equilíbrio entre teoria, prática/estudo de caso e verificação",
+                f"Reforce a distribuição total de {duration} entre exposição técnica, atividades práticas e avaliação.",
+            )
 
         for i, m in enumerate(modules, 1):
             parsed = _parse_module_sections(m.get("content") or "")
@@ -979,7 +1115,18 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
                 tk_first = [ln.strip().lstrip("-• ") for ln in str(parsed["key_takeaways"]).splitlines() if ln.strip()]
                 if tk_first:
                     takeaway_hint = "Ponto-chave: " + tk_first[0]
-            add_content_slide(f"Módulo {i:02d} de {len(modules):02d}", m["title"], bullets, highlight_box=takeaway_hint)
+            est_m = f"{parsed['minutes']} min" if parsed["minutes"] else "conforme plano"
+            add_content_slide(
+                f"Módulo {i:02d} de {len(modules):02d}",
+                m["title"],
+                bullets,
+                highlight_box=takeaway_hint,
+                notes=(
+                    f"Módulo {i} ({est_m}): Conduzir exposição com exemplos de {company_name}. "
+                    f"Objetivos: {str(parsed['objectives'] or m['title'])[:260]}. "
+                    f"Pergunta disparadora: como a equipe registra e evidencia esta etapa hoje?"
+                ),
+            )
 
             act_bullets = []
             if parsed["case_study"]:
@@ -992,7 +1139,15 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
                     "Identifique os registros e evidências verificáveis aplicáveis.",
                     "Compartilhe conclusões e oportunidades de melhoria com o grupo.",
                 ]
-            add_content_slide(f"Módulo {i:02d}  •  Aplicação Prática", f"Atividade — {m['title']}", act_bullets)
+            add_content_slide(
+                f"Módulo {i:02d}  •  Aplicação Prática",
+                f"Atividade — {m['title']}",
+                act_bullets,
+                notes=(
+                    f"Dinâmica prática do Módulo {i}: organizar em duplas/grupos e usar o Caderno de Exercícios. "
+                    f"Critérios esperados pelo instrutor: {str(parsed['exercise_rubric'] or 'Validar aderência às fontes')[:300]}"
+                ),
+            )
 
         add_content_slide(
             "Encerramento",
@@ -1004,6 +1159,10 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
                 "Validar referências, revisões e critérios com o instrutor responsável.",
             ],
             highlight_box="Portal SGI • Revisão técnica obrigatória antes da aplicação oficial.",
+            notes=(
+                f"Aplicar a avaliação formal ({len(questions)} questões), corrigir com o Gabarito Comentado "
+                "e distribuir o Guia Rápido / Checklist pós-treinamento."
+            ),
         )
 
         buff = BytesIO()

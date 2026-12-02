@@ -258,6 +258,40 @@ def review_generated(data, sources, authorized=''):
                     f'a carga horária do curso ({expected_minutes} min / {duration_hours}h).'
                 )
 
+        # (e2) Profundidade pedagógica e densidade proporcionais à carga horária (especialmente cursos >= 6h)
+        if isinstance(duration_hours, (int, float)) and (
+            duration_hours >= 6
+            or (duration_hours >= 4 and len(planned_minutes) == len(data['modules']) and len(data['modules']) > 0)
+        ):
+            total_words = sum(
+                len(_strip_time_header(str(m.get('content', ''))).split())
+                for m in data['modules']
+                if isinstance(m, dict)
+            )
+            words_per_hour = total_words / float(duration_hours)
+            if words_per_hour < 90:
+                warnings.append(
+                    f'Profundidade instrucional insuficiente para a carga horária declarada '
+                    f'({duration_hours:g}h: {total_words} palavras, {words_per_hour:.1f} palavras/hora). '
+                    'Aprofunde o conteúdo técnico das unidades ou reduza a carga horária.'
+                )
+            qs = data.get('questions') if isinstance(data.get('questions'), list) else []
+            min_qs = max(4, round(float(duration_hours)))
+            if len(qs) < min_qs:
+                warnings.append(
+                    f'Banco de questões insuficiente para a carga horária do curso '
+                    f'({len(qs)} questões para {duration_hours:g}h; esperado >= {min_qs}).'
+                )
+            if duration_hours >= 6:
+                for idx_m, m in enumerate(data['modules'], 1):
+                    if not isinstance(m, dict):
+                        continue
+                    c_norm = normalize(str(m.get('content') or ''))
+                    if 'exercicio pratico' not in c_norm and 'atividade pratica' not in c_norm:
+                        warnings.append(
+                            f'Curso de longa duração com módulo sem atividade prática explícita: {m.get("title", f"Módulo {idx_m}")}.'
+                        )
+
     # (e2) Falta de paridade 1:1 entre questões da avaliação e gabarito
     if 'questions' in data and isinstance(data['questions'], list):
         questions = data['questions']

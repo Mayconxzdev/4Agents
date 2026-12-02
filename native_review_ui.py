@@ -491,7 +491,53 @@ def review_page(win):
         lat_txt=f"{lat['period']}: {lat['value']:,.2f} {ind['unit']} ({lat['source']})" if lat else 'Sem medições ainda'
         meta_txt=f" · Meta: {ind['target']}" if ind.get('target') is not None else ''
         l.addWidget(label(f"{ind['name']}{meta_txt} — {lat_txt}",'sub',True))
+    win.content.addWidget(w)
+
+    w,l=card();l.addWidget(label('Cursos e capacitações incorporados','cardtitle'))
+    course_list=review.courses(win.s,cid,scope_id=win.scope_id)
+    if not course_list:
+        l.addWidget(label('Nenhum curso incorporado neste escopo.','sub',True))
+    for crs in course_list[:20]:
+        crow=QHBoxLayout()
+        dur_txt=f"{crs['duration_hours']:g}h" if crs.get('duration_hours') else '-'
+        rev_tag=f"{crs['pedagogical_status']}" + (f" ({crs['reviewer']})" if crs.get('reviewer') else '')
+        crow.addWidget(
+            label(
+                f"{crs['title']}  ·  {dur_txt}  ·  {crs['modules_count']} mód. / {crs['questions_count']} q.  ·  "
+                f"Profundidade: {crs['depth_status']}  ·  Validação: {rev_tag}",
+                'sub', True,
+            ),
+            1,
+        )
+        def _export_kit(_,crs=crs):
+            path,_=QFileDialog.getSaveFileName(win,'Exportar kit completo do curso',f"kit-curso-{crs['id']}.zip",'Arquivo ZIP (*.zip)')
+            if not path: return
+            win.async_run(
+                lambda:review.export_course_kit(win.s,cid,crs['id'],path,scope_id=win.scope_id),
+                lambda _:(win.status.setText(f'Kit completo salvo em {path}'),QMessageBox.information(win,'Kit do curso','Pacote completo (apostila, slides, plano, SCORM, legendas e vídeo quando disponível) salvo.')),
+                'Gerando kit completo do curso...',
+            )
+        crow.addWidget(button('Exportar kit completo (ZIP)',_export_kit))
+        crow.addWidget(button('Registrar revisão pedagógica',lambda _,crs=crs:course_review_dialog(win,crs)))
+        l.addLayout(crow)
     win.content.addWidget(w);win.content.addStretch()
+
+def course_review_dialog(win,course_item):
+    cid=win.cid;d,f,b=dialog(win,f"Revisão pedagógica — {course_item['title'][:50]}")
+    f.addRow('Curso',QLabel(course_item['title']))
+    f.addRow('Cobertura / Profundidade',QLabel(f"{course_item['objectives_covered_pct']}% objetivos · {course_item['depth_status']}"))
+    status=QComboBox();status.addItems(['aprovado pelo instrutor','ajustes pedagógicos solicitados','pendente de validação externa'])
+    if course_item.get('pedagogical_status') in ('aprovado pelo instrutor','ajustes pedagógicos solicitados','pendente de validação externa'):
+        status.setCurrentText(course_item['pedagogical_status'])
+    notes=QPlainTextEdit(course_item.get('review_notes') or '')
+    who=QLineEdit(course_item.get('reviewer') or '')
+    who.setPlaceholderText('Nome do instrutor / pedagogo responsável')
+    for k,w in [('Status pedagógico',status),('Parecer / observações',notes),('Instrutor responsável',who)]:
+        f.addRow(k,w)
+    b.accepted.connect(lambda:perform(win,d,lambda:review.record_course_review(
+        win.s,cid,course_item['id'],status.currentText(),notes.toPlainText(),who.text(),scope_id=win.scope_id
+    ),win.review_page))
+    d.exec()
 
 def action_effectiveness_dialog(win,action):
     cid=win.cid;d,f,b=dialog(win,'Acompanhamento de ação corretiva e eficácia')

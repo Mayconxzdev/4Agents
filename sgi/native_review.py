@@ -3,7 +3,7 @@ from sqlalchemy import select
 from .models import (
     Company, AuthorizedCriterion, CriterionAssessment, AuditPlan, AuditCheck,
     Document, Event, ConsultationJob, FormTemplate, FormSubmission, Finding,
-    CorrectiveAction, Indicator, Measurement, KnowledgeNode,
+    CorrectiveAction, Indicator, Measurement, KnowledgeNode, Course,
 )
 from .job_runner import lock, find_scoped
 from .enterprise_memory import connect, document_node, event, owned_node, put, same_scope, scope_nodes
@@ -455,3 +455,106 @@ def record_nr_decision(service, cid, nr_code, decision, justification, reviewer,
         event(db, cid, scope_id, 'decisao_nr', 'nr', node.id, f'{code}: {decision} ({reviewer.strip()})')
         db.commit()
         return node.id
+
+
+def courses(service, cid, *, scope_id=None):
+    from .course_pedagogy import build_learning_graph, evaluate_pedagogical_coverage
+
+    with service.factory() as db:
+        rows = list(db.scalars(
+            select(Course)
+            .where(Course.company_id == cid, Course.scope_id == scope_id)
+            .order_by(Course.id.desc())
+        ))
+        reviews_by_key = {
+            n.identity: n
+            for n in db.scalars(scope_nodes(cid, scope_id).where(KnowledgeNode.identity.like('course_review:%')))
+        }
+        out = []
+        for c in rows:
+            cdata = {
+                'title': c.title,
+                'audience': c.audience,
+                'objectives': c.objectives,
+                'prerequisites': c.prerequisites,
+                'duration_hours': c.duration_hours or 2.0,
+                'modules': list(c.modules or []),
+                'questions': list(c.questions or []),
+                'promotional_text': c.promotional_text,
+            }
+            lg = build_learning_graph(cdata)
+            audit = evaluate_pedagogical_coverage(cdata, learning_graph=lg)
+            rev_node = reviews_by_key.get(f'course_review:{c.id}')
+            rev_payload = (rev_node.payload or {}) if rev_node else {}
+            out.append({
+                'id': c.id,
+                'title': c.title,
+                'audience': c.audience,
+                'duration_hours': c.duration_hours,
+                'modules_count': len(c.modules or []),
+                'questions_count': len(c.questions or []),
+                'depth_status': audit['depth_status'],
+                'objectives_covered_pct': audit['objectives_covered_pct'],
+                'pedagogical_status': rev_payload.get('status') or audit['pedagogical_review_status'],
+                'review_notes': rev_payload.get('notes', ''),
+                'reviewer': (rev_node.provenance or {}).get('actor', '') if rev_node else '',
+                'stale': bool(rev_node.stale) if rev_node else False,
+            })
+        return out
+
+
+def record_course_review(service, cid, course_id, status, notes, reviewer, *, scope_id=None):
+    valid = (
+        'aprovado pelo instrutor',
+        'ajustes pedagógicos solicitados',
+        'pendente de validação externa',
+    )
+    if status not in valid:
+        raise ValueError('Status de revisão pedagógica inválido.')
+    if status in ('aprovado pelo instrutor', 'ajustes pedagógicos solicitados'):
+        if not (reviewer or '').strip() or not (notes or '').strip():
+            raise ValueError('Informe o instrutor/revisor e o parecer pedagógico.')
+    with service.factory() as db:
+        lock(db)
+        c = db.get(Course, course_id)
+        if not same_scope(c, cid, scope_id):
+            raise ValueError('Curso fora do escopo.')
+        node = put(
+            db, cid, scope_id,
+            f'course_review:{c.id}',
+            'decisão',
+            f'Revisão pedagógica — {c.title}',
+            {
+                'course_id': c.id,
+                'status': status,
+                'notes': (notes or '').strip(),
+            },
+            {'origin': 'interna', 'actor': (reviewer or 'consultor').strip()},
+            'verificado' if status == 'aprovado pelo instrutor' else 'pendente',
+        )
+        event(db, cid, scope_id, 'revisar_curso', 'curso', c.id, f'{(reviewer or "-").strip()}: {status}')
+        db.commit()
+        return node.id
+
+
+def export_course_kit(service, cid, course_id, out_path=None, *, include_video=True, scope_id=None) -> bytes:
+    from io import BytesIO
+    from pathlib import Path
+    from zipfile import ZipFile, ZIP_DEFLATED
+    from .course_exports import build_full_course_artifacts
+
+    with service.factory() as db:
+        company = db.get(Company, cid)
+        c = db.get(Course, course_id)
+        if not company or not same_scope(c, cid, scope_id):
+            raise ValueError('Curso fora do escopo.')
+        artifacts, _report = build_full_course_artifacts(c, company, include_video=include_video)
+
+    buf = BytesIO()
+    with ZipFile(buf, 'w', ZIP_DEFLATED) as z:
+        for fname, raw in artifacts.items():
+            z.writestr(fname, raw)
+    data = buf.getvalue()
+    if out_path:
+        Path(out_path).write_bytes(data)
+    return data
