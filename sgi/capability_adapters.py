@@ -148,7 +148,7 @@ def planning_facts(goal, options, docs, hardware, *, external_allowed):
         'metric': bool((options.get('metric') or {}).get('document_id')),
         'website': bool(options.get('website')),
         'company_discovery': bool(options.get('company_discovery')),
-        'company_profile_local': bool(options.get('company_identity')),
+        'company_profile_local': bool(options.get('company_identity') and (not options.get('website') or options.get('company_discovery'))),
         'public_sources': bool(options.get('research_keys')),
         'generation': bool(options.get('source_ai_authorized') and options.get('providers')),
         'external_data': bool(external_allowed and options.get('allow_external') and not options.get('structured_inputs')

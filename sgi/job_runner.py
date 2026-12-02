@@ -85,7 +85,8 @@ def next_step(factory,folder,cid,jid,cursor,actor,*,queued=False,registry=None):
         model = (result.get('model') or {}).get('model', '')
         job.progress={'step_index':job.cursor,'total_steps':total_steps,'tool':tool,'stage':'concluido','percent':100,'provider':str(model)}
         job.status='aguardando revisão' if job.cursor==len(job.steps) else ('na fila' if queued else 'em andamento')
-        action = 'registrar pendência' if result.get('review_state') == 'pendente de insumo' else 'executar'
+        action = 'registrar pendência' if (result.get('review_state') == 'pendente de insumo' or
+                                           result.get('execution_state') == 'partial') else 'executar'
         event(db,cid,job.scope_id,action,'trabalho',jid,tool,actor);db.commit()
     try:
         if universal:

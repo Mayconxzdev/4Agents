@@ -290,7 +290,7 @@ class Window(QMainWindow):
     def start_enterprise_research(self,cid,scope,*,website='',city='',public_urls=(),refresh=False):
         self.async_run(lambda:self.s.create_job(
             cid,'qualidade','Construa o perfil empresarial e aponte lacunas para entender os processos e a unidade atendida.',[],
-            research=True,website=website,city_hint=city,authorized_urls=public_urls,refresh_research=refresh,
+            company_research=True,website=website,city_hint=city,authorized_urls=public_urls,refresh_research=refresh,
             deliverables=['pesquisa_empresa'],scope_id=scope,
         ),lambda jid:self.job(cid,jid) if (self.cid,self.scope_id)==(cid,scope) else None,'Preparando pesquisa empresarial...')
     def home(self):
@@ -497,7 +497,8 @@ class Window(QMainWindow):
         w,l=card()
         company_site=(current_company.get('website') or '').strip()
         default_research=should_default_research(objective,company_site,self.prompt.toPlainText())
-        self.research=QCheckBox('Pesquisar a empresa e consultar fontes oficiais quando pertinentes');self.research.setChecked(default_research)
+        self.research=QCheckBox('Consultar fontes oficiais (MTE / NRs) e o site indicado');self.research.setChecked(default_research)
+        self.company_research=QCheckBox('Descobrir a empresa em fontes públicas usando nome e CNPJ')
         self.website=QLineEdit(company_site);self.website.setPlaceholderText('https://site-da-empresa.com.br/ (opcional)')
         self.auto_plan=QCheckBox('Planejar automaticamente todas as etapas pertinentes (multiagente)');self.auto_plan.setChecked(True)
         self.cloud=QCheckBox('Autorizar envio à IA externa')
@@ -511,13 +512,15 @@ class Window(QMainWindow):
             self.cloud.setVisible(selected.allows_external_ai)
             self.cloud_scope.setVisible(selected.allows_external_ai)
             self.research.setEnabled(selected != ExecutionProfile.SYMBOLIC)
-            self.website.setEnabled(self.research.isEnabled() and self.research.isChecked())
+            self.company_research.setEnabled(self.research.isEnabled())
+            self.website.setEnabled(self.research.isEnabled() and (self.research.isChecked() or self.company_research.isChecked()))
             tags=[]
-            if self.research.isEnabled() and self.research.isChecked():tags.append('Pesquisa pública autorizada')
+            if self.research.isEnabled() and self.research.isChecked():tags.append('Fontes oficiais e site indicado')
+            if self.company_research.isEnabled() and self.company_research.isChecked():tags.append('Descoberta empresarial autorizada')
             if self.auto_plan.isChecked():tags.append('Planejamento automático')
             if self.website.isEnabled() and self.website.text().strip():tags.append(self.website.text().strip())
             self.config_summary.setText(' · '.join(tags))
-        for cb in (self.research,self.auto_plan,self.cloud):
+        for cb in (self.research,self.company_research,self.auto_plan,self.cloud):
             cb.toggled.connect(update_summary)
         self.execution_profile.currentIndexChanged.connect(update_summary)
         self.website.textChanged.connect(update_summary)
@@ -538,6 +541,7 @@ class Window(QMainWindow):
         self.advanced_panel=QWidget()
         ap=QVBoxLayout(self.advanced_panel);ap.setContentsMargins(6,8,6,4);ap.setSpacing(8)
         ap.addWidget(self.research)
+        ap.addWidget(self.company_research)
         ap.addWidget(label('Site institucional para pesquisa pública','sub'))
         ap.addWidget(self.website)
         ap.addWidget(self.auto_plan)
@@ -609,6 +613,7 @@ class Window(QMainWindow):
                 except RuntimeError:pass
             self.status.setText('Nova revisão importada com sucesso.')
         profile=self.execution_profile.currentData()
+        discover_company=self.company_research.isEnabled() and self.company_research.isChecked()
         scope=self.scope_id
         self.async_run(lambda:self.s.replace_document(cid,did,path,execution_profile=profile,scope_id=scope),done,'Importando nova revisão...')
     def delete_selected_doc(self):
@@ -705,7 +710,7 @@ class Window(QMainWindow):
             try:submit_button.setEnabled(True)
             except RuntimeError:pass
             QMessageBox.warning(self,'Portal SGI',msg)
-        self.async_run(lambda:self.s.create_job(cid,obj,prompt,ids,metric=metric,form=form,procedure=proc,research=research,facts=facts,website=website,auto=auto,cloud=cloud,execution_profile=profile,structured_inputs=inputs,scope_id=scope),
+        self.async_run(lambda:self.s.create_job(cid,obj,prompt,ids,metric=metric,form=form,procedure=proc,research=research,facts=facts,website=website,auto=auto,cloud=cloud,execution_profile=profile,structured_inputs=inputs,scope_id=scope,company_research=discover_company),
                        lambda jid:self.job(cid,jid) if (self.cid,self.scope_id)==(cid,scope) else None,'Preparando trabalho...',fail)
     def history(self):
         self.page_start('Trabalhos realizados','Acompanhe a execução, retome trabalhos pausados e baixe resultados.')

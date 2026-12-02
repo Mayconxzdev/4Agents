@@ -85,8 +85,9 @@ def run_node(db, company, job, folder, registry, callbacks):
         detail = str(exc)[:700] if item.origin == 'internal' or isinstance(exc, InputRequired) else type(exc).__name__
         raise ImplementationFailed(node, f'{type(exc).__name__}: {detail}', facts,
                                    interrupted=not isinstance(exc, InputRequired)) from exc
+    state = 'partial' if result.get('review_state') == 'pesquisa inconclusiva' else 'fulfilled'
     result.update(tool=node.target, label=result.get('label') or item.spec.label or node.target,
-                  capability=item.spec.identity, execution_state='fulfilled', planning_reason=node.reason)
+                  capability=item.spec.identity, execution_state=state, planning_reason=node.reason)
     result.setdefault('context_used', list(inputs))
     result.setdefault('memory_used', [entry['id'] for entry in memory] if not item.spec.identity.startswith('portal.') else [])
     return result, facts

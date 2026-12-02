@@ -204,3 +204,52 @@ def test_desktop_starts_research_of_a_company_with_just_a_name(tmp_path,monkeypa
             app.processEvents()
             window.pending.clear()
             window.close()
+
+
+def test_research_consent_and_unit_identity_and_inconclusive_goal(tmp_path,monkeypatch):
+    from sgi import enterprise_research as research
+
+    requests=[]
+    def discover(identity):
+        requests.append(identity)
+        return {'registries':[],'captures':[],'issues':['fonte pública indisponível'],'candidates':[]}
+    monkeypatch.setattr(research,'discover',discover)
+    with closing(Service(tmp_path/'base')) as service:
+        cid=service.add_company('Empresa de ensaio','11222333000181')
+        site=service.add_scope(cid,'estabelecimento','Matriz',identifier='11222333000181')
+        unit=service.add_scope(cid,'unidade','Filial operada',parent_id=site,identifier='11222333000262')
+
+        def queue(consent):
+            jid=service.create_job(cid,'seguranca','Investigue os processos desta unidade e as condições operacionais.',[],
+                                   research=True,company_research=consent,scope_id=unit,deliverables=['pesquisa_empresa'])
+            deadline=time.monotonic()+10
+            while time.monotonic()<deadline:
+                job=next(row for row in service.jobs(cid,scope_id=unit) if row['id']==jid)
+                if job['status'] not in ('na fila','executando'):
+                    return job
+                time.sleep(.04)
+            raise AssertionError('A fila não terminou')
+
+        assert queue(False)['goal_met'] is False
+        assert not requests
+        public=queue(True)
+        assert requests[0]['cnpj']=='11222333000262'
+        assert public['goal_met'] is False
+        assert public['results'][0]['review_state']=='pesquisa inconclusiva'
+        assert public['results'][0]['data']['profile']['issues']==['fonte pública indisponível']
+        assert service.enterprise_profile(cid,scope_id=unit) is None
+
+
+def test_claims_from_the_same_public_page_keep_their_exact_excerpts():
+    from sgi.enterprise_research import build_profile, capture_record
+
+    excerpts = [
+        {'locator':'página 1','section':'Produtos','text':'Produtos de medição para laboratórios.'},
+        {'locator':'página 1','section':'Serviços','text':'Serviços de calibração de instrumentos.'},
+    ]
+    item=capture_record('https://public.example/catalogo.pdf','Catálogo',excerpts,'b'*64,'institucional')
+    profile,sources=build_profile({'name':'Empresa de ensaio independente'},
+        {'captures':[item],'registries':[],'issues':[],'candidates':[]},[],[],'Organize os serviços e os produtos.')
+    by_id={source['id']:source['text'] for source in sources}
+    assert len(by_id)==2
+    assert all(by_id[row['source_ids'][0]]==row['value'] for row in profile['profile']['claims'])

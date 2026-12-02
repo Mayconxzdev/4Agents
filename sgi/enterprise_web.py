@@ -80,7 +80,7 @@ class Page(HTMLParser):
             self.flush()
             self.tag = tag
         if tag == 'meta' and (props.get('name') or props.get('property')) in ('description', 'og:description'):
-            self.append(str(props.get('content') or '')[:900], 'Descrição HTML')
+            self.append(str(props.get('content') or '')[:900], f"Descrição HTML ({props.get('name') or props.get('property')})")
         if tag == 'meta' and (props.get('name') or props.get('property')) in ('article:published_time','date','datePublished'):
             if re.match(r'^\d{4}-\d\d-\d\d',props.get('content') or ''):
                 self.effective_at = props['content'][:35]

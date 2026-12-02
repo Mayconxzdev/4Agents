@@ -207,12 +207,13 @@ def build_profile(identity, snapshot, documents, confirmed, request, *, scoped=F
     captures = [*snapshot['captures'], *[_registry_capture(row) for row in snapshot['registries']]]
 
     def source_for(capture, locator, *, quote=None):
-        skey = (capture['url'],capture['sha256_html'],locator)
+        skey = (capture['url'],capture['sha256_html'],locator,digest(quote or ''))
         if skey not in stage_sources:
             stage_sources[skey] = {'id':-(1_300_000_000+len(stage_sources)), 'source_url':capture['url'],
                                    'title':capture['title'],'sha256':capture['sha256_html'],'location':locator,
                                    'retrieved_at':capture['retrieved_at'],'effective_at':capture.get('effective_at'),
-                                   'source_kind':capture['kind'],'text':quote or ''}
+                                   'source_kind':capture['kind'],'previous_capture':bool(capture.get('previous_capture')),
+                                   'text':quote or ''}
         return stage_sources[skey]
 
     def add(topic, value, kind, scope, support, source=None, code=None, classification=None):
@@ -228,7 +229,8 @@ def build_profile(identity, snapshot, documents, confirmed, request, *, scoped=F
         row = {'topic':topic,'value':value,'kind':kind,'scope':scope,'support':support,
                'source_ids':[source['id']] if source else []}
         if source:
-            ref = {k:source[k] for k in ('source_url','document_id','knowledge_id','location','title','sha256') if source.get(k) is not None}
+            ref = {k:source[k] for k in ('source_url','document_id','knowledge_id','location','title','sha256',
+                                        'retrieved_at','effective_at','previous_capture') if source.get(k) is not None}
             row['reference'] = ref
         if code:
             row['cnpj'] = code
@@ -316,7 +318,7 @@ def build_profile(identity, snapshot, documents, confirmed, request, *, scoped=F
         if question['key']=='operation':
             add('aplicabilidade local','A operação pertinente ao pedido pode ocorrer no local, mas falta sustentação para atribuí-la.',
                 'hipótese de investigação',local_scope,'lacuna relevante para o objetivo')
-    public_identity = {k:identity.get(k) or '' for k in ('name','cnpj','website','city','uf')}
+    public_identity = {k:identity.get(k) or '' for k in ('name','cnpj','website','city','uf','cnpj_context')}
     profile = {'identity':public_identity, 'claims':claims,'conflicts':conflicts,'questions':questions,
                'candidates':snapshot['candidates'],'issues':snapshot['issues'],'cache':snapshot.get('cache','consulta nova'),
                'coverage':{'providers':len(registries),'public_pages':len(snapshot['captures']),'internal_passages':len(documents),

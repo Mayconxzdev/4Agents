@@ -512,7 +512,7 @@ class Service(MemoryService):
             profile = latest_enterprise_profile(db,cid,scope_id,include_stale=True)
             return node_dict(profile) if profile else None
 
-    def create_job(self,cid,objective,prompt,ids,ai=False,metric=None,form=False,procedure=False,research=False,facts=None,website='',auto=False,cloud=False,*,execution_profile=None,structured_inputs=None,deliverables=None,goal_context=None,restrictions=None,requirements=None,quality_criteria=None,completion=None,scope_id=None,evidence_links=None,refresh_research=False,authorized_urls=(),city_hint=''):
+    def create_job(self,cid,objective,prompt,ids,ai=False,metric=None,form=False,procedure=False,research=False,facts=None,website='',auto=False,cloud=False,*,execution_profile=None,structured_inputs=None,deliverables=None,goal_context=None,restrictions=None,requirements=None,quality_criteria=None,completion=None,scope_id=None,evidence_links=None,refresh_research=False,authorized_urls=(),city_hint='',company_research=None):
         prompt=prompt.strip()
         if not 10<=len(prompt)<=8000:raise ValueError('Descreva o trabalho em pelo menos 10 caracteres.')
         if deliverables is None and objective not in ('qualidade','seguranca','dados','treinamento'):raise ValueError('Objetivo inválido')
@@ -549,7 +549,11 @@ class Service(MemoryService):
             if ai or not explicit_profile:
                 criterion_query = criterion_query.where(AuthorizedCriterion.ai_allowed.is_(True))
             criteria=[x.id for x in db.scalars(criterion_query.order_by(AuthorizedCriterion.id).limit(30))]
-            if research or not explicit_profile:
+            explicit_research = company_research if company_research is not None else (
+                research and 'pesquisa_empresa' in (deliverables or ())
+            )
+            discovery = bool(explicit_research and selected != ExecutionProfile.SYMBOLIC)
+            if research or discovery or not explicit_profile:
                 website=(website or '').strip() or (getattr(company,'website','') or '').strip()
             else:
                 website=''
@@ -558,13 +562,15 @@ class Service(MemoryService):
             public_sources = list(dict.fromkeys(_normalize_website(value) for value in authorized_urls))
             if len(public_sources)>3 or '' in public_sources:
                 raise ValueError('Informe até três endereços públicos HTTPS válidos.')
-            discovery = bool(selected != ExecutionProfile.SYMBOLIC and (research or website))
             code, branch = company.cnpj, scope
-            if scope and scope.parent_id:
+            if scope and scope.parent_id and not valid_cnpj(scope.identifier):
                 branch = require_scope(db,cid,scope.parent_id)
             if branch and valid_cnpj(branch.identifier):
                 code = normalize_cnpj(branch.identifier)
-            identity = {'name':company.name,'cnpj':code,'website':website,'uf':company.uf,'city':str(city_hint).strip()[:100],
+            identity = {'name':company.name,'cnpj':code,'website':website or company.website,'uf':company.uf,
+                        'city':str(city_hint).strip()[:100],
+                        'cnpj_context':'grupo; estabelecimento local sem vínculo cadastral informado' if scope and
+                        not valid_cnpj(getattr(branch,'identifier','')) else 'cadastro indicado para o escopo',
                         'authorized_urls':public_sources if discovery else []}
             previous_profile = latest_enterprise_profile(db,cid,scope_id)
             keys=['mte_catalogo','mte_nr1','mte_nr12','mte_nr4','mte_nr33','mte_nr35'] if research and auto else (['mte_catalogo'] if research else [])
@@ -588,14 +594,14 @@ class Service(MemoryService):
                 company.external_ai_allowed=True
             options={'native_context':True,'objective':objective,'document_ids':ids,'providers':providers,'provider_snapshot':{n:provider_signature(config[n]) for n in providers},'source_ai_authorized':bool(providers),'allow_external':bool(cloud and ai),'facts':{k:v for k,v in (facts or {}).items() if v in ('sim','não')},'metric':metric,'criterion_ids':criteria,'research_keys':keys,'website':website,'research_as_source':bool(keys or website),'planning_notes':planning_notice,'structured_inputs':structured_inputs or {}}
             options.update(company_identity=identity,company_discovery=discovery,refresh_research=bool(refresh_research),
-                           research_as_source=bool(keys or discovery))
+                           research_as_source=bool(keys or website or discovery))
             targets = deliverables if deliverables is not None else normalize_request(
                 objective, prompt, options, self.registry, auto=auto, form=form, procedure=procedure, intent=intent)
             goal = GoalSpec(
                 version=2, company_id=cid, objective=objective, request=prompt,
                 deliverables=list(dict.fromkeys(artifact_key(t) for t in targets)),
                 documents=[DocumentRevision(document_id=d.id, revision=d.revision_index or 1, sha256=d.sha256) for d in docs],
-                execution_profile=selected, public_research=bool(keys or discovery),
+                execution_profile=selected, public_research=bool(keys or website or discovery),
                 context={**(goal_context or {}), 'enterprise_memory': verified_context(db,cid,scope_id,prompt),
                          'enterprise_profile': previous_profile.id if previous_profile else None},
                 restrictions=restrictions or {},

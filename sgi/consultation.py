@@ -1201,6 +1201,9 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
                       else {'registries':[],'captures':[],'issues':[],'candidates':[],'cache':'pesquisa local'})
             base['data'], base['sources'] = build_profile(identity,public,sources,scoped_context(db,job),job.request_text,
                                                          scoped=getattr(job,'scope_id',None) is not None)
+            if not any(claim['source_ids'] for claim in base['data']['profile']['claims']):
+                base['review_state'] = 'pesquisa inconclusiva'
+                base['quality_warnings'] = ['Nenhuma afirmação encontrou sustentação. Confira os candidatos, as lacunas e as fontes indisponíveis.']
         else:
             from .autonomy import company_research
             base['data'] = company_research(opts['website'])

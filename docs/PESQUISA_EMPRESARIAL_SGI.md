@@ -6,6 +6,8 @@ Em **Empresas**, pesquise por nome, CNPJ ou nome acompanhado do município e da 
 
 Use **Pesquisar fontes públicas após salvar** ou abra **Perfil empresarial**. O Portal pode começar pelo nome. Informe um endereço institucional ou fontes autorizadas quando já as conhecer. Para compor o perfil com material interno, abra **Novo trabalho**, selecione os anexos e peça o perfil empresarial. O perfil mostra a origem e a sustentação das observações e permite abrir a linhagem. Uma decisão profissional sobre uma divergência fica versionada na memória do escopo.
 
+A opção **Descobrir a empresa em fontes públicas usando nome e CNPJ** autoriza o envio desses identificadores aos conectores de pesquisa. A opção de consultar MTE e NRs tem autorização separada. Quando a pesquisa termina sem observações sustentadas, o histórico conserva as lacunas e a meta de pesquisa permanece pendente.
+
 ## Auditoria e decisões de arquitetura
 
 O cadastro anterior já validava os dígitos do CNPJ, mas a busca por nome parava no primeiro diretório que respondia. A consulta cadastral usava apenas o primeiro sucesso. A pesquisa institucional dependia de um URL já conhecido. O coletor legado parava se a raiz estivesse vazia, antes de tentar o navegador, e seguia apenas alguns links da primeira página. A extração interna já registrava trechos e coordenadas. O novo caminho preserva os adaptadores legados para trabalhos salvos e integra o perfil como capacidade do registro e como resultado do grafo.

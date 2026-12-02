@@ -16,9 +16,13 @@ def profile_dialog(win):
         summary = QPlainTextEdit()
         summary.setReadOnly(True)
         lines = ['Revisão '+str(saved['revision'])+(' · origem alterada' if saved['stale'] else '')]
+        if 'indisponibilidade' in saved['payload'].get('cache',''):
+            lines.append('A consulta atual falhou em parte. O perfil inclui capturas públicas anteriores, com suas datas originais.')
         for item in saved['payload']['claims']:
             source = item.get('reference',{})
-            locator = ' · '.join(str(value) for value in (source.get('source_url') or source.get('title'),source.get('location')) if value)
+            locator = ' · '.join(str(value) for value in (source.get('source_url') or source.get('title'),
+                                  source.get('location'),source.get('retrieved_at'),
+                                  'captura anterior' if source.get('previous_capture') else '') if value)
             lines.append(f"{item['topic']} · {item['kind']} · {item['scope']}\n{item['value']}"+(f'\n{locator}' if locator else ''))
         for conflict in saved['payload'].get('conflicts',[]):
             lines.append(f"Divergência em {conflict['field']} · {conflict['resolution']}")

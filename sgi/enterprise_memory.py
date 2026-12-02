@@ -163,7 +163,10 @@ def source_node(db, job, source):
     url = source.get('source_url') or source.get('url')
     if url:
         fingerprint = source.get('sha256') or source.get('sha256_html') or digest(source)
-        return put(db, cid, scope, f'external:{digest([url, fingerprint, source.get("location")])}',
+        location = [source.get('location')]
+        if source.get('source_kind'):
+            location.append(digest(source.get('text') or ''))
+        return put(db, cid, scope, f'external:{digest([url, fingerprint, *location])}',
                    'fonte externa', str(source.get('title') or url),
                    {'location': source.get('location'), 'sha256': fingerprint,
                     **({'trecho': source['text'][:1150]} if source.get('location') and source.get('text') else {})},
@@ -327,11 +330,13 @@ def record_result(db, job, result):
         raise ValueError('Uma evidência foi alterada durante a execução. Retome com a revisão vigente.')
     if enterprise and enterprise['claims']:
         previous = latest_enterprise_profile(db,cid,scope)
-        payload = {key:enterprise[key] for key in ('identity','claims','conflicts','coverage')}
+        payload = {key:enterprise[key] for key in ('identity','claims','conflicts','coverage','cache','issues')}
+        if payload['cache'] in ('consulta nova','reutilizado'):
+            payload['cache'] = 'captura atual ou dentro da validade'
         previous_sources = []
         if previous and not enterprise['coverage']['providers'] and not enterprise['coverage']['public_pages']:
             old_identity = previous.payload['identity']
-            if (old_identity['name'],old_identity['cnpj']) == (payload['identity']['name'],payload['identity']['cnpj']):
+            if all(old_identity.get(key)==payload['identity'].get(key) for key in ('name','cnpj','website','city')):
                 payload['claims'] = [*[{**row,'source_ids':[]} for row in previous.payload['claims'] if _public_claim(row)],
                                      *payload['claims']]
                 payload['conflicts'] = previous.payload['conflicts']
