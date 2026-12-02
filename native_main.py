@@ -154,7 +154,8 @@ def card():
 def clear(layout):
     while layout.count():
         item=layout.takeAt(0)
-        if item.widget():item.widget().deleteLater()
+        if item.widget():
+            w=item.widget();w.hide();w.setParent(None);w.deleteLater()
         elif item.layout():clear(item.layout())
 def readable(data,depth=0):
     names={'rows':'Registros','source_ids':'Evidências candidatas','state':'Situação','scope':'Escopo','code':'Código','title':'Título','question':'Pergunta','answer':'Resposta','checks':'Verificações','profile':'Perfil','name':'Nome','sector':'Atividade','headcount':'Trabalhadores','action':'Próximo passo','measurements':'Medições','period':'Período','value':'Valor','modules':'Módulos','content':'Conteúdo','questions':'Avaliação','rationale':'Justificativa','uncertainties':'Pendências de revisão','source':'Fonte','documents_to_investigate':'Documentos a investigar'}
@@ -180,7 +181,7 @@ class Window(QMainWindow):
         side=QFrame();side.setObjectName('side');side.setFixedWidth(210);sl=QVBoxLayout(side);sl.setContentsMargins(14,25,14,20);sl.setSpacing(10)
         sl.addWidget(label('PORTAL SGI','brand'));sl.addWidget(label('Estúdio de consultoria',wrap=True));sl.addSpacing(22)
         self.nav=[]
-        for title,func in [('Visão geral',self.home),('Empresas',self.companies),('Novo trabalho',self.work),('Histórico de trabalhos',self.history),('Revisão e acervo',self.review_page),('Configurações',self.settings)]:
+        for title,func in [('Visão geral',self.home),('Rotina e Automação',self.routine_page),('Empresas',self.companies),('Novo trabalho',self.work),('Histórico de trabalhos',self.history),('Revisão e acervo',self.review_page),('Configurações',self.settings)]:
             b=button(title,func);b.setObjectName('nav');sl.addWidget(b);self.nav.append(b)
         sl.addStretch();sl.addWidget(label('●  Ambiente local'));sl.addWidget(label('Dados neste computador',wrap=True));outer.addWidget(side)
         body=QWidget();bl=QVBoxLayout(body);bl.setContentsMargins(30,23,30,18);bl.setSpacing(15)
@@ -239,7 +240,7 @@ class Window(QMainWindow):
         return b
     def page_start(self,title,subtitle):
         self.current_job=None;self.scroll.verticalScrollBar().setValue(0);clear(self.content)
-        active={'O que vamos fazer hoje?':'Visão geral','Empresas':'Empresas','Novo trabalho':'Novo trabalho','Trabalhos realizados':'Histórico de trabalhos','Seu trabalho':'Histórico de trabalhos','Configurações':'Configurações','Revisão e acervo':'Revisão e acervo'}.get(title,'')
+        active={'O que vamos fazer hoje?':'Visão geral','Rotina e Automação':'Rotina e Automação','Empresas':'Empresas','Novo trabalho':'Novo trabalho','Trabalhos realizados':'Histórico de trabalhos','Seu trabalho':'Histórico de trabalhos','Configurações':'Configurações','Revisão e acervo':'Revisão e acervo'}.get(title,'')
         self.active_page=active
         for b in self.nav:
             b.setProperty('active',b.text()==active);b.style().unpolish(b);b.style().polish(b)
@@ -306,6 +307,29 @@ class Window(QMainWindow):
         if current:hero_row.addWidget(button('Perfil empresarial',self.open_enterprise_profile))
         hero_row.addWidget(button('Trocar empresa' if current else 'Cadastrar empresa',self.companies if current else self.add_company,True));hl.addLayout(hero_row)
         self.content.addWidget(hero)
+        coop_card,cl=card()
+        cl.addWidget(label('Trabalho cooperativo automático (sem escolher agente ou ferramenta)','cardtitle'))
+        cl.addWidget(label('Descreva o que precisa resolver (auditoria, documento revisado, queda de indicador, nova NR ou treinamento). O Portal seleciona os domínios, reaproveita evidências e consolida a revisão.','sub',True))
+        coop_row=QHBoxLayout()
+        self.coop_input=QLineEdit()
+        self.coop_input.setPlaceholderText('Ex.: A partir da planilha de indicadores, tratar desvios em 5W2H e preparar reciclagem da equipe...')
+        def _run_coop():
+            if not self.cid:self.add_company();return
+            txt=self.coop_input.text().strip()
+            if len(txt)<10:QMessageBox.information(self,'Portal SGI','Descreva o trabalho em pelo menos 10 caracteres.');return
+            cid_cur,scope_cur=self.cid,self.scope_id
+            def _done(started):
+                if started.get('job_id'):
+                    self.job(cid_cur,started['job_id'])
+                else:
+                    qs=started.get('plan',{}).get('indispensable_questions') or []
+                    msg='\n'.join(f"• {q['label']}: {q['reason']}" for q in qs) or 'Anexe os insumos indispensáveis antes de continuar.'
+                    QMessageBox.information(self,'Informação indispensável',msg)
+            self.async_run(lambda:self.s.start_cooperative_work(cid_cur,txt,scope_id=scope_cur,ai=False),_done,'Coordenando domínios automaticamente...')
+        coop_row.addWidget(self.coop_input,1)
+        coop_row.addWidget(button('Coordenar e executar',_run_coop,True))
+        cl.addLayout(coop_row)
+        self.content.addWidget(coop_card)
         grid=QGridLayout();grid.setSpacing(12)
         accents=['#007777','#1b6796','#7a5b9c','#976a26']
         for i,(key,(num,title,desc,prompt)) in enumerate(OBJECTIVES.items()):
@@ -732,6 +756,7 @@ class Window(QMainWindow):
         row.addWidget(self.pause_btn)
         row.addWidget(self.cancel_job_btn)
         row.addWidget(button('Incorporar curso/formulário',lambda:self.incorporate_dialog(cid,jid)))
+        row.addWidget(button('Revisão consolidada',lambda:self.open_consolidated_review(cid,jid)))
         row.addStretch()
         row.addWidget(self.open_folder_btn)
         row.addWidget(self.export_btn)
@@ -895,6 +920,14 @@ class Window(QMainWindow):
     def review_page(self):
         from native_review_ui import review_page
         review_page(self)
+    def routine_page(self):
+        from native_routine_ui import routine_page
+        routine_page(self)
+    def open_consolidated_review(self,cid,jid):
+        from native_routine_ui import consolidated_review_dialog
+        d=consolidated_review_dialog(self,cid,jid)
+        d.exec()
+        self.refresh_job()
     def incorporate_dialog(self,cid,jid):
         from native_review_ui import incorporate_dialog
         incorporate_dialog(self,cid,jid)

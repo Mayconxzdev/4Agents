@@ -1085,3 +1085,216 @@ class Service(MemoryService):
             policy=policy,
             unavailable=unavailable,
         ).to_dict()
+
+    # ── Routine Automation & 4-Domain Cooperative Orchestration ──────────────
+    def plan_cooperative_work(self, cid, request_text, doc_ids=None, *, scope_id=None, ai=False, trigger=None):
+        from .routine_coordinator import analyze_work_request
+        with self.factory() as db:
+            company = db.get(Company, cid)
+            if not company:
+                raise ValueError('Empresa inexistente')
+            if doc_ids is None:
+                docs = list(db.scalars(
+                    select(Document).where(
+                        Document.company_id == cid,
+                        Document.scope_id == scope_id,
+                        Document.is_current.is_(True),
+                    ).order_by(Document.id)
+                ))
+            else:
+                docs = resolve_docs(db, cid, list(doc_ids), self.folder, current=True, scope_id=scope_id)
+            mem = verified_context(db, cid, scope_id, request_text)
+            plan = analyze_work_request(
+                request_text,
+                company,
+                docs,
+                memory_context=mem,
+                trigger=trigger,
+                ai_enabled=bool(ai),
+            )
+            plan['selected_document_ids'] = [d.id for d in docs]
+            return plan
+
+    def start_cooperative_work(
+        self,
+        cid,
+        request_text,
+        doc_ids=None,
+        *,
+        scope_id=None,
+        ai=False,
+        cloud=False,
+        execution_profile=None,
+        guided_answers=None,
+        trigger=None,
+        facts=None,
+        allow_blocking_questions=True,
+    ):
+        plan = self.plan_cooperative_work(cid, request_text, doc_ids=doc_ids, scope_id=scope_id, ai=ai, trigger=trigger)
+        if allow_blocking_questions and plan.get('indispensable_questions') and not plan.get('deliverables'):
+            return {'job_id': None, 'needs_input': True, 'plan': plan}
+        goal_ctx = {'cooperative_plan': plan}
+        if guided_answers:
+            goal_ctx['guided_answers'] = dict(guided_answers)
+        jid = self.create_job(
+            cid,
+            plan['lead_objective'],
+            request_text,
+            plan['selected_document_ids'],
+            ai=ai,
+            cloud=cloud,
+            execution_profile=execution_profile,
+            deliverables=plan['deliverables'],
+            goal_context=goal_ctx,
+            facts=facts,
+            scope_id=scope_id,
+        )
+        return {'job_id': jid, 'needs_input': bool(plan.get('indispensable_questions')), 'plan': plan}
+
+    def consolidated_review(self, cid, jid, *, scope_id=None):
+        from .routine_coordinator import build_consolidated_review, persist_cross_domain_links
+        with self.factory() as db:
+            lock(db)
+            company = db.get(Company, cid)
+            job = find_scoped(db, cid, jid, scope_id)
+            if job.results:
+                persist_cross_domain_links(db, cid, scope_id, job)
+                db.commit()
+            return build_consolidated_review(db, company, job)
+
+    def batch_incorporate(self, cid, jid, reviewer, *, indices=None, scope_id=None):
+        from . import native_review as _rev
+        if not (reviewer or '').strip():
+            raise ValueError('Informe o responsável pela revisão consolidada.')
+        rev = self.consolidated_review(cid, jid, scope_id=scope_id)
+        pending = rev.get('pending_incorporations') or []
+        chosen = pending if indices is None else [p for p in pending if p['index'] in set(indices)]
+        incorporated = []
+        skipped = []
+        for item in chosen:
+            try:
+                eid = _rev.incorporate(self, cid, jid, item['index'], reviewer, scope_id=scope_id)
+                incorporated.append({**item, 'entity_id': eid})
+            except Exception as exc:
+                skipped.append({**item, 'reason': str(exc)})
+        return {'incorporated': incorporated, 'skipped': skipped}
+
+    def register_watch_folder(self, cid, folder_path, *, scope_id=None, auto_trigger_impact=True, authorized_by='consultor'):
+        from .routine_automation import register_watch_folder as _reg
+        return _reg(self.folder, cid, folder_path, scope_id=scope_id, auto_trigger_impact=auto_trigger_impact, authorized_by=authorized_by)
+
+    def list_watch_folders(self, cid, *, scope_id=None):
+        from .routine_automation import list_watch_folders as _lst
+        return _lst(self.folder, cid, scope_id=scope_id)
+
+    def sync_watch_folders(self, cid, *, scope_id=None):
+        from .routine_automation import sync_watch_folders as _sync
+        return _sync(self, cid, scope_id=scope_id)
+
+    def analyze_document_impacts(self, cid, doc_id, *, scope_id=None):
+        from .routine_automation import analyze_document_impacts_service
+        return analyze_document_impacts_service(self, cid, doc_id, scope_id=scope_id)
+
+    def routine_radar(self, cid, *, scope_id=None, reference_date=None):
+        from .routine_automation import build_routine_radar
+        with self.factory() as db:
+            return build_routine_radar(db, self.folder, cid, scope_id=scope_id, reference_date=reference_date)
+
+    def add_recurring_routine(self, cid, title, request_text, cadence_days, next_due_date, *, scope_id=None):
+        from .routine_automation import add_recurring_routine as _add
+        return _add(self.folder, cid, title, request_text, cadence_days, next_due_date, scope_id=scope_id)
+
+    def list_recurring_routines(self, cid, *, scope_id=None):
+        from .routine_automation import list_recurring_routines as _lst
+        return _lst(self.folder, cid, scope_id=scope_id)
+
+    def prepare_recurring_routine(self, cid, routine_id, *, scope_id=None, ai=False):
+        from .routine_automation import list_recurring_routines as _lst, mark_routine_prepared
+        routine = next((r for r in _lst(self.folder, cid, scope_id=scope_id) if r['id'] == routine_id), None)
+        if not routine:
+            raise ValueError('Rotina recorrente não encontrada.')
+        started = self.start_cooperative_work(cid, routine['request_text'], scope_id=routine.get('scope_id'), ai=ai)
+        if started.get('job_id'):
+            mark_routine_prepared(self.folder, routine_id, started['job_id'])
+        return started
+
+    def organize_job_deliverables(self, cid, jid, target_dir=None, *, scope_id=None, include_ics=True, include_eml_draft=True):
+        from .routine_automation import organize_job_deliverables as _org
+        return _org(self, cid, jid, target_dir=target_dir, scope_id=scope_id, include_ics=include_ics, include_eml_draft=include_eml_draft)
+
+    def export_deadlines_ics(self, cid, out_path=None, *, scope_id=None):
+        from .routine_automation import generate_deadlines_ics
+        radar = self.routine_radar(cid, scope_id=scope_id)
+        with self.factory() as db:
+            comp = db.get(Company, cid)
+            cname = comp.name if comp else f'Empresa #{cid}'
+        ics = generate_deadlines_ics(cname, radar.get('calendar_items') or [])
+        if out_path:
+            Path(out_path).write_text(ics, encoding='utf-8')
+        return ics
+
+    def diagnose_job_failure(self, cid, jid, *, scope_id=None):
+        from .routine_automation import diagnose_job_failure as _diag
+        return _diag(self, cid, jid, scope_id=scope_id)
+
+    def recover_job(self, cid, jid, *, scope_id=None):
+        from .routine_automation import recover_job as _rec
+        return _rec(self, cid, jid, scope_id=scope_id)
+
+    def assisted_company_onboarding(
+        self,
+        name_or_cnpj,
+        *,
+        sector='',
+        description='',
+        website='',
+        cnae_principal='',
+        uf='',
+        headcount=None,
+        watch_folder='',
+        lookup_fn=None,
+    ):
+        from .company_lookup import lookup as _lookup, normalize_cnpj, valid_cnpj
+        raw_id = (name_or_cnpj or '').strip()
+        if not raw_id:
+            raise ValueError('Informe nome empresarial ou CNPJ para cadastro assistido.')
+        enriched = {}
+        digits = normalize_cnpj(raw_id)
+        if valid_cnpj(digits):
+            fn = lookup_fn or _lookup
+            try:
+                enriched = fn(digits) or {}
+            except Exception:
+                enriched = {}
+        final_name = (enriched.get('name') or raw_id).strip()
+        final_cnpj = digits if valid_cnpj(digits) else str(enriched.get('cnpj') or '')
+        final_sector = (sector or enriched.get('sector') or '').strip()
+        final_cnae = (cnae_principal or enriched.get('cnae_principal') or '').strip()
+        final_uf = (uf or enriched.get('uf') or '').strip()
+        final_desc = (description or enriched.get('description') or '').strip()
+        cid = self.add_company(
+            final_name,
+            cnpj=final_cnpj,
+            sector=final_sector,
+            description=final_desc,
+            headcount=headcount,
+            website=website,
+            cnae_principal=final_cnae,
+            uf=final_uf,
+        )
+        watch_entry = None
+        sync_report = None
+        if watch_folder:
+            watch_entry = self.register_watch_folder(cid, watch_folder)
+            sync_report = self.sync_watch_folders(cid)
+        return {
+            'company_id': cid,
+            'name': final_name,
+            'enriched_from_lookup': bool(enriched),
+            'watch_folder': watch_entry,
+            'initial_sync': sync_report,
+        }
+
+    def external_integrations(self):
+        from .routine_automation import external_integrations_catalog
+        return external_integrations_catalog()
