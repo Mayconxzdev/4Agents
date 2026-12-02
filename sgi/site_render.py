@@ -24,7 +24,7 @@ BINARY_EXTENSIONS = frozenset({
 RELEVANT_PATH_RE = re.compile(
     r'(?:^|/)(?:sobre|empresa|institucional|quem-somos|historia|missao|visao|valores|'
     r'produto|produtos|servico|servicos|solucao|solucoes|catalogo|linha|linhas|'
-    r'industria|fabricacao|processo|processos|atuacao|segmento|segmentos|'
+    r'industria|fabricacao|processo|processos|atuacao|segmento|segmentos|unidades?|filia[li]s?|instalac|contato|locations?|facilities|'
     r'qualidade|certificacao|certificacoes|iso|politica|sgi|gestao|compliance|'
     r'seguranca|sst|saude|meio-ambiente|sustentabilidade|esg|nr|hse|safety|'
     r'about|company|products|services|solutions|quality|certifications|environment)',
@@ -159,7 +159,7 @@ def _launch_browser(playwright):
         return playwright.chromium.launch(headless=True, timeout=15000)
 
 
-def render_site(url: str, *, max_pages: int = MAX_PAGES) -> list[dict]:
+def render_site(url: str, *, max_pages: int = MAX_PAGES, allow_path=None) -> list[dict]:
     from .autonomy import public_url
     from playwright.sync_api import sync_playwright
 
@@ -203,6 +203,7 @@ def render_site(url: str, *, max_pages: int = MAX_PAGES) -> list[dict]:
                 if (
                     is_allowed_request_url(req_url, base_host, r.request.method, r.request.resource_type)
                     and host_is_public(u.hostname or '')
+                    and (allow_path is None or allow_path(req_url))
                 ):
                     r.continue_()
                 else:
@@ -257,6 +258,8 @@ def render_site(url: str, *, max_pages: int = MAX_PAGES) -> list[dict]:
                         )
                         new_links = extract_relevant_links(raw_links, final_url, base_host, seen_urls, remaining)
                         for link in new_links:
+                            if allow_path is not None and not allow_path(link):
+                                continue
                             seen_urls.add(link)
                             queue.append(link)
                 except Exception:

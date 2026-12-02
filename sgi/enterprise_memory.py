@@ -164,8 +164,11 @@ def source_node(db, job, source):
     if url:
         fingerprint = source.get('sha256') or source.get('sha256_html') or digest(source)
         return put(db, cid, scope, f'external:{digest([url, fingerprint, source.get("location")])}',
-                   'fonte externa', str(source.get('title') or url), {'location': source.get('location'), 'sha256': fingerprint},
-                   {'origin': 'externa', 'url': url, 'retrieved_at': source.get('retrieved_at') or source.get('edition')},
+                   'fonte externa', str(source.get('title') or url),
+                   {'location': source.get('location'), 'sha256': fingerprint,
+                    **({'trecho': source['text'][:1150]} if source.get('location') and source.get('text') else {})},
+                   {'origin': 'externa', 'url': url, 'retrieved_at': source.get('retrieved_at') or source.get('edition'),
+                    'effective_at': source.get('effective_at'), 'classe': source.get('source_kind') or source.get('kind')},
                    'declaração', revision=1)
 
 
@@ -188,7 +191,23 @@ def scoped_context(db, job):
             and not node.stale and node.revision == item['revision']]
 
 
-_PARTS = frozenset(('modules', 'questions', 'fields', 'sections', 'measurements', 'series', 'rows', 'findings'))
+_PARTS = frozenset(('modules', 'questions', 'fields', 'sections', 'measurements', 'series', 'rows', 'findings', 'claims'))
+
+
+def latest_enterprise_profile(db, cid, scope_id, *, include_stale=False):
+    query = scope_nodes(cid,scope_id).where(KnowledgeNode.identity=='enterprise-profile')
+    if not include_stale:
+        query = query.where(KnowledgeNode.stale.is_(False))
+    return db.scalar(query.order_by(KnowledgeNode.revision.desc()).limit(1))
+
+
+def public_profile_summary(node):
+    return [{'topic':row['topic'],'value':row['value'],'kind':row['kind'],'scope':row['scope']}
+            for row in node.payload['claims'] if _public_claim(row)][:15]
+
+
+def _public_claim(row):
+    return row['kind'] in ('informação pública cadastral','informação pública','declaração institucional')
 
 
 def _objects(value):
@@ -208,6 +227,7 @@ def record_result(db, job, result):
         return
     cid, scope = job.company_id, job.scope_id
     data, tool = result.get('data', {}), result['tool']
+    enterprise = data.get('profile') if tool == 'pesquisa_empresa' else None
     lineage = job.options.get('lineage_job_id', job.id)
     identity = f'artifact:{lineage}:{tool}'
     payload = {'tool': tool, 'result_sha256': digest(data)}
@@ -251,8 +271,9 @@ def record_result(db, job, result):
 
     parts = {}
     explicit = (job.options.get('evidence_links') or {}).get(tool, {})
-    for section in sorted(_PARTS.intersection(data)) if isinstance(data, dict) else ():
-        for index, item in enumerate(data[section] if isinstance(data[section], list) else ()):
+    component_data = {**data,'claims':enterprise['claims']} if enterprise else data
+    for section in sorted(_PARTS.intersection(component_data)) if isinstance(component_data, dict) else ():
+        for index, item in enumerate(component_data[section] if isinstance(component_data[section], list) else ()):
             pointer = f'/{section}/{index}'
             citations = [sources[sid] for entry in _objects(item) for field in ('source_ids', 'candidate_source_ids')
                          for sid in (entry.get(field) or ()) if type(sid) is int and sid in sources]
@@ -297,8 +318,35 @@ def record_result(db, job, result):
         if source.stale:
             raise ValueError('Uma informação da memória foi alterada durante a execução.')
         connect(db, root, source)
+    if profile_id := result.get('profile_used'):
+        profile = owned_node(db,cid,scope,profile_id)
+        if profile.stale:
+            raise ValueError('O perfil em uso mudou durante a execução; retome com a revisão atual.')
+        connect(db,root,profile)
     if any(node.stale for node in source_cache.values() if node):
         raise ValueError('Uma evidência foi alterada durante a execução. Retome com a revisão vigente.')
+    if enterprise and enterprise['claims']:
+        previous = latest_enterprise_profile(db,cid,scope)
+        payload = {key:enterprise[key] for key in ('identity','claims','conflicts','coverage')}
+        previous_sources = []
+        if previous and not enterprise['coverage']['providers'] and not enterprise['coverage']['public_pages']:
+            old_identity = previous.payload['identity']
+            if (old_identity['name'],old_identity['cnpj']) == (payload['identity']['name'],payload['identity']['cnpj']):
+                payload['claims'] = [*[{**row,'source_ids':[]} for row in previous.payload['claims'] if _public_claim(row)],
+                                     *payload['claims']]
+                payload['conflicts'] = previous.payload['conflicts']
+                payload['coverage'] = {**payload['coverage'], **{key:previous.payload['coverage'][key]
+                                        for key in ('providers','public_pages')}}
+                previous_sources = list(db.scalars(select(KnowledgeNode).join(
+                    KnowledgeEdge, KnowledgeNode.id==KnowledgeEdge.source_id,
+                ).where(KnowledgeEdge.dependent_id==previous.id, KnowledgeNode.kind=='fonte externa',
+                        KnowledgeNode.stale.is_(False))))
+        profile = put(db,cid,scope,'enterprise-profile','perfil empresarial',enterprise['identity']['name'],
+                      payload,{'origin':'mista'},'declaração')
+        for source in (*source_cache.values(),*previous_sources):
+            if source:
+                connect(db,profile,source)
+        connect(db,root,profile)
     result.update(artifact_id=root.id, artifact_revision=root.revision, evidence_parts=parts)
 
 

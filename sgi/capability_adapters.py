@@ -64,11 +64,10 @@ def builtin_registry(approvals=()):
             return run_tool(db, company, job, invocation.target, folder, strategy=mode, **callbacks)
         return execute
 
-    def register(tool, mode, *, quality=70, permissions=(), prerequisites=()):
+    def register(tool, mode, *, quality=70, permissions=(), prerequisites=(), contract=None):
         meta = TOOL_METADATA[tool]
-        path = conditions.get(tool)
+        path, field = contract if contract is not None else (conditions.get(tool), outputs.get(tool))
         pre = tuple(Condition(path=p, operation='nonempty') for p in (*((path,) if path else ()), *prerequisites))
-        field = outputs.get(tool)
         post = (Condition(path=field, operation='present' if tool == 'revisoes' else 'nonempty'),) if field else ()
         registry.register(CapabilitySpec(
             key=f'portal.{tool}.{mode}', output=tool, requires=required.get(tool, ()),
@@ -88,11 +87,15 @@ def builtin_registry(approvals=()):
             register(tool, 'structured', quality=90, prerequisites=available)
         elif tool != 'analise':
             register(tool, 'local', permissions=('public_web',) if tool in web else ())
+    register('pesquisa_empresa', 'profile', quality=95, permissions=('public_web',),
+             contract=('company_discovery', 'profile'))
+    register('pesquisa_empresa', 'profile_local', quality=75, contract=('company_profile_local', 'profile'))
     registry.discover(approvals)
     return registry
 
 
 _TERMS = {
+    'pesquisa_empresa': ('pesquisa empresarial', 'perfil empresarial', 'perfil da empresa'),
     'diagnostico': ('diagnostico', 'qualidade'), 'matriz': ('iso', 'criterios'), 'processos': ('processo', 'sipoc', 'bpmn', 'fluxograma'),
     'auditoria': ('auditoria', 'auditar'), 'nrs': ('nr', 'nrs', 'seguranca', 'sst', 'ocupacional'),
     'bi_auto': ('indicador', 'planilha', 'dashboard', 'estatistica'),
@@ -129,7 +132,7 @@ def normalize_request(objective, request, options, registry, *, auto, form, proc
     targets.extend(options['structured_inputs'])
     if objective == 'qualidade' and options['criterion_ids']:
         targets.append('matriz')
-    if options['website']:
+    if options.get('company_discovery') or options['website']:
         targets.insert(0, 'pesquisa_empresa')
     if options['research_keys']:
         targets.insert(0, 'normas_fontes' if auto and 'nrs' in targets else 'pesquisa')
@@ -144,6 +147,8 @@ def planning_facts(goal, options, docs, hardware, *, external_allowed):
         'criteria': bool(options.get('criterion_ids')),
         'metric': bool((options.get('metric') or {}).get('document_id')),
         'website': bool(options.get('website')),
+        'company_discovery': bool(options.get('company_discovery')),
+        'company_profile_local': bool(options.get('company_identity')),
         'public_sources': bool(options.get('research_keys')),
         'generation': bool(options.get('source_ai_authorized') and options.get('providers')),
         'external_data': bool(external_allowed and options.get('allow_external') and not options.get('structured_inputs')

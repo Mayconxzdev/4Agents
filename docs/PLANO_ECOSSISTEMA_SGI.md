@@ -127,7 +127,7 @@ Cada decisão de adoção guarda benchmark, hardware, cobertura, memória, tempo
 
 ### 3.5. Memória empresarial e automação autorizada
 
-O Portal resolve primeiro empresa e unidade. Razão social, domínio institucional, identificador e fontes consultadas ajudam a distinguir homônimos. CNPJ e CNAE confirmados são fatores de pesquisa. A evidência de uma unidade define quais atividades e condições podem entrar no trabalho. Cada dado conserva a classificação de origem, data, revisão, autorização e confirmação. Divergências relevantes viram uma pergunta consolidada ao fim do diagnóstico inicial.
+O Portal resolve primeiro empresa e unidade. Razão social, domínio institucional, identificador e fontes consultadas ajudam a distinguir homônimos. CNPJ e CNAE confirmados são fatores de pesquisa. A evidência de uma unidade define quais atividades e condições podem entrar no trabalho. Cada dado conserva a classificação de origem, data, revisão, autorização e confirmação. Divergências relevantes viram uma pergunta consolidada ao fim do diagnóstico inicial. [Implementação e homologação da pesquisa empresarial](PESQUISA_EMPRESARIAL_SGI.md)
 
 Reutilizar cadastro, processos, documentos revisados, critérios autorizados, decisões aprovadas, curso anterior, modelo visual, indicadores e pendências dentro do escopo do atendimento. Na substituição de uma fonte, registrar a versão anterior e notificar só os trabalhos atingidos. Distinguir isolamento entre empresas, unidades e atendimentos. Uma aula já revisada pode servir de fonte para outro trabalho da mesma empresa quando o seu escopo ainda for válido.
 

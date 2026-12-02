@@ -4,7 +4,7 @@ import argparse, os, sys, json, traceback
 from pathlib import Path
 from sgi.lock_utils import instance_lock
 from sgi.native_service import Service
-from sgi.company_lookup import search,lookup
+from sgi.company_lookup import search,lookup,normalize_cnpj,valid_cnpj
 from sgi.consultation import TOOLS
 from sgi.documents import ALLOWED_EXTENSIONS
 from sgi.goals import ExecutionProfile
@@ -282,6 +282,17 @@ class Window(QMainWindow):
         if self.cid:
             from native_memory_ui import memory_dialog
             memory_dialog(self)
+    def open_enterprise_profile(self):
+        if self.cid:
+            from native_research_ui import profile_dialog
+            profile_dialog(self)
+
+    def start_enterprise_research(self,cid,scope,*,website='',city='',public_urls=(),refresh=False):
+        self.async_run(lambda:self.s.create_job(
+            cid,'qualidade','Construa o perfil empresarial e aponte lacunas para entender os processos e a unidade atendida.',[],
+            research=True,website=website,city_hint=city,authorized_urls=public_urls,refresh_research=refresh,
+            deliverables=['pesquisa_empresa'],scope_id=scope,
+        ),lambda jid:self.job(cid,jid) if (self.cid,self.scope_id)==(cid,scope) else None,'Preparando pesquisa empresarial...')
     def home(self):
         self.page_start('O que vamos fazer hoje?','Escolha uma empresa e o trabalho desejado. A complexidade fica por conta do Portal.')
         if not self.ai_checking and not (self.ai_models or self.s.configured_ai_summary()['has_cloud']):
@@ -291,7 +302,9 @@ class Window(QMainWindow):
         textcol.addWidget(label(current['name'] if current else 'Seu primeiro atendimento','cardtitle',True))
         subtitle_bits=[x for x in ((current or {}).get('sector',''),(current or {}).get('cnae_principal',''),(current or {}).get('website','')) if x]
         textcol.addWidget(label(' · '.join(subtitle_bits) if current and subtitle_bits else ('Atividade a confirmar' if current else 'Pesquise pelo nome ou CNPJ e comece.'), 'sub',True))
-        hero_row.addLayout(textcol,1);hero_row.addWidget(button('Trocar empresa' if current else 'Cadastrar empresa',self.companies if current else self.add_company,True));hl.addLayout(hero_row)
+        hero_row.addLayout(textcol,1)
+        if current:hero_row.addWidget(button('Perfil empresarial',self.open_enterprise_profile))
+        hero_row.addWidget(button('Trocar empresa' if current else 'Cadastrar empresa',self.companies if current else self.add_company,True));hl.addLayout(hero_row)
         self.content.addWidget(hero)
         grid=QGridLayout();grid.setSpacing(12)
         accents=['#007777','#1b6796','#7a5b9c','#976a26']
@@ -315,9 +328,11 @@ class Window(QMainWindow):
             l.addWidget(button('Selecionar empresa',lambda checked=False,c=c:(self.reload_companies(c['id']),self.home())));self.content.addWidget(w)
         self.content.addStretch()
     def add_company(self):
-        d=QDialog(self);d.setWindowTitle('Nova empresa');d.resize(740,660);lay=QVBoxLayout(d);lay.setSpacing(10)
+        d=QDialog(self);d.setWindowTitle('Nova empresa');d.resize(760,720);lay=QVBoxLayout(d);lay.setSpacing(10)
         lay.addWidget(label('Encontre uma empresa','heading'));lay.addWidget(label('A pesquisa envia somente o nome ou CNPJ a provedores de dados cadastrais públicos. Confirme a filial antes de salvar.','sub',True))
-        row=QHBoxLayout();query=QLineEdit();query.setPlaceholderText('Nome empresarial ou CNPJ');row.addWidget(query,1);go=button('Pesquisar',primary=True);row.addWidget(go);lay.addLayout(row)
+        row=QHBoxLayout();query=QLineEdit();query.setPlaceholderText('Nome empresarial ou CNPJ');row.addWidget(query,1)
+        city=QLineEdit();city.setPlaceholderText('Município para distinguir nomes');city.setMaxLength(100);row.addWidget(city)
+        go=button('Pesquisar',primary=True);row.addWidget(go);lay.addLayout(row)
         results=QListWidget();results.setMaximumHeight(130);lay.addWidget(results);notice=label('Ou preencha manualmente abaixo.','sub',True);lay.addWidget(notice)
         form=QFormLayout()
         name=QLineEdit();cnpj=QLineEdit();sector=QLineEdit();cnae_field=QLineEdit();cnae_field.setPlaceholderText('Ex.: 2511000 - Fabricação de estruturas metálicas')
@@ -326,9 +341,24 @@ class Window(QMainWindow):
         people=QSpinBox();people.setRange(-1,10000000);people.setSpecialValueText('Não informado');people.setValue(-1)
         desc=QPlainTextEdit();desc.setMaximumHeight(90)
         secondary_holder={'items':[]}
-        for k,v in [('Razão social',name),('CNPJ',cnpj),('Atividade',sector),('CNAE principal',cnae_field),('Site institucional',website_field),('UF',uf_field),('Trabalhadores',people),('Contexto e fonte',desc)]:form.addRow(k,v)
+        for k,v in [('Razão social',name),('CNPJ',cnpj),('Atividade cadastrada',sector),('CNAE principal',cnae_field),('Site institucional',website_field),('UF',uf_field),('Trabalhadores',people),('Contexto e fonte',desc)]:form.addRow(k,v)
         lay.addLayout(form)
+        research_after=QCheckBox('Pesquisar fontes públicas após salvar');lay.addWidget(research_after)
+        original_company=next((c for c in self.s.companies() if c['id']==self.cid),{})
+        branch=QCheckBox('Cadastrar como estabelecimento da empresa ativa');branch.hide();lay.addWidget(branch)
+        lookup_state={'generation':0,'selected':{},'open':True}
+        d.finished.connect(lambda _:lookup_state.update(open=False))
+
+        def tracked(fn,done,message):
+            lookup_state['generation']+=1
+            generation=lookup_state['generation']
+            def current(callback):
+                return lambda value: callback(value) if lookup_state['open'] and generation==lookup_state['generation'] else None
+            self.async_run(fn,current(done),message,current(lambda e:(go.setEnabled(True),notice.setText(e))))
+
         def apply(x):
+            lookup_state['selected']=x
+            go.setEnabled(True)
             name.setText(x.get('name',''));cnpj.setText(x.get('cnpj',''));sector.setText(x.get('sector',''))
             cp=x.get('cnae_principal')
             if isinstance(cp,dict):
@@ -338,34 +368,51 @@ class Window(QMainWindow):
                 cnae_field.setText(str(x.get('cnae') or cp or ''))
             website_field.setText(x.get('website','') or '')
             uf_field.setText((x.get('uf','') or '').upper()[:2])
+            if x.get('city'):city.setText(x['city'])
             secondary_holder['items']=list(x.get('cnaes_secundarios') or [])
             desc.setPlainText('CNAE: '+x.get('cnae','')+' | '+x.get('city','')+' / '+x.get('uf','')+' | Situação: '+x.get('status','')+'\nAtividades secundárias: '+ '; '.join(x.get('secondary',[]))+'\nFonte: '+x.get('source','')+' | Consulta: '+x.get('retrieved_at','')+'\nConfirmar atividades reais e número de trabalhadores.')
             notice.setText('Dados encontrados (incluindo CNAE e site quando disponíveis). Confira e salve.')
-        def found(xs):
+            root=normalize_cnpj(original_company.get('cnpj',''))
+            branch.setChecked(False)
+            branch.setVisible(bool(valid_cnpj(root) and x['cnpj'].startswith(root[:8]) and x['cnpj']!=root))
+        def found(xs,exact):
             go.setEnabled(True);results.clear();notice.setText('Selecione o estabelecimento correto.' if xs else 'Nenhum resultado; tente outro nome ou CNPJ.')
             for x in xs:
-                item=QListWidgetItem(f"{x['name']} | {x['cnpj']} | {x.get('city','')}/{x.get('uf','')}");item.setData(Qt.UserRole,x);results.addItem(item)
-            if len(xs)==1 and xs[0].get('source'):apply(xs[0])
+                detail=' · '.join(part for part in (x.get('type'),x.get('city'),x.get('uf'),x.get('status')) if part)
+                item=QListWidgetItem(f"{x['name']} | {x['cnpj']} | {detail}");item.setData(Qt.UserRole,x);results.addItem(item)
+            if exact and len(xs)==1 and xs[0].get('source'):apply(xs[0])
         def fetch():
-            go.setEnabled(False);notice.setText('Pesquisando...');term=query.text().strip();self.async_run(lambda:search(term),found,'Pesquisando empresas...',lambda e:(go.setEnabled(True),notice.setText(e)))
+            go.setEnabled(False);notice.setText('Pesquisando...');term=query.text().strip();city_name=city.text();uf=uf_field.text()
+            tracked(lambda:search(term,city=city_name,uf=uf),lambda xs:found(xs,valid_cnpj(term)),'Pesquisando empresas...')
         def select_result(item):
-            x=item.data(Qt.UserRole);notice.setText('Obtendo dados cadastrais...');self.async_run(lambda:lookup(x['cnpj']),apply,'Consultando cadastro...',notice.setText)
+            x=item.data(Qt.UserRole);notice.setText('Obtendo dados cadastrais...')
+            if x.get('source'):
+                lookup_state['generation']+=1
+                apply(x)
+            else:tracked(lambda:lookup(x['cnpj']),apply,'Consultando cadastro...')
         go.clicked.connect(fetch);query.returnPressed.connect(fetch);results.itemClicked.connect(select_result)
         bb=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);bb.button(QDialogButtonBox.Save).setText('Salvar empresa');bb.button(QDialogButtonBox.Cancel).setText('Cancelar');lay.addWidget(bb)
         def save():
             try:
-                cid=self.s.add_company(
-                    name.text(),
-                    cnpj.text(),
-                    sector.text(),
-                    desc.toPlainText(),
-                    None if people.value()<0 else people.value(),
-                    website=website_field.text().strip(),
-                    cnae_principal=cnae_field.text().strip(),
-                    cnaes_secundarios=secondary_holder['items'],
-                    uf=uf_field.text().strip(),
-                )
+                unit=None
+                if branch.isVisible() and branch.isChecked():
+                    selected=lookup_state['selected']
+                    code=normalize_cnpj(cnpj.text())
+                    if code!=selected.get('cnpj'):
+                        raise ValueError('Selecione novamente o estabelecimento correspondente ao CNPJ alterado.')
+                    cid=original_company['id']
+                    unit=self.s.add_scope(cid,'estabelecimento',f"{selected.get('type') or 'Estabelecimento'} · {city.text()} · {code}",identifier=code)
+                else:
+                    cid=self.s.add_company(
+                        name.text(), cnpj.text(), sector.text(), desc.toPlainText(),
+                        None if people.value()<0 else people.value(),
+                        website=website_field.text().strip(), cnae_principal=cnae_field.text().strip(),
+                        cnaes_secundarios=secondary_holder['items'], uf=uf_field.text().strip(),
+                    )
                 d.accept();self.reload_companies(cid);self.home()
+                if unit:self.reload_scopes(unit);self.home()
+                if research_after.isChecked():
+                    self.start_enterprise_research(cid,self.scope_id,website=website_field.text().strip(),city=city.text().strip())
             except Exception as e:notice.setText(str(e))
         bb.accepted.connect(save);bb.rejected.connect(d.reject);d.exec()
     def work(self,objective=None):
@@ -450,7 +497,7 @@ class Window(QMainWindow):
         w,l=card()
         company_site=(current_company.get('website') or '').strip()
         default_research=should_default_research(objective,company_site,self.prompt.toPlainText())
-        self.research=QCheckBox('Consultar fontes oficiais (MTE / NRs) e site institucional');self.research.setChecked(default_research)
+        self.research=QCheckBox('Pesquisar a empresa e consultar fontes oficiais quando pertinentes');self.research.setChecked(default_research)
         self.website=QLineEdit(company_site);self.website.setPlaceholderText('https://site-da-empresa.com.br/ (opcional)')
         self.auto_plan=QCheckBox('Planejar automaticamente todas as etapas pertinentes (multiagente)');self.auto_plan.setChecked(True)
         self.cloud=QCheckBox('Autorizar envio à IA externa')

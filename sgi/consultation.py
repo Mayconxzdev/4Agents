@@ -524,11 +524,16 @@ def _compact_step_result(tool_name: str, result_entry: dict) -> dict | None:
         return None
     if tool_name == 'pesquisa_empresa':
         captures = data.get('captures') or []
+        profile = data.get('profile') or {}
         return {
             'captures': [
-                {'url': c.get('url', ''), 'title': c.get('title', ''), 'excerpt': str(c.get('text', ''))[:400]}
+                {'url': c.get('url', ''), 'title': c.get('title', ''), 'excerpt': str(c.get('text', ''))[:400],
+                 'classificação':c.get('kind','declaração institucional')}
                 for c in captures[:4]
             ],
+            'observações públicas': [{k:x[k] for k in ('topic','value','kind','scope')} for x in profile.get('claims',())
+                                     if x['kind'] in ('informação pública cadastral','declaração institucional','informação pública')][:10],
+            'lacunas': profile.get('questions',[]),
             'limitations': (data.get('limitations') or [])[:4],
         }
     if tool_name == 'diagnostico':
@@ -1081,7 +1086,7 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
             opts.update(allow_external=False, local_only=True)
         if symbolic or not goal.public_research:
             opts['research_as_source'] = False
-            if tool in ('pesquisa', 'pesquisa_empresa', 'normas_fontes'):
+            if tool in ('pesquisa', 'normas_fontes') or (tool == 'pesquisa_empresa' and strategy != 'profile_local'):
                 raise InputRequired('O trabalho está configurado para executar sem pesquisa pública.')
     if is_cancelled is not None:
         opts['_is_cancelled'] = is_cancelled
@@ -1188,8 +1193,17 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         base['data'] = investigate(declared + clues + preferred)
 
     elif tool == 'pesquisa_empresa':
-        from .autonomy import company_research
-        base['data'] = company_research(opts['website'])
+        if strategy in ('profile','profile_local'):
+            from .enterprise_research import build_profile, cached_discovery
+
+            identity = opts['company_identity']
+            public = (cached_discovery(folder,identity,refresh=opts.get('refresh_research',False)) if strategy == 'profile'
+                      else {'registries':[],'captures':[],'issues':[],'candidates':[],'cache':'pesquisa local'})
+            base['data'], base['sources'] = build_profile(identity,public,sources,scoped_context(db,job),job.request_text,
+                                                         scoped=getattr(job,'scope_id',None) is not None)
+        else:
+            from .autonomy import company_research
+            base['data'] = company_research(opts['website'])
 
     elif tool == 'perfil_dados':
         from .autonomy import profile_data
@@ -1318,6 +1332,14 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
             'scope': f'{len(docs)} documento(s), {len(sources)} trecho(s) selecionados; não é avaliação ISO integral',
         }
         base['documents_examined'] = [doc.id for doc in docs]
+        previous_profile = (goal.context.get('enterprise_profile') if goal and goal.version == 2 else None)
+        if previous_profile and 'pesquisa_empresa' not in job_ctx['upstream_tools']:
+            from .enterprise_memory import owned_node, public_profile_summary
+
+            saved_profile = owned_node(db,job.company_id,job.scope_id,previous_profile)
+            if not saved_profile.stale and (summary := public_profile_summary(saved_profile)):
+                base['data']['perfil_empresarial_reutilizado'] = summary
+                base['profile_used'] = previous_profile
         if memory:
             base['data']['memoria_verificada'] = [
                 {'titulo': entry['title'], 'informação': entry['payload'], 'revisão': entry['revision']}

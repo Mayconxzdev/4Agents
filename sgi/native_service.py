@@ -31,7 +31,7 @@ from .capabilities import artifact_key, plan_goal
 from .capability_adapters import builtin_registry, configured_approvals, normalize_request, planning_facts, step_specs
 from .universal_queue import update_plan
 from .enterprise_memory import (
-    artifacts, connect, document_node, event, invalidate, require_scope, same_scope, verified_context,
+    artifacts, connect, document_node, event, invalidate, latest_enterprise_profile, node_dict, require_scope, same_scope, verified_context,
 )
 from .memory_service import MemoryService
 from .company_lookup import valid_cnpj, normalize_cnpj, _normalize_website
@@ -506,14 +506,19 @@ class Service(MemoryService):
             'latency_ms':res.get('latency_ms',0),
             'reply':res.get('reply',''),
         }
-    def create_job(self,cid,objective,prompt,ids,ai=False,metric=None,form=False,procedure=False,research=False,facts=None,website='',auto=False,cloud=False,*,execution_profile=None,structured_inputs=None,deliverables=None,goal_context=None,restrictions=None,requirements=None,quality_criteria=None,completion=None,scope_id=None,evidence_links=None):
+    def enterprise_profile(self,cid,*,scope_id=None):
+        with self.factory() as db:
+            require_scope(db,cid,scope_id)
+            profile = latest_enterprise_profile(db,cid,scope_id,include_stale=True)
+            return node_dict(profile) if profile else None
+
+    def create_job(self,cid,objective,prompt,ids,ai=False,metric=None,form=False,procedure=False,research=False,facts=None,website='',auto=False,cloud=False,*,execution_profile=None,structured_inputs=None,deliverables=None,goal_context=None,restrictions=None,requirements=None,quality_criteria=None,completion=None,scope_id=None,evidence_links=None,refresh_research=False,authorized_urls=(),city_hint=''):
         prompt=prompt.strip()
         if not 10<=len(prompt)<=8000:raise ValueError('Descreva o trabalho em pelo menos 10 caracteres.')
         if deliverables is None and objective not in ('qualidade','seguranca','dados','treinamento'):raise ValueError('Objetivo inválido')
         ids=list(dict.fromkeys(ids));metric=metric or {}
         compare_history = bool(deliverables) and {artifact_key(key) for key in deliverables} == {'revisoes'} and not requirements
         if metric.get('document_id') and metric['document_id'] not in ids:ids.append(metric['document_id'])
-        from .autonomy import public_url
         explicit_profile = execution_profile is not None
         selected = ExecutionProfile(execution_profile) if explicit_profile else (
             ExecutionProfile.EXTERNAL_AI if ai and cloud else
@@ -537,7 +542,7 @@ class Service(MemoryService):
         with self.factory() as db:
             company=db.get(Company,cid)
             if not company:raise ValueError('Empresa inexistente')
-            require_scope(db,cid,scope_id)
+            scope = require_scope(db,cid,scope_id)
             docs=resolve_docs(db,cid,ids,self.folder,current=not compare_history,scope_id=scope_id)
             if procedure and not docs and not explicit_profile:raise ValueError('Selecione referências para gerar o procedimento.')
             criterion_query = select(AuthorizedCriterion).where(AuthorizedCriterion.company_id==cid)
@@ -548,7 +553,20 @@ class Service(MemoryService):
                 website=(website or '').strip() or (getattr(company,'website','') or '').strip()
             else:
                 website=''
-            if website:website=public_url(website)
+            if website and not (website := _normalize_website(website)):
+                raise ValueError('Informe um endereço HTTPS institucional válido.')
+            public_sources = list(dict.fromkeys(_normalize_website(value) for value in authorized_urls))
+            if len(public_sources)>3 or '' in public_sources:
+                raise ValueError('Informe até três endereços públicos HTTPS válidos.')
+            discovery = bool(selected != ExecutionProfile.SYMBOLIC and (research or website))
+            code, branch = company.cnpj, scope
+            if scope and scope.parent_id:
+                branch = require_scope(db,cid,scope.parent_id)
+            if branch and valid_cnpj(branch.identifier):
+                code = normalize_cnpj(branch.identifier)
+            identity = {'name':company.name,'cnpj':code,'website':website,'uf':company.uf,'city':str(city_hint).strip()[:100],
+                        'authorized_urls':public_sources if discovery else []}
+            previous_profile = latest_enterprise_profile(db,cid,scope_id)
             keys=['mte_catalogo','mte_nr1','mte_nr12','mte_nr4','mte_nr33','mte_nr35'] if research and auto else (['mte_catalogo'] if research else [])
             intent=[];planning_notice=[]
             if ai and not providers:
@@ -569,14 +587,17 @@ class Service(MemoryService):
                 if criteria:raise ValueError('Critérios autorizados só podem ser processados localmente; selecione o perfil local.')
                 company.external_ai_allowed=True
             options={'native_context':True,'objective':objective,'document_ids':ids,'providers':providers,'provider_snapshot':{n:provider_signature(config[n]) for n in providers},'source_ai_authorized':bool(providers),'allow_external':bool(cloud and ai),'facts':{k:v for k,v in (facts or {}).items() if v in ('sim','não')},'metric':metric,'criterion_ids':criteria,'research_keys':keys,'website':website,'research_as_source':bool(keys or website),'planning_notes':planning_notice,'structured_inputs':structured_inputs or {}}
+            options.update(company_identity=identity,company_discovery=discovery,refresh_research=bool(refresh_research),
+                           research_as_source=bool(keys or discovery))
             targets = deliverables if deliverables is not None else normalize_request(
                 objective, prompt, options, self.registry, auto=auto, form=form, procedure=procedure, intent=intent)
             goal = GoalSpec(
                 version=2, company_id=cid, objective=objective, request=prompt,
                 deliverables=list(dict.fromkeys(artifact_key(t) for t in targets)),
                 documents=[DocumentRevision(document_id=d.id, revision=d.revision_index or 1, sha256=d.sha256) for d in docs],
-                execution_profile=selected, public_research=bool(keys or website),
-                context={**(goal_context or {}), 'enterprise_memory': verified_context(db,cid,scope_id,prompt)},
+                execution_profile=selected, public_research=bool(keys or discovery),
+                context={**(goal_context or {}), 'enterprise_memory': verified_context(db,cid,scope_id,prompt),
+                         'enterprise_profile': previous_profile.id if previous_profile else None},
                 restrictions=restrictions or {},
                 requirements=[artifact_key(t) for t in requirements or ()],
                 quality_criteria={artifact_key(k): v for k,v in (quality_criteria or {}).items()}, completion=completion or [],

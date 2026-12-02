@@ -4,11 +4,13 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit
 import re
 import httpx
+from .evidence import normalize
 
 DATA = 'https://www.datastone.com.br/consulta/api/v1'
 BRASIL = 'https://brasilapi.com.br/api/cnpj/v1/'
 PUBLICA_CNPJ = 'https://publica.cnpj.ws/cnpj/'
 RECEITAWS = 'https://receitaws.com.br/v1/cnpj/'
+OPEN_CNPJ = 'https://api.opencnpj.com.br/cnpj/'
 
 
 def normalize_cnpj(value):
@@ -42,7 +44,12 @@ def _normalize_website(value) -> str:
         return ''
     if not re.match(r'^https?://', raw, re.I):
         raw = 'https://' + raw.lstrip('/')
-    u = urlsplit(raw)
+    try:
+        u = urlsplit(raw)
+        if u.port not in (None, 443) or u.username or u.password or u.scheme not in ('https', 'http'):
+            return ''
+    except ValueError:
+        return ''
     host = (u.hostname or '').lower().strip('.')
     if not host or '.' not in host or not re.fullmatch(r'[a-z0-9.-]+', host):
         return ''
@@ -93,6 +100,7 @@ def _build_result(
             sec_struct.append({'codigo': code, 'descricao': desc})
     return {
         'cnpj': cnpj,
+        'root': cnpj[:8], 'establishment': cnpj[8:12],
         'name': str(name or '').strip()[:180],
         'fantasy': str(fantasy or '').strip()[:180],
         'sector': clean_desc,
@@ -116,10 +124,13 @@ def get(url, params=None, *, client_factory=httpx.Client):
         r.raise_for_status()
         if len(r.content) > 2_000_000:
             raise ValueError('Resposta muito grande')
-        return r.json()
+        data = r.json()
+        if not isinstance(data, dict):
+            raise ValueError('O cadastro não retornou um objeto JSON.')
+        return data
 
 
-def search(query, *, client_factory=httpx.Client):
+def search(query, *, city='', uf='', web=True, client_factory=httpx.Client):
     query = query.strip()
     if not 3 <= len(query) <= 120:
         raise ValueError('Digite ao menos três caracteres do nome ou um CNPJ.')
@@ -127,25 +138,41 @@ def search(query, *, client_factory=httpx.Client):
         return [lookup(query, client_factory=client_factory)]
     if re.fullmatch(r'[0-9. /-]+', query):
         raise ValueError('Confira o CNPJ informado.')
-    try:
+    found = {}
+    for provider in ('https://fichario.app/api/v1/busca', DATA + '/busca'):
         try:
-            data = get('https://fichario.app/api/v1/busca', {'q': query}, client_factory=client_factory)
-        except (httpx.HTTPError, ValueError):
-            data = get(DATA + '/busca', {'q': query}, client_factory=client_factory)
-        return [
-            {
-                'cnpj': normalize_cnpj(x['cnpj']),
-                'name': str(x.get('razao_social') or x.get('nome_fantasia') or '')[:180],
-                'fantasy': str(x.get('nome_fantasia') or ''),
-                'city': str(x.get('cidade') or x.get('municipio') or ''),
-                'uf': str(x.get('uf') or '').upper()[:2],
-                'status': str(x.get('situacao') or ''),
-            }
-            for x in data.get('resultados', [])[:10]
-            if valid_cnpj(x.get('cnpj', ''))
-        ]
-    except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
-        raise ValueError('Busca por nome indisponível. Tente pelo CNPJ ou faça cadastro manual.') from e
+            entries = get(provider, {'q': query}, client_factory=client_factory).get('resultados') or []
+        except (httpx.HTTPError, ValueError, TypeError):
+            continue
+        for entry in entries[:20] if isinstance(entries, list) else ():
+            if not isinstance(entry, dict) or not valid_cnpj(entry.get('cnpj', '')):
+                continue
+            code = normalize_cnpj(entry['cnpj'])
+            found.setdefault(code, {
+                'cnpj': code, 'root': code[:8], 'establishment': code[8:12],
+                'name': str(entry.get('razao_social') or entry.get('nome_fantasia') or '')[:180],
+                'fantasy': str(entry.get('nome_fantasia') or '')[:180],
+                'city': str(entry.get('cidade') or entry.get('municipio') or '')[:120],
+                'uf': str(entry.get('uf') or '').upper()[:2], 'status': str(entry.get('situacao') or '')[:80],
+                'candidate_source': provider,
+            })
+    words = _identity_words(query)
+    if words:
+        found = {code:row for code,row in found.items()
+                 if len(words & _identity_words(row['name']+' '+row['fantasy'])) >= max(1,len(words)*.5)}
+    if web and not found:
+        from .enterprise_research import directory_candidates
+        found = {row['cnpj']: row for row in directory_candidates(query, city=city, uf=uf, client_factory=client_factory)}
+    return sorted(found.values(), key=lambda row: (
+        bool(uf) and row['uf'] == uf.strip().upper(), bool(city) and normalize(row['city']) == normalize(city.strip()),
+        len(words & _identity_words(row['name'] + ' ' + row.get('fantasy', ''))),
+    ), reverse=True)[:16]
+
+
+def _identity_words(value):
+    return set(re.findall(r'[a-z0-9]{2,}', normalize(value))) - {
+        'ltda', 'limitada', 'sa', 's/a', 'eireli', 'epp', 'me', 'do', 'de', 'da', 'das', 'dos',
+    }
 
 
 def _parse_brasilapi(cnpj: str, d: dict) -> dict:
@@ -156,7 +183,7 @@ def _parse_brasilapi(cnpj: str, d: dict) -> dict:
         for x in (d.get('cnaes_secundarios') or [])
         if isinstance(x, dict)
     ]
-    return _build_result(
+    return {**_build_result(
         cnpj=cnpj,
         name=d['razao_social'],
         fantasy=d.get('nome_fantasia') or '',
@@ -169,10 +196,11 @@ def _parse_brasilapi(cnpj: str, d: dict) -> dict:
         website=_extract_website(d),
         porte=d.get('porte') or '',
         source=BRASIL + cnpj,
-    )
+    ), 'type': d.get('descricao_identificador_matriz_filial') or '',
+        'effective_at': d.get('data_situacao_cadastral'), 'address': _address(d)}
 
 
-def _parse_publica_cnpj(cnpj: str, d: dict) -> dict:
+def _parse_publica_cnpj(cnpj: str, d: dict, base=PUBLICA_CNPJ) -> dict:
     est = d.get('estabelecimento') or {}
     if normalize_cnpj(est.get('cnpj', '')) != cnpj or not d.get('razao_social'):
         raise ValueError('Cadastro divergente')
@@ -185,7 +213,7 @@ def _parse_publica_cnpj(cnpj: str, d: dict) -> dict:
     cidade = (est.get('cidade') or {}).get('nome', '') if isinstance(est.get('cidade'), dict) else ''
     uf = (est.get('estado') or {}).get('sigla', '') if isinstance(est.get('estado'), dict) else ''
     porte = (d.get('porte') or {}).get('descricao', '') if isinstance(d.get('porte'), dict) else str(d.get('porte') or '')
-    return _build_result(
+    return {**_build_result(
         cnpj=cnpj,
         name=d['razao_social'],
         fantasy=est.get('nome_fantasia') or '',
@@ -197,8 +225,12 @@ def _parse_publica_cnpj(cnpj: str, d: dict) -> dict:
         status=est.get('situacao_cadastral') or '',
         website=_extract_website(d),
         porte=porte,
-        source=PUBLICA_CNPJ + cnpj,
-    )
+        source=base + cnpj,
+    ), 'type': est.get('tipo') or '', 'effective_at': est.get('data_situacao_cadastral'), 'address': _address(est)}
+
+
+def _address(data):
+    return ', '.join(str(data[key]) for key in ('logradouro', 'numero', 'bairro', 'cep') if data.get(key))[:200]
 
 
 def _parse_receitaws(cnpj: str, d: dict) -> dict:
@@ -256,22 +288,31 @@ def _parse_datastone(cnpj: str, d: dict) -> dict:
     )
 
 
-def lookup(value, *, client_factory=httpx.Client):
+def lookup_records(value, *, client_factory=httpx.Client, limit=2):
     cnpj = normalize_cnpj(value)
     if not valid_cnpj(cnpj):
         raise ValueError('CNPJ inválido.')
     providers = [
         (BRASIL + cnpj, _parse_brasilapi),
         (PUBLICA_CNPJ + cnpj, _parse_publica_cnpj),
+        (OPEN_CNPJ + cnpj, lambda value, payload: _parse_publica_cnpj(value, payload, OPEN_CNPJ)),
         (RECEITAWS + cnpj, _parse_receitaws),
         (DATA + '/empresa/' + cnpj, _parse_datastone),
     ]
     last_error = None
+    records = []
     for url, parser in providers:
         try:
             data = get(url, client_factory=client_factory)
-            return parser(cnpj, data)
-        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            records.append(parser(cnpj, data))
+            if len(records) >= limit:
+                break
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
             last_error = exc
-            continue
-    raise ValueError('Consulta indisponível. Cadastre manualmente; nenhum dado foi inventado.') from last_error
+    if not records:
+        raise ValueError('Consulta cadastral indisponível. Informe o cadastro que você já possui.') from last_error
+    return records
+
+
+def lookup(value, *, client_factory=httpx.Client):
+    return lookup_records(value, client_factory=client_factory, limit=1)[0]
