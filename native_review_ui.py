@@ -1072,3 +1072,70 @@ def model_install_dialog(win):
     d = ai_setup_wizard(win, initial_tab=0)
     d.exec()
     win.settings()
+
+
+def guided_gaps_dialog(win, cid, jid):
+    """Simple consultant-friendly dialog to answer only the gaps that could not be inferred."""
+    jobs = win.s.jobs(cid, scope_id=win.scope_id)
+    job = next((x for x in jobs if x['id'] == jid), None)
+    if not job:
+        return
+    questions = list(job.get('missing_questions') or [])
+    if not questions:
+        QMessageBox.information(
+            win,
+            'Informações complementares',
+            'Nenhuma lacuna guiada está pendente neste trabalho.',
+        )
+        return
+    existing = dict(job.get('guided_answers') or {})
+    d, f, b = dialog(win, 'Responder lacunas do trabalho')
+    intro = QLabel(
+        'O Portal extraiu tudo que estava sustentado nos documentos. '
+        'Preencha apenas os itens abaixo que deseja complementar — sem editar JSON ou esquemas técnicos.'
+    )
+    intro.setWordWrap(True)
+    f.addRow(intro)
+    widgets = {}
+    for q in questions:
+        key = q['key']
+        ftype = q.get('field_type') or 'text'
+        current_val = str(existing.get(key) or q.get('default') or '')
+        if ftype == 'choice' and q.get('options'):
+            w = QComboBox()
+            w.addItem('', '')
+            for opt in q['options']:
+                w.addItem(str(opt), str(opt))
+            if current_val:
+                w.setCurrentText(current_val)
+        elif ftype == 'textarea':
+            w = QPlainTextEdit(current_val)
+            w.setMaximumHeight(90)
+        else:
+            w = QLineEdit(current_val)
+            if ftype == 'date':
+                w.setPlaceholderText('AAAA-MM-DD')
+        reason_lbl = QLabel(q.get('reason') or '')
+        reason_lbl.setWordWrap(True)
+        reason_lbl.setObjectName('sub')
+        box = QWidget()
+        bl = QVBoxLayout(box)
+        bl.setContentsMargins(0, 0, 0, 0)
+        bl.setSpacing(4)
+        bl.addWidget(w)
+        if q.get('reason'):
+            bl.addWidget(reason_lbl)
+        f.addRow(q.get('label') or key, box)
+        widgets[key] = w
+
+    def commit():
+        answers = {}
+        for k, w in widgets.items():
+            val = w.currentData() if isinstance(w, QComboBox) else w.toPlainText() if isinstance(w, QPlainTextEdit) else w.text()
+            val = str(val or '').strip()
+            if val:
+                answers[k] = val
+        win.s.apply_guided_answers(cid, jid, answers, scope_id=win.scope_id)
+
+    b.accepted.connect(lambda: perform(win, d, commit, lambda: win.job(cid, jid)))
+    d.exec()

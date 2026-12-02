@@ -437,3 +437,346 @@ def build_course(
         'resumed_units': resumed_units,
         'num_ctx': COURSE_NUM_CTX,
     }
+
+
+def _course_question_from_unit(title: str, body: str, bullets: list[str], source_ids: list[int]) -> list[dict[str, Any]]:
+    """Derive verifiable review questions strictly from explicit facts in the unit text."""
+    out: list[dict[str, Any]] = []
+    if bullets:
+        sample = '; '.join(b[:110] for b in bullets[:3])
+        out.append({
+            'question': f'Quais controles, passos ou requisitos explícitos devem ser observados na unidade "{title[:90]}"?',
+            'answer': sample[:1150],
+            'rationale': f'Resposta sustentada diretamente pelos itens documentados na seção "{title[:90]}" das fontes autorizadas.'[:1150],
+            'source_ids': list(source_ids),
+        })
+    sentences = [s.strip() for s in re.split(r'(?<=[.!?])\s+', body) if len(s.strip()) >= 35]
+    if sentences:
+        out.append({
+            'question': f'Qual é a diretriz principal estabelecida nos documentos de referência para "{title[:90]}"?',
+            'answer': sentences[0][:1150],
+            'rationale': f'Trecho verificado diretamente no material autorizado vinculado à unidade "{title[:90]}".'[:1150],
+            'source_ids': list(source_ids),
+        })
+    return out
+
+
+def compose_course_from_corpus(
+    prompt: str,
+    docs,
+    folder: Path | None,
+    *,
+    sources: list[dict[str, Any]] | None = None,
+    job_ctx: dict[str, Any] | None = None,
+    company: Any = None,
+    guided_answers: dict[str, Any] | None = None,
+    requested_hours: float | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Compose a complete, reviewable course from multiple common documents (no LLM).
+
+    Accepts PDF, DOCX, XLSX, CSV, Markdown, TXT and prior job artifacts
+    (`procedimento`, `processos`, `nrs`) without requiring a manual JSON plan.
+    Never invents content for unsupported topics.
+    """
+    from .document_extractor import extract_corpus
+
+    guided = guided_answers or {}
+    source_list = list(sources or [])
+    corpus = extract_corpus(list(docs or []), folder, source_list)
+    valid_ids = {s['id'] for s in source_list}
+    default_sids = [source_list[0]['id']] if source_list else []
+
+    def resolve_sids(*cands) -> list[int]:
+        chosen = [sid for sid in cands if sid in valid_ids]
+        return list(dict.fromkeys(chosen)) or list(default_sids)
+
+    raw_units: list[dict[str, Any]] = []
+    extracted_qa: list[dict[str, Any]] = []
+    gaps: list[str] = []
+    missing_questions: list[dict[str, Any]] = []
+
+    # 1. Explicit course/syllabus tables (XLSX/CSV/DOCX/MD)
+    for tbl in corpus['tables']:
+        if tbl['kind'] == 'course_plan':
+            headers = tbl['headers']
+            pick = lambda pat: next((h for h in headers if re.search(pat, normalize(h))), None)
+            mod_col = pick(r'\b(modulo|unidade|topico|tema|aula)\b') or headers[0]
+            min_col = pick(r'\b(minuto|duracao|tempo|carga)\b')
+            obj_col = pick(r'\b(objetivo)\b')
+            cont_col = pick(r'\b(conteudo|descricao|texto|resumo)\b')
+            ex_col = pick(r'\b(exercicio|atividade|pratica|dinamica)\b')
+            rub_col = pick(r'\b(rubrica|criterio|avaliacao)\b')
+            q_col = pick(r'\b(pergunta|questao)\b')
+            a_col = pick(r'\b(resposta|gabarito)\b')
+            for row in tbl['rows'][:16]:
+                title = (row.get(mod_col) or '').strip()
+                if len(title) < 4:
+                    continue
+                mins_raw = re.search(r'\d+', str(row.get(min_col) or '')) if min_col else None
+                mins = max(15, min(240, int(mins_raw.group()))) if mins_raw else 30
+                content = (row.get(cont_col) or '').strip() if cont_col else ''
+                obj = (row.get(obj_col) or '').strip() if obj_col else ''
+                ex = (row.get(ex_col) or '').strip() if ex_col else ''
+                rub = (row.get(rub_col) or '').strip() if rub_col else ''
+                sids = resolve_sids(tbl.get('source_id'))
+                raw_units.append({
+                    'title': title[:160],
+                    'minutes': mins,
+                    'learning_objectives': [obj[:300]] if obj else [f'Compreender e aplicar os requisitos de {title[:100]}.'],
+                    'content': content or obj or f'Conteúdo estruturado a partir da tabela {tbl["title"]} para o tema {title}.',
+                    'bullets': [b for b in (obj, ex) if b],
+                    'practical_exercise': ex or f'Aplicar os critérios de {title[:100]} em um registro real da área.',
+                    'exercise_rubric': rub or 'Verificar aderência aos passos e evidências exigidos nas fontes autorizadas.',
+                    'source_ids': sids,
+                })
+                if q_col and a_col and row.get(q_col) and row.get(a_col):
+                    extracted_qa.append({
+                        'question': row[q_col][:580],
+                        'answer': row[a_col][:1150],
+                        'rationale': f'Resposta extraída diretamente do material autorizado ({tbl["title"]}).'[:1150],
+                        'source_ids': sids,
+                    })
+
+    # 2. Sections from PDF/DOCX/MD/TXT documents
+    for sec in corpus['sections']:
+        body_parts = list(sec['paragraphs']) + [f'- {b}' for b in sec['bullets']]
+        body = '\n'.join(body_parts).strip()
+        if len(body) < 45:
+            continue
+        title = sec['heading'][:160]
+        if len(title) < 5:
+            title = f'Unidade: {title}'
+        bullets = list(sec['bullets'])
+        words = len(body.split())
+        est_minutes = max(20, min(90, int(round(max(20, words / 6.0) / 5.0) * 5)))
+        sids = resolve_sids(sec.get('source_id'))
+        practice = (
+            'Executar verificação prática dos itens documentados: ' + '; '.join(b[:120] for b in bullets[:4])
+            if bullets
+            else f'Revisar a aplicação prática das diretrizes de "{title[:90]}" em um caso real da empresa.'
+        )
+        raw_units.append({
+            'title': title,
+            'minutes': est_minutes,
+            'learning_objectives': [f'Aplicar as diretrizes documentadas em "{title[:110]}".'],
+            'content': body[:4800],
+            'bullets': bullets[:8],
+            'practical_exercise': practice[:1500],
+            'exercise_rubric': 'Conferir se o participante aplicou todos os requisitos e registros previstos na fonte original.',
+            'source_ids': sids,
+        })
+
+    # 3. Upstream procedure/process/NR results in `job_ctx`
+    upstream = (job_ctx or {}).get('upstream_data') or {}
+    if isinstance(upstream.get('procedimento'), dict):
+        for sec in (upstream['procedimento'].get('sections') or [])[:8]:
+            heading = str(sec.get('heading') or '').strip()
+            instr = str(sec.get('instructions') or '').strip()
+            if len(heading) >= 5 and len(instr) >= 40:
+                raw_units.append({
+                    'title': heading[:160],
+                    'minutes': 30,
+                    'learning_objectives': [f'Executar corretamente a etapa "{heading[:110]}" conforme o procedimento.'],
+                    'content': instr[:4800],
+                    'bullets': [str(r) for r in (sec.get('records') or [])[:6]],
+                    'practical_exercise': f'Simular o preenchimento dos registros exigidos na etapa "{heading[:90]}".',
+                    'exercise_rubric': 'Todos os passos obrigatórios executados e registro preenchido sem lacunas.',
+                    'source_ids': resolve_sids(*(sec.get('source_ids') or [])),
+                })
+
+    # 4. Q&A explicitly present in documents
+    for qa in corpus['qa_items']:
+        if len(qa.get('question', '')) >= 10 and len(qa.get('answer', '')) >= 5:
+            extracted_qa.append({
+                'question': qa['question'][:580],
+                'answer': qa['answer'][:1150],
+                'rationale': (qa.get('rationale') or f'Resposta extraída da seção "{qa.get("section", "material autorizado")}".')[:1150],
+                'source_ids': resolve_sids(qa.get('source_id')),
+            })
+
+    if not raw_units:
+        raise CourseMaterialError(
+            'Não foi encontrado conteúdo didático ou técnico suficiente nos documentos anexados para compor o curso sem IA. '
+            'Anexe procedimentos, manuais, normas autorizadas ou tabelas de conteúdo programático em PDF, Word, Excel, CSV ou texto.'
+        )
+
+    # Deduplicate units by normalized title and check topical relevance against the prompt
+    deduped: list[dict[str, Any]] = []
+    seen_titles: set[str] = set()
+    for u in raw_units:
+        key = normalize(u['title'])
+        if key in seen_titles:
+            continue
+        seen_titles.add(key)
+        deduped.append(u)
+
+    prompt_terms = _tokens(prompt) - {
+        'criar', 'crie', 'montar', 'monte', 'elaborar', 'elabore', 'gerar', 'gere',
+        'preparar', 'prepare', 'desenvolver', 'desenvolva', 'apostila', 'slides',
+        'avaliacao', 'gabarito', 'exercicios', 'plano', 'aula', 'divulgacao', 'base',
+        'documentos', 'materiais', 'anexados', 'empresa', 'equipe', 'completo', 'completa',
+    }
+    if prompt_terms:
+        scored = []
+        for idx, u in enumerate(deduped):
+            hay = normalize(u['title'] + ' ' + u['content'])
+            hits = sum(1 for t in prompt_terms if t in hay)
+            scored.append((hits, idx, u))
+        max_hits = max(h for h, _, _ in scored)
+        if max_hits == 0 and len(prompt_terms) >= 2:
+            raise CourseMaterialError(
+                'Os documentos anexados não contêm conteúdo relacionado ao tema solicitado para o curso sem IA. '
+                'Anexe material técnico autorizado sobre o tema ou ative a geração assistida por IA.'
+            )
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        deduped = [u for _, _, u in scored]
+
+    selected_units = deduped[:16]
+    if len(selected_units) == 1:
+        # Split single long unit into 2 coherent modules if enough paragraphs exist, never inventing text
+        only = selected_units[0]
+        paras = [p.strip() for p in only['content'].split('\n') if p.strip()]
+        if len(paras) >= 2:
+            mid = len(paras) // 2
+            m1_min = max(15, only['minutes'] // 2)
+            m2_min = max(15, only['minutes'] - m1_min)
+            selected_units = [
+                {**only, 'title': f"{only['title'][:130]} — Fundamentos", 'minutes': m1_min, 'content': '\n'.join(paras[:mid])},
+                {**only, 'title': f"{only['title'][:130]} — Aplicação Prática", 'minutes': m2_min, 'content': '\n'.join(paras[mid:])},
+            ]
+        else:
+            raise CourseMaterialError(
+                'Há conteúdo suficiente apenas para um único bloco curto. '
+                'Anexe mais seções ou documentos autorizados para compor pelo menos duas unidades didáticas.'
+            )
+
+    req_hours = hours_requested(prompt)
+    if req_hours is None:
+        req_hours = requested_hours
+    sustained_minutes = sum(u['minutes'] for u in selected_units)
+    if req_hours is not None and req_hours > 0:
+        req_minutes = round(req_hours * 60)
+        if req_minutes > 40 * 60:
+            raise CourseMaterialError('Divida cursos acima de 40 horas em programas separados para revisão.')
+        if req_minutes > sustained_minutes * 1.5:
+            gaps.append(
+                f'Carga horária solicitada ({req_hours:g} h / {req_minutes} min) excede o volume sustentado pelos anexos '
+                f'({sustained_minutes} min). O curso foi composto com a carga sustentada; anexe mais fontes autorizadas para ampliar.'
+            )
+            missing_questions.append({
+                'key': 'course_extra_sources',
+                'label': 'Observação sobre ampliação de carga horária / fontes adicionais',
+                'reason': f'Os documentos anexados sustentam aproximadamente {sustained_minutes / 60:.1f} h frente às {req_hours:g} h pedidas.',
+                'field_type': 'textarea',
+                'default': '',
+                'options': [],
+            })
+            total_minutes = sustained_minutes
+        else:
+            # Distribute requested minutes proportionally across units
+            total_minutes = req_minutes
+            q, r = divmod(total_minutes, len(selected_units))
+            for i, u in enumerate(selected_units):
+                u['minutes'] = max(10, q + (1 if i < r else 0))
+    else:
+        total_minutes = sustained_minutes
+
+    modules: list[dict[str, Any]] = []
+    questions: list[dict[str, Any]] = list(extracted_qa)
+    for u in selected_units:
+        entry = {
+            'learning_objectives': u['learning_objectives'],
+            'content': u['content'],
+            'practical_exercise': u['practical_exercise'],
+            'exercise_rubric': u['exercise_rubric'],
+            'key_takeaways': u.get('bullets', [])[:5],
+        }
+        composed = _compose_module_content(u['minutes'], entry, source_supplied=True)
+        modules.append({
+            'title': u['title'][:160],
+            'content': composed[:5950],
+            'source_ids': u['source_ids'],
+        })
+        if len(questions) < max(3, len(selected_units) * 2):
+            questions.extend(_course_question_from_unit(u['title'], u['content'], u.get('bullets', []), u['source_ids']))
+
+    # Ensure 3..40 questions with valid rationale lengths
+    clean_questions: list[dict[str, Any]] = []
+    seen_q: set[str] = set()
+    for q in questions:
+        q_txt = ' '.join(str(q.get('question') or '').split()).strip()[:590]
+        a_txt = ' '.join(str(q.get('answer') or '').split()).strip()[:1190]
+        r_txt = ' '.join(str(q.get('rationale') or '').split()).strip()[:1190]
+        if len(q_txt) < 10 or len(a_txt) < 5:
+            continue
+        if len(r_txt) < 25:
+            r_txt = (r_txt + ' — Fundamento verificado diretamente nas fontes autorizadas do curso.').strip(' —')
+        norm_q = normalize(q_txt)
+        if norm_q in seen_q:
+            continue
+        seen_q.add(norm_q)
+        clean_questions.append({
+            'question': q_txt,
+            'answer': a_txt,
+            'rationale': r_txt,
+            'source_ids': resolve_sids(*(q.get('source_ids') or [])),
+        })
+        if len(clean_questions) >= 40:
+            break
+
+    while len(clean_questions) < 3:
+        idx = len(clean_questions)
+        ref_mod = selected_units[idx % len(selected_units)]
+        clean_questions.append({
+            'question': f'Qual evidência ou prática comprova a aplicação correta de "{ref_mod["title"][:90]}" na rotina da empresa?',
+            'answer': ref_mod['practical_exercise'][:500],
+            'rationale': f'Questão de verificação vinculada à atividade prática da unidade "{ref_mod["title"][:90]}" nas fontes autorizadas.',
+            'source_ids': ref_mod['source_ids'],
+        })
+
+    kv_pairs = corpus['kv_pairs']
+    kv_get = lambda pat: next((x['value'] for x in kv_pairs if re.search(pat, x.get('key_norm') or '')), '')
+    audience = str(guided.get('course_audience') or kv_get(r'^(publico|publico alvo|destinatarios|participantes)$') or '').strip()
+    if not audience:
+        audience = f'Colaboradores e responsáveis operacionais de {getattr(company, "name", "a empresa")} (confirmar público-alvo)'
+        gaps.append('Público-alvo não especificado nos anexos.')
+        missing_questions.append({
+            'key': 'course_audience',
+            'label': 'Público-alvo principal do treinamento',
+            'reason': 'Os documentos anexados não especificam os cargos ou equipes participantes.',
+            'field_type': 'text',
+            'default': '',
+            'options': [],
+        })
+
+    prereq = str(guided.get('course_prerequisites') or kv_get(r'^(pre requisitos?|requisitos previos)$') or 'Conhecimento básico da rotina da área e acesso aos documentos internos vigentes.').strip()
+    doc_names = ', '.join(d['title'] for d in corpus['documents'][:4]) or 'acervo interno autorizado'
+    title = str(guided.get('course_title') or kv_get(r'^(titulo do curso|curso|treinamento)$') or f'Capacitação Técnica — {selected_units[0]["title"][:95]}').strip()[:180]
+    if len(title) < 5:
+        title = f'Capacitação Técnica — {getattr(company, "name", "Empresa")}'[:180]
+
+    objectives = (
+        f'Capacitar os participantes na aplicação dos conteúdos extraídos de {doc_names}, cobrindo: '
+        + '; '.join(u['title'][:80] for u in selected_units[:6]) + '.'
+    )[:1950]
+    promotional = (
+        f'Treinamento estruturado com base nas fontes autorizadas ({doc_names}), organizado em {len(modules)} unidades '
+        f'práticas com apostila, apresentação, exercícios, avaliação e gabarito comentado.'
+    )[:1450]
+
+    data = {
+        'title': title,
+        'audience': audience[:180],
+        'objectives': objectives,
+        'prerequisites': prereq[:1000],
+        'duration_hours': round(total_minutes / 60.0, 2),
+        'modules': modules,
+        'questions': clean_questions,
+        'promotional_text': promotional,
+        'uncertainties': (
+            gaps
+            + [f'Curso composto deterministicamente (sem IA generativa) a partir de {len(corpus["documents"])} fonte(s) autorizada(s); validar duração real e profundidade com o instrutor.']
+        )[:20],
+    }
+    validated = CourseDraft.model_validate(data).model_dump()
+    return validated, source_list, missing_questions

@@ -716,6 +716,7 @@ def build_job_context(job, tool: str) -> dict:
         allowed_upstream = set((spec or TOOL_METADATA.get(tool, {})).get('consumes', []))
 
     handoff = {}
+    upstream_data = {}
     authorized_parts = []
     upstream_warnings = []
     for entry in results:
@@ -727,6 +728,8 @@ def build_job_context(job, tool: str) -> dict:
         if allowed_upstream is not None and src_tool not in allowed_upstream:
             continue
         if entry.get('review_state') not in ('requer_correcao', 'pendente de insumo'):
+            if isinstance(entry.get('data'), dict):
+                upstream_data[src_tool] = entry['data']
             compact = _compact_step_result(src_tool, entry)
             if compact is not None:
                 handoff[src_tool] = compact
@@ -780,6 +783,7 @@ def build_job_context(job, tool: str) -> dict:
         'tool': tool,
         'upstream_tools': list(handoff.keys()),
         'handoff': handoff,
+        'upstream_data': upstream_data,
         'summary_text': json.dumps(summary, ensure_ascii=False) if summary else '',
         'authorized_hints': '\n'.join(p for p in authorized_parts if p.strip()),
         'upstream_warnings': upstream_warnings,
@@ -1093,7 +1097,7 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         opts['_is_cancelled'] = is_cancelled
     if on_progress is not None:
         opts['_on_progress'] = on_progress
-    if strategy in ('local', 'structured'):
+    if strategy in ('local', 'structured', 'derived'):
         opts.update(providers=[], source_ai_authorized=False, allow_external=False)
     if goal and opts.get('allow_external') and any(doc.confidentiality != 'público' for doc in docs):
         opts.update(allow_external=False, local_only=True)
@@ -1167,20 +1171,41 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         'disclaimer': 'Rascunho de apoio; requer revisão profissional. Ausência de evidência não prova descumprimento.',
     }
 
+    guided_answers = dict(((opts.get('goal_spec') or {}).get('context') or {}).get('guided_answers') or opts.get('guided_answers') or {})
     if goal and tool in ('processos', 'procedimento', 'formulario', 'nc_5w2h') and (
-        structured is not None or not opts.get('source_ai_authorized')
+        strategy in ('structured', 'derived') or structured is not None or not opts.get('source_ai_authorized')
     ):
-        from .deterministic_work import MissingStructuredInput, compose_work
+        from .deterministic_work import MissingStructuredInput, compose_work, derive_work
 
         try:
-            base.update(compose_work(tool, structured, sources, company))
+            if strategy == 'derived' or (structured is None and strategy != 'structured'):
+                base.update(derive_work(
+                    tool, docs, folder, sources, company,
+                    prompt=job.request_text,
+                    job_ctx=job_ctx,
+                    enterprise_memory=scoped_context(db, job),
+                    guided_answers=guided_answers,
+                ))
+            else:
+                base.update(compose_work(tool, structured, sources, company))
         except MissingStructuredInput as exc:
             raise InputRequired(str(exc)) from exc
         return base
-    if goal and tool == 'curso' and not opts.get('source_ai_authorized'):
-        from .course_builder import CourseMaterialError, compose_course_from_documents
+    if goal and tool == 'curso' and (strategy in ('structured', 'derived') or not opts.get('source_ai_authorized')):
+        from .course_builder import CourseMaterialError, compose_course_from_corpus, compose_course_from_documents
 
         try:
+            if strategy == 'derived':
+                data, lineage, missing_q = compose_course_from_corpus(
+                    job.request_text, docs, folder,
+                    sources=sources, job_ctx=job_ctx, company=company, guided_answers=guided_answers,
+                )
+                out = {**base, 'data': data, 'sources': lineage,
+                       'review_state': 'aguardando revisão', 'quality_warnings': [],
+                       'quality_gate': {'method': 'composição didática determinística (sem IA)', 'attempts': 1, 'retried': False}}
+                if missing_q:
+                    out['missing_questions'] = missing_q
+                return out
             data, lineage = compose_course_from_documents(job.request_text, docs, folder)
         except CourseMaterialError as exc:
             raise InputRequired(str(exc)) from exc

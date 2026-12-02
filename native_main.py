@@ -740,8 +740,10 @@ class Window(QMainWindow):
         self.replay_btn=button('Atualizar etapas afetadas',lambda:self.async_run(
             lambda:self.s.replay_affected(cid,jid,scope_id=scope),
             lambda new:self.job(cid,new) if (self.cid,self.scope_id)==(cid,scope) else None,'Atualizando dependências...'))
+        self.gaps_btn=button('Responder lacunas',lambda:self.open_guided_gaps(cid,jid),True)
+        self.gaps_btn.setVisible(False)
         self.trace_btn=button('Evidências da etapa',lambda:self.show_artifact_evidence(cid,jid,scope))
-        trace.addWidget(self.replay_btn);trace.addWidget(self.trace_btn);trace.addStretch();l.addLayout(trace)
+        trace.addWidget(self.gaps_btn);trace.addWidget(self.replay_btn);trace.addWidget(self.trace_btn);trace.addStretch();l.addLayout(trace)
         self.content.addWidget(w)
         w,l=card();l.addWidget(label('Resultados para revisão','cardtitle'));self.results=QPlainTextEdit();self.results.setReadOnly(True);self.results.setMinimumHeight(260);l.addWidget(self.results);self.content.addWidget(w);self.content.addStretch();self.last_render=None;self.refresh_job()
     def stop_job(self, cid, jid, *, cancel=False):
@@ -846,6 +848,10 @@ class Window(QMainWindow):
         has_results=bool(j['results'])
         self.export_btn.setEnabled(has_results)
         self.open_folder_btn.setEnabled(has_results)
+        missing_q=list(j.get('missing_questions') or [])
+        self.gaps_btn.setVisible(bool(missing_q))
+        if missing_q:
+            self.gaps_btn.setText(f'Responder lacunas ({len(missing_q)})')
         self.replay_btn.setVisible(bool(j.get('can_replay')))
         self.trace_btn.setEnabled(any(r.get('artifact_id') for r in j['results']))
         blocks=[]
@@ -862,6 +868,10 @@ class Window(QMainWindow):
             if r.get('quality_warnings'):parts.append('ALERTAS DE QUALIDADE: '+'; '.join(str(x) for x in r['quality_warnings']))
             blocks.append('\n'.join(parts))
         self.results.setPlainText('\n\n'.join(blocks) or 'Aguardando resultados...')
+    def open_guided_gaps(self, cid, jid):
+        from native_review_ui import guided_gaps_dialog
+        guided_gaps_dialog(self, cid, jid)
+
     def open_deliverables_folder(self,cid,jid):
         scope=self.scope_id
         def done(info):

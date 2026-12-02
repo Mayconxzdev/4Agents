@@ -85,6 +85,8 @@ def builtin_registry(approvals=()):
         if tool in composable:
             available = ('documents',) if tool == 'curso' else (f'structured.{tool}',)
             register(tool, 'structured', quality=90, prerequisites=available)
+            derived_pre = ('documents',) if tool == 'procedimento' else ('derivable_context',)
+            register(tool, 'derived', quality=75, prerequisites=derived_pre)
         elif tool != 'analise':
             register(tool, 'local', permissions=('public_web',) if tool in web else ())
     register('pesquisa_empresa', 'profile', quality=95, permissions=('public_web',),
@@ -140,9 +142,11 @@ def normalize_request(objective, request, options, registry, *, auto, form, proc
 
 
 def planning_facts(goal, options, docs, hardware, *, external_allowed):
+    has_memory = bool(goal.context.get('enterprise_memory') or goal.context.get('guided_answers'))
     return {
         'context': goal.context,
         'documents': bool(docs),
+        'derivable_context': bool(docs or options.get('criterion_ids') or has_memory or options.get('facts')),
         'spreadsheets': any(Path(d.filename).suffix.lower() in ('.xlsx', '.csv') for d in docs),
         'criteria': bool(options.get('criterion_ids')),
         'metric': bool((options.get('metric') or {}).get('document_id')),

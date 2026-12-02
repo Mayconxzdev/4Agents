@@ -653,11 +653,20 @@ class Service(MemoryService):
                         'stale_parts':[path for path,nid in r.get('evidence_parts',{}).items() if nid in nodes and nodes[nid].stale],
                         'quality_warnings':list(r.get('quality_warnings') or []),
                         'planning_notes':list(r.get('planning_notes') or []),
+                        'missing_questions':list(r.get('missing_questions') or []),
                         'models_used':list(dict.fromkeys(m for m in (
                             (r.get('model') or {}).get('models') or [(r.get('model') or {}).get('model')]) if m)),
                     }
                     for r in (j.results or [])
                 ]
+                seen_q = set()
+                job_questions = []
+                for item in results:
+                    for q in item.get('missing_questions') or []:
+                        qk = q.get('key')
+                        if qk and qk not in seen_q:
+                            seen_q.add(qk)
+                            job_questions.append({**q, 'tool': item.get('tool', '')})
                 out.append(dict(
                     id=j.id,
                     company_id=j.company_id,
@@ -673,9 +682,72 @@ class Service(MemoryService):
                     execution_plan=(j.options or {}).get('execution_plan', {}),
                     goal_met=(j.options or {}).get('goal_met'),
                     can_replay=can_replay,
+                    missing_questions=job_questions,
+                    guided_answers=dict(((j.options or {}).get('goal_spec') or {}).get('context', {}).get('guided_answers') or (j.options or {}).get('guided_answers') or {}),
                     results=results,
                 ))
             return out
+    def apply_guided_answers(self, cid, jid, answers, *, scope_id=None):
+        """Apply simple consultant answers for missing gaps and re-run only affected/pending steps."""
+        if not isinstance(answers, dict):
+            raise ValueError('Informe respostas válidas para complementar as lacunas.')
+        cleaned = {str(k).strip()[:80]: str(v).strip()[:4000] for k, v in answers.items() if str(k).strip() and str(v).strip()}
+        if not cleaned:
+            raise ValueError('Preencha ao menos uma informação complementar antes de reprocessar.')
+        with self.factory() as db:
+            lock(db); j = find_scoped(db, cid, jid, scope_id)
+            if j.status in ('executando', 'cancelado'):
+                raise ValueError('Aguarde a conclusão ou retome um trabalho ativo para complementar lacunas.')
+            opts = dict(j.options or {})
+            goal_dict = dict(opts.get('goal_spec') or {})
+            ctx = dict(goal_dict.get('context') or {})
+            merged = {**(ctx.get('guided_answers') or {}), **(opts.get('guided_answers') or {}), **cleaned}
+            ctx['guided_answers'] = merged
+            opts['guided_answers'] = merged
+            if goal_dict:
+                goal_dict['context'] = ctx
+                opts['goal_spec'] = goal_dict
+
+            # Keep unaffected fulfilled results; re-queue only pending steps or steps that asked these questions
+            answered_keys = set(cleaned)
+            kept_results = []
+            requeue_tools = []
+            for r in (j.results or []):
+                asked = {q.get('key') for q in (r.get('missing_questions') or []) if isinstance(q, dict)}
+                if r.get('review_state') == 'pendente de insumo' or (asked & answered_keys):
+                    if r.get('tool'):
+                        requeue_tools.append(r['tool'])
+                else:
+                    kept_results.append(r)
+
+            if not requeue_tools:
+                opts['planning_notes'] = [*opts.get('planning_notes', ()), 'Informações complementares registradas no trabalho.']
+                j.options = opts
+                event(db, cid, scope_id, 'complementar lacunas', 'trabalho', jid, ', '.join(sorted(answered_keys)))
+                db.commit()
+                return {'requeued': []}
+
+            j.results = kept_results
+            j.cursor = len(kept_results)
+            j.steps = [r['tool'] for r in kept_results]
+            # Clear prior failure decisions for requeued tools so they can run with the new guided answers
+            opts['decision_log'] = [d for d in (opts.get('decision_log') or []) if d.get('target') not in requeue_tools]
+            j.options = opts
+            if goal_dict.get('version') == 2:
+                from .consultation import validate_job_goal
+                company = db.get(Company, cid)
+                goal, docs = validate_job_goal(db, company, j, self.folder, current=True)
+                hardware = self.hardware_profile()
+                environment = planning_facts(goal, j.options, docs, hardware, external_allowed=company.external_ai_allowed)
+                update_plan(j, self.registry, environment)
+            else:
+                j.steps = [*j.steps, *dict.fromkeys(requeue_tools)]
+            j.status = 'na fila'
+            j.last_error = ''
+            event(db, cid, scope_id, 'complementar lacunas', 'trabalho', jid, ', '.join(requeue_tools))
+            db.commit()
+        self.worker.wake.set()
+        return {'requeued': requeue_tools}
     def has_active_jobs(self):
         with self.factory() as db:
             return db.scalar(select(ConsultationJob.id).where(
