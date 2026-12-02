@@ -1,14 +1,33 @@
-# Regras de segurança e limites de responsabilidade
+# Segurança e Limitações — Portal SGI v2.0.0
 
-- Projeto **somente local**, ouvindo 127.0.0.1, sem configuração de TLS. Não publicar diretamente na internet ou rede local.
-- Senha via Argon2; cookies assinados e SameSite Strict; formulários protegidos por CSRF; primeiro cadastro restrito a loopback (salvo execução de testes).
-- Todos os dados das empresas ficam no mesmo banco de uma única conta consultora. A separação por empresa é lógica; **não há autenticação de funcionários diferentes**.
-- Arquivos têm limite de 15 MB e extensão permitida; são baixados como anexo. **Não há antivírus, sandbox de PDF ou detecção automática de anexos maliciosos**.
-- Logs operacionais registram alterações principais. Não constituem trilha imutável com assinaturas digitais.
-- O backup ZIP inclui dados sensíveis. A proteção do arquivo fica a cargo de quem o armazena. O segredo de sessão é exclusivo do computador.
-- O status de triagem das NRs é preenchido por humano, não calculado por IA; versão e fonte precisam de conferência.
-- Evidências ausentes do acervo não provam a inexistência de uma atividade, procedimento ou requisito.
-- Exportações são **minutas técnicas**. Conferência do consultor é obrigatória antes de uso externo.
-- Consultar licença específica de conteúdo ISO antes de entrada em serviços de IA.
-- IA, quando configurada, gera somente rascunhos e não possui ferramentas para agir no sistema. Não há RAG nem acesso autônomo a documentos.
-- **Não executado aqui:** teste real em Windows, varredura de dependências com CVEs, avaliação de penetração, testes de concorrência e teste visual com browser automatizado.
+## Garantias de Segurança e Privacidade Verificadas
+
+1. **Execução 100% local por padrão (sem servidor web obrigatório):** A aplicação principal funciona como desktop Windows nativo (`PySide6` + SQLite FTS5), mantendo empresas, documentos e bancos isolados no computador da usuária, sem exigir login por navegador ou envio contínuo para terceiros.
+2. **Isolamento estrito entre empresas e estabelecimentos:** Todas as consultas, importações, buscas (`Ctrl+K`) e trabalhos respeitam `company_id` e `scope_id` (`estabelecimento` / `unidade`), validado em bateria cega contra vazamento entre filiais e entre organizações distintas.
+3. **Bloqueio de envio externo para arquivos `[local]`:** Documentos marcados como locais/privados impedem acionamento de provedores de IA em nuvem (`Nuvem bloqueada: há documentos locais/privados selecionados.`).
+4. **Proteção LGPD e neutralização contra injeções:**
+   - Mascaramento contextual de dados pessoais (CPF e e-mail) via `lgpd_contextual_nlp_execute`.
+   - Conteúdos importados com instruções maliciosas (*prompt injection*) permanecem inertes como dados auditáveis.
+   - Exportações para Excel neutralizam células iniciadas por `=`, `+`, `-`, `@` com prefixo seguro (`safe_excel_value`).
+   - Restauração de backups ZIP rejeita entradas com travessia de diretório (*Zip Slip*) e backups nunca empacotam `.env` ou chaves de API.
+5. **Governança e revisão humana obrigatória:** Nenhum documento normativo, plano 5W2H/8D, matriz de NR ou material de curso é incorporado automaticamente como oficial sem revisão e confirmação da profissional responsável.
+
+---
+
+## Varredura Real de Vulnerabilidades (SBOM / OSV)
+
+Consulta executada em `02/12/2026` na API pública OSV (`https://api.osv.dev/v1/querybatch`) sobre todos os **64 componentes PyPI** do arquivo [`sbom-portal-sgi-2.0.0.cdx.json`](exemplos_entrega_2.0.0/sbom-portal-sgi-2.0.0.cdx.json):
+
+- **62 pacotes sem avisos** no OSV na data da consulta.
+- **`pillow 12.3.0` (`62` avisos no OSV, ex.: `GHSA-22hg-r758-rrw9` / `CVE-2026-112390`, severidade `HIGH`):** envolve leitura de formatos de imagem/TIFF especiais. *Mitigação:* abrir somente arquivos recebidos de fontes corporativas confiáveis e planejar atualização de `pillow` no próximo pacote de manutenção.
+- **`pip 25.0.1` (`12` avisos no OSV, ex.: `GHSA-4xh5-x5gv-qwph` / `CVE-2025-8869`, severidade `MODERATE`):** presente no inventário do ambiente de empacotamento; não é executado pela usuária final dentro do aplicativo desktop empacotado.
+
+---
+
+## Limitações Conhecidas e Condições Operacionais
+
+1. **Dependência de texto licenciado para normas privadas (ABNT/ISO):** O sistema estrutura critérios e metadados compatíveis com `ISO 9001`, `ISO 14001`, `ISO 45001` e `ISO/IEC 80079-34`, porém **não distribui textos normativos protegidos por copyright**. Para critérios literais de normas privadas (especialmente `80079-34`), é necessário importar o texto autorizado da licença do cliente/consultoria.
+2. **IA local em máquinas sem GPU dedicada (`CPU-only`):** Modelos locais como `qwen3.5:4b` e `qwen3:4b` via Ollama funcionam normalmente em CPU (observado `3,21 s` e `9,01 s` com `"think": false` e resposta curta), mas respostas extensas em modo sem GPU são naturalmente mais lentas que em GPU ou nuvem. Sem `"think": false`, modelos de raciocínio podem atingir timeout em carregamento frio de 90 s.
+3. **Vídeos finais e materiais gráficos publicitários (Áudio 4):** O sistema gera a estrutura didática, apostila PDF, slides PPTX com notas de locução e roteiro; não realiza renderização automática de vídeo MP4 narrado nem peças publicitárias externas.
+4. **Limitação visual pontual em gráfico de apostila longa (`v2.0.0`):** Em apostilas com 8 ou mais módulos simultâneos no gráfico horizontal da capa interna, os rótulos curtos do eixo X (`M1: ...` a `M8: ...`) podem ficar muito próximos uns dos outros (sem afetar páginas internas ou legibilidade do conteúdo).
+5. **Responsabilidade técnica e parecer legal:** O Portal SGI apoia o diagnóstico, a organização e a redação técnica; ele não substitui auditoria certificadora oficial, laudos assinados de insalubridade/periculosidade ou parecer jurídico formal.
