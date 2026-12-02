@@ -69,7 +69,9 @@ class Service(MemoryService):
         self.folder=Path(folder).resolve()
         self.engine,self.factory,_=initialize_storage(self.folder)
         self.registry=registry if registry is not None else builtin_registry(
-            configured_approvals() if approved_extensions is None else approved_extensions)
+            configured_approvals() if approved_extensions is None else approved_extensions,
+            data_dir=self.folder,
+        )
         self.worker=Worker(self.factory,self.folder,registry=self.registry)
         self.worker.start()
     def close(self):
@@ -955,3 +957,131 @@ class Service(MemoryService):
                 raise ValueError('A pasta de destino passou a existir durante a restauração.')
             prepared.rename(target)
         return target
+
+    # ── Adaptive Technology Ecosystem & Discovery Lab ─────────────────────────
+    def discovery_lab(self, *, policy=None):
+        from .discovery_lab import DiscoveryLab
+        from .ecosystem_runtime import ensure_runtime_store
+        store = ensure_runtime_store(self.folder, bootstrap=True)
+        return DiscoveryLab(store, policy=policy)
+
+    def _refresh_ecosystem_registry(self):
+        from .ecosystem_runtime import ensure_runtime_store, register_ecosystem_capabilities
+        store = ensure_runtime_store(self.folder, bootstrap=False)
+        try:
+            register_ecosystem_capabilities(self.registry, store)
+        except Exception:
+            pass
+
+    def ecosystem_status(self, *, include_ollama=False):
+        lab = self.discovery_lab()
+        st = lab.status(include_ollama=include_ollama)
+        st['revisions'] = lab.store.list_revisions()
+        st['audit_log'] = lab.store.audit_log()[-20:]
+        st['approved_models'] = lab.store.list_approved_models()
+        return st
+
+    def run_discovery_lab(self, query='', *, ecosystems=None, allow_network=False, limit_per_ecosystem=10):
+        from .ecosystem_catalog import classify_artifact, is_runtime_executable
+        lab = self.discovery_lab()
+        candidates = lab.discover(
+            query,
+            ecosystems=ecosystems,
+            allow_network=allow_network,
+            limit_per_ecosystem=limit_per_ecosystem,
+        )
+        taxonomy_counts = {}
+        rows = []
+        for c in candidates:
+            cls = classify_artifact(c)
+            taxonomy_counts[cls] = taxonomy_counts.get(cls, 0) + 1
+            d = c.to_dict()
+            d['executable_in_product'] = is_runtime_executable(c)
+            rows.append(d)
+        return {
+            'query': query,
+            'total': len(rows),
+            'taxonomy_counts': taxonomy_counts,
+            'candidates': rows,
+        }
+
+    def qualify_ecosystem_candidate(
+        self,
+        candidate,
+        *,
+        impl_fn=None,
+        benchmark_suite=None,
+        env=None,
+        policy=None,
+        approve=True,
+        actor='consultor',
+        note='',
+    ):
+        from .ecosystem_catalog import CandidateArtifact, get_builtin_candidate
+        lab = self.discovery_lab(policy=policy)
+        cand = get_builtin_candidate(candidate) if isinstance(candidate, str) else candidate
+        if isinstance(cand, dict):
+            cand = CandidateArtifact.model_validate(cand)
+        if cand is None:
+            raise ValueError(f'Candidato não encontrado: {candidate}')
+        qual = lab.qualify(cand, impl_fn=impl_fn, benchmark_suite=benchmark_suite, env=env, policy=policy)
+        revision = None
+        if approve and qual.qualified:
+            snap = lab.store.approve_and_record(cand, qual, actor=actor, note=note or 'qualificação via Discovery Lab')
+            revision = snap.get('revision')
+            self._refresh_ecosystem_registry()
+        return {
+            'candidate_id': cand.id,
+            'qualified': qual.qualified,
+            'revision': revision,
+            'qualification': qual.model_dump(mode='json'),
+        }
+
+    def update_ecosystem_candidate(
+        self,
+        candidate_id,
+        new_candidate,
+        *,
+        impl_fn=None,
+        benchmark_suite=None,
+        env=None,
+        policy=None,
+        actor='consultor',
+    ):
+        lab = self.discovery_lab(policy=policy)
+        res = lab.store.safe_update(
+            candidate_id,
+            new_candidate,
+            impl_fn=impl_fn,
+            benchmark_suite=benchmark_suite,
+            env=env,
+            policy=policy,
+            actor=actor,
+        )
+        if res.get('promoted'):
+            self._refresh_ecosystem_registry()
+        return res
+
+    def rollback_ecosystem(self, target_revision=None, *, actor='consultor', reason='reversão solicitada pelo usuário'):
+        lab = self.discovery_lab()
+        res = lab.store.rollback(target_revision=target_revision, actor=actor, reason=reason)
+        self.registry = builtin_registry(configured_approvals(), data_dir=self.folder)
+        self.worker.registry = self.registry
+        return res
+
+    def monitor_ecosystem(self, available_catalog=None, advisory_feed=None):
+        lab = self.discovery_lab()
+        catalog = available_catalog if available_catalog is not None else lab.discover('', allow_network=False)
+        return lab.store.monitor_updates_and_vulnerabilities(catalog, advisory_feed=advisory_feed)
+
+    def execute_adaptive_capability(self, capability, payload, *, hardware_profile=None, policy=None, unavailable=()):
+        from .ecosystem_runtime import ensure_runtime_store, execute_with_fallback
+        store = ensure_runtime_store(self.folder, bootstrap=True)
+        return execute_with_fallback(
+            capability,
+            payload,
+            registry_store=store,
+            hardware_profile=hardware_profile,
+            policy=policy,
+            unavailable=unavailable,
+        ).to_dict()

@@ -194,6 +194,12 @@ TOOL_METADATA = {
         'consumes': ['pesquisa_empresa', 'diagnostico'],
         'query_focus': 'preenchimento automatico modelo docx template campos empresa',
     },
+    'anonimizacao_lgpd': {
+        'agent': 'agente_03_dados',
+        'depends_on': [],
+        'consumes': [],
+        'query_focus': 'lgpd anonimizacao dados pessoais cpf cnpj rg telefone email cep privacidade pii',
+    },
     'matriz': {
         'agent': 'agente_01_iso',
         'depends_on': ['diagnostico', 'pesquisa_empresa'],

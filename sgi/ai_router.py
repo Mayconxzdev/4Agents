@@ -120,25 +120,304 @@ def profile_for_schema(schema: type, options: dict[str, Any] | None = None) -> T
     )
 
 
-def order_providers(providers, profile):
-    """Honor configured/pinned providers and rank discovered Ollama models per task."""
+def _load_ecosystem_model_benchmarks(
+    data_dir=None,
+    ecosystem_store=None,
+    model_scores: dict[str, Any] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Load qualified model benchmark records keyed by normalized model id."""
+    if isinstance(model_scores, dict) and model_scores:
+        out: dict[str, dict[str, Any]] = {}
+        for k, v in model_scores.items():
+            key = str(k).strip().lower()
+            if not key:
+                continue
+            if isinstance(v, (int, float)):
+                out[key] = {'composite_score': float(v)}
+            elif isinstance(v, dict):
+                out[key] = dict(v)
+        return out
+
+    store = ecosystem_store
+    if store is None and data_dir is not None:
+        from pathlib import Path
+        reg_path = Path(data_dir) / 'ecosystem_registry.json'
+        if reg_path.is_file():
+            try:
+                from .discovery_lab import EcosystemRegistryStore
+                store = EcosystemRegistryStore(reg_path)
+            except Exception:
+                store = None
+    if store is None:
+        return {}
+
+    records: dict[str, dict[str, Any]] = {}
+    try:
+        approved_models = store.list_approved_models() if hasattr(store, 'list_approved_models') else []
+    except Exception:
+        approved_models = []
+    for entry in approved_models or []:
+        if not isinstance(entry, dict):
+            continue
+        cand = entry.get('candidate') if isinstance(entry.get('candidate'), dict) else entry
+        qual = entry.get('qualification') if isinstance(entry.get('qualification'), dict) else {}
+        metrics = qual.get('metrics') if isinstance(qual.get('metrics'), dict) else (entry.get('metrics') if isinstance(entry.get('metrics'), dict) else {})
+        score = entry.get('composite_score')
+        if score is None:
+            score = metrics.get('composite_score', entry.get('score'))
+        if score is None:
+            continue
+        meta = {
+            'composite_score': float(score),
+            'quality_score': float(metrics.get('quality', metrics.get('quality_score', score)) or 0.0),
+            'latency_ms': float(metrics.get('latency_ms', 0.0) or 0.0),
+            'ram_gib': float(cand.get('ram_gib', entry.get('ram_gib', 0.0)) or 0.0),
+            'vram_gib': float(cand.get('vram_gib', entry.get('vram_gib', 0.0)) or 0.0),
+            'requires_gpu': bool(cand.get('requires_gpu', entry.get('requires_gpu', False))),
+            'privacy_scope': str(cand.get('privacy_scope', entry.get('privacy_scope', 'local'))),
+            'task_scores': dict(entry.get('task_scores') or {}),
+            'source': 'ecosystem_approved_model',
+        }
+        for alias in (cand.get('id'), cand.get('name'), entry.get('model'), entry.get('model_id')):
+            if alias:
+                records[str(alias).strip().lower()] = meta
+
+    # Also read latest persisted model_benchmarks in snapshot if present
+    try:
+        snap = store.snapshot() if hasattr(store, 'snapshot') else {}
+        benchmarks = snap.get('model_benchmarks') if isinstance(snap, dict) else None
+    except Exception:
+        benchmarks = None
+    if isinstance(benchmarks, list) and benchmarks:
+        latest = benchmarks[-1]
+        entries = latest.get('entries') or latest.get('results') or [] if isinstance(latest, dict) else []
+        for row in entries:
+            if not isinstance(row, dict):
+                continue
+            mid = str(row.get('model_id') or row.get('model') or row.get('candidate_id') or '').strip().lower()
+            if not mid:
+                continue
+            score = row.get('composite_score')
+            if score is None:
+                continue
+            existing = records.get(mid)
+            cand_meta = {
+                'composite_score': float(score),
+                'quality_score': float(row.get('quality_score', row.get('quality', score)) or 0.0),
+                'latency_ms': float(row.get('avg_latency_ms', row.get('latency_ms', 0.0)) or 0.0),
+                'ram_gib': float(row.get('ram_gib', 0.0) or 0.0),
+                'vram_gib': float(row.get('vram_gib', 0.0) or 0.0),
+                'requires_gpu': bool(row.get('requires_gpu', False)),
+                'hardware_fit': row.get('hardware_fits', row.get('hardware_fit', True)),
+                'task_scores': dict(row.get('task_scores') or {}),
+                'source': 'ecosystem_model_benchmark',
+            }
+            aliases = [mid]
+            for prefix in ('ollama:', 'openrouter:', 'hf:', 'huggingface:'):
+                if mid.startswith(prefix):
+                    aliases.append(mid[len(prefix):])
+            for alias_key in aliases:
+                prev = records.get(alias_key)
+                if prev is None or cand_meta['composite_score'] > prev.get('composite_score', -1.0):
+                    records[alias_key] = cand_meta
+    return records
+
+
+def _match_ecosystem_model(provider: dict[str, Any], benchmarks: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+    if not benchmarks:
+        return None
+    model = str(provider.get('model') or '').strip().lower()
+    name = str(provider.get('name') or '').strip().lower()
+    candidates = [model, name]
+    if model:
+        candidates.extend([f'ollama:{model}', f'openrouter:{model}', f'hf:{model}'])
+        if ':' not in model:
+            candidates.extend([f'{model}:latest', f'ollama:{model}:latest'])
+        elif model.endswith(':latest'):
+            bare = model.removesuffix(':latest')
+            candidates.extend([bare, f'ollama:{bare}'])
+    for key in candidates:
+        if key and key in benchmarks:
+            return benchmarks[key]
+    return None
+
+
+def _provider_fits_hardware(provider: dict[str, Any], bench: dict[str, Any] | None, hardware: dict[str, Any] | None) -> bool:
+    if not hardware:
+        return True
+    ram = float(hardware.get('ram_gib') or 0.0)
+    vram = float(hardware.get('vram_gib') or 0.0)
+    has_gpu = bool(hardware.get('has_dedicated_gpu') or vram > 0)
+    budget_bytes = int(hardware.get('budget_bytes') or 0)
+    if bench is not None:
+        if bench.get('hardware_fit') is False:
+            return False
+        req_ram = float(bench.get('ram_gib') or 0.0)
+        req_vram = float(bench.get('vram_gib') or 0.0)
+        if ram > 0 and req_ram > ram:
+            return False
+        if req_vram > 0 and req_vram > vram:
+            return False
+        if bench.get('requires_gpu') and not has_gpu:
+            return False
+    size = int(provider.get('size') or 0)
+    if provider.get('local') and budget_bytes > 0 and size > budget_bytes:
+        return False
+    return True
+
+
+def rank_providers_with_ecosystem(
+    providers,
+    profile,
+    *,
+    data_dir=None,
+    ecosystem_store=None,
+    hardware=None,
+    model_scores=None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Rank configured/discovered providers using qualified ecosystem benchmarks and hardware fit."""
+    benchmarks = _load_ecosystem_model_benchmarks(
+        data_dir=data_dir,
+        ecosystem_store=ecosystem_store,
+        model_scores=model_scores,
+    )
+    active_hw = hardware
+    if active_hw is None and benchmarks:
+        try:
+            from .adaptive_ai import hardware_profile as _hw_profile
+            active_hw = _hw_profile()
+        except Exception:
+            active_hw = None
+
+    use_dynamic = bool(benchmarks) or (active_hw is not None)
+    trace_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+
     def priority(provider):
         if not provider['local']:
-            return (2, 0.0, 0, 0, 0)
+            bench = _match_ecosystem_model(provider, benchmarks) if benchmarks else None
+            score = float(bench.get('composite_score', 0.0)) if bench else 0.0
+            trace_by_key[(provider['name'], provider['model'])] = {
+                'provider': provider['name'],
+                'model': provider['model'],
+                'local': False,
+                'benchmark_score': score if bench else None,
+                'hardware_fit': True,
+                'reason': 'provedor externo (apenas se autorizado pela política)',
+            }
+            return (2, 0, -score, 0.0, 0, 0, 0)
         if provider.get('preferred'):
-            return (0, 0.0, 0, 0, 0)
-        if not provider.get('discovered'):
-            return (0, 1.0, 0, 0, 0)
+            trace_by_key[(provider['name'], provider['model'])] = {
+                'provider': provider['name'],
+                'model': provider['model'],
+                'local': True,
+                'benchmark_score': None,
+                'hardware_fit': True,
+                'reason': 'modelo local fixado pelo usuário',
+            }
+            return (0, 0, 0.0, 0.0, 0, 0, 0)
+        if not provider.get('discovered') and not use_dynamic:
+            return (0, 0, 1.0, 0.0, 0, 0, 0)
+
+        bench = _match_ecosystem_model(provider, benchmarks) if benchmarks else None
+        fits = _provider_fits_hardware(provider, bench, active_hw) if use_dynamic else True
         size = int(provider.get('size') or 0)
         rank_score = float(provider.get('rank_score') or 0.0)
+
+        if bench is not None:
+            task_scores = bench.get('task_scores') or {}
+            eco_score = float(task_scores.get(profile.kind, bench.get('composite_score', 0.0)))
+            fit_penalty = 0 if fits else 1
+            trace_by_key[(provider['name'], provider['model'])] = {
+                'provider': provider['name'],
+                'model': provider['model'],
+                'local': True,
+                'benchmark_score': round(eco_score, 4),
+                'hardware_fit': fits,
+                'source': bench.get('source', 'ecosystem'),
+                'reason': (
+                    f"benchmark qualificado={eco_score:.3f} (compatível com hardware)"
+                    if fits
+                    else f"benchmark qualificado={eco_score:.3f} (acima do orçamento de hardware)"
+                ),
+            }
+            tier = 0 if (not provider.get('discovered') and fits) else 1
+            return (tier, fit_penalty, -eco_score, -rank_score, float(size) if profile.kind == 'planning' else -float(size), 0, 0)
+
+        if not provider.get('discovered'):
+            fit_penalty = 0 if fits else 1
+            trace_by_key[(provider['name'], provider['model'])] = {
+                'provider': provider['name'],
+                'model': provider['model'],
+                'local': True,
+                'benchmark_score': None,
+                'hardware_fit': fits,
+                'reason': 'provedor local configurado manualmente',
+            }
+            return (0, fit_penalty, 1.0, 0.0, 0, 0, 0)
+
+        fit_penalty = 0 if fits else 1
+        trace_by_key[(provider['name'], provider['model'])] = {
+            'provider': provider['name'],
+            'model': provider['model'],
+            'local': True,
+            'benchmark_score': None,
+            'hardware_fit': fits,
+            'rank_score': rank_score,
+            'reason': 'descoberta local Ollama (compatível com hardware)' if fits else 'descoberta local Ollama (acima do orçamento de hardware)',
+        }
         if profile.kind == 'planning':
-            return (1, float(size), -rank_score, 0, 0)
+            return (1, fit_penalty, 0.0, float(size), -rank_score, 0, 0)
         capabilities = set(provider.get('capabilities') or [])
         cap_count = len(capabilities & {'tools', 'thinking', 'vision'})
         ctx = int(provider.get('context_length') or 0)
-        return (1, -rank_score, -cap_count, -ctx, -size)
+        return (1, fit_penalty, 0.0, -rank_score, -cap_count, -ctx, -size)
 
-    return sorted(providers, key=priority)
+    ordered = sorted(providers, key=priority)
+    trace = [
+        trace_by_key.get((p['name'], p['model']), {'provider': p['name'], 'model': p['model'], 'local': p['local']})
+        for p in ordered
+    ]
+    return ordered, trace
+
+
+def order_providers(
+    providers,
+    profile,
+    *,
+    data_dir=None,
+    ecosystem_store=None,
+    hardware=None,
+    model_scores=None,
+):
+    """Honor configured/pinned providers and rank discovered Ollama models per task."""
+    if data_dir is None and ecosystem_store is None and hardware is None and model_scores is None:
+        def priority(provider):
+            if not provider['local']:
+                return (2, 0.0, 0, 0, 0)
+            if provider.get('preferred'):
+                return (0, 0.0, 0, 0, 0)
+            if not provider.get('discovered'):
+                return (0, 1.0, 0, 0, 0)
+            size = int(provider.get('size') or 0)
+            rank_score = float(provider.get('rank_score') or 0.0)
+            if profile.kind == 'planning':
+                return (1, float(size), -rank_score, 0, 0)
+            capabilities = set(provider.get('capabilities') or [])
+            cap_count = len(capabilities & {'tools', 'thinking', 'vision'})
+            ctx = int(provider.get('context_length') or 0)
+            return (1, -rank_score, -cap_count, -ctx, -size)
+
+        return sorted(providers, key=priority)
+
+    ordered, _ = rank_providers_with_ecosystem(
+        providers,
+        profile,
+        data_dir=data_dir,
+        ecosystem_store=ecosystem_store,
+        hardware=hardware,
+        model_scores=model_scores,
+    )
+    return ordered
 
 
 def _notify(
@@ -860,7 +1139,14 @@ def route_call(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Execute a structured model call across local-first/cloud providers with streaming and resilience."""
     active_profile = profile or profile_for_schema(schema, options)
-    ordered = order_providers(providers, active_profile)
+    ordered = order_providers(
+        providers,
+        active_profile,
+        data_dir=options.get("_data_dir"),
+        ecosystem_store=options.get("_ecosystem_store"),
+        hardware=options.get("_hardware_profile"),
+        model_scores=options.get("_model_scores"),
+    )
     retry_after = options.get('retry_after_provider')
     if retry_after:
         ordered.sort(key=lambda p: (not p['local'], p['name'] == retry_after))

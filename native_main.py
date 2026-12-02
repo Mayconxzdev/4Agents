@@ -912,6 +912,10 @@ class Window(QMainWindow):
         self.ai_ready(summary.get('local',self.ai_models))
         if self.current_job is None and self.active_page!='Configurações':
             self.settings()
+    def open_ecosystem_lab(self):
+        from native_ecosystem_ui import ecosystem_lab_dialog
+        d=ecosystem_lab_dialog(self)
+        d.exec()
     def settings(self):
         self.page_start('Configurações','O Portal funciona no perfil Windows atual, sem senha e sem servidor web.')
         summary=self.s.configured_ai_summary()
@@ -930,6 +934,10 @@ class Window(QMainWindow):
         row.addWidget(button('Configurar provedor em nuvem',lambda:self.open_ai_wizard(1)))
         l.addLayout(row)
         l.addWidget(label('A IA local é gratuita e privada. Provedores em nuvem são opcionais e nunca recebem documentos marcados como "local".','sub',True))
+        self.content.addWidget(w)
+        w,l=card();l.addWidget(label('Ecossistema Tecnológico Adaptativo (Discovery Lab)','cardtitle'))
+        l.addWidget(label('Qualificação isolada de capacidades, seleção contextual por hardware/política, fallback automático, monitoramento de versões e rollback.','sub',True))
+        l.addWidget(button('Abrir Discovery Lab',self.open_ecosystem_lab,True))
         self.content.addWidget(w)
         w,l=card();l.addWidget(label('Seus dados','cardtitle'));l.addWidget(label(str(self.s.folder),'sub',True));l.addWidget(button('Abrir pasta de dados',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.s.folder)))));l.addWidget(button('Criar backup',self.backup));l.addWidget(button('Restaurar backup em nova pasta',self.restore_backup));self.content.addWidget(w);self.content.addStretch()
     def backup(self):

@@ -158,9 +158,17 @@ def rejection(spec, goal, facts):
         return 'permissão indisponível'
     if spec.ram_gib > facts.get('ram_gib', 0) or spec.vram_gib > facts.get('vram_gib', 0):
         return 'recursos de hardware insuficientes'
+    max_cost = goal.restrictions.get('max_cost')
+    if max_cost is None:
+        max_cost = facts.get('max_cost')
+    if max_cost is not None and spec.cost > float(max_cost):
+        return 'custo acima do limite permitido'
     disabled = goal.restrictions.get('blocked_implementations') or []
     if spec.identity in disabled or spec.key in disabled:
         return 'implementação bloqueada no objetivo'
+    unavailable = facts.get('unavailable_implementations') or ()
+    if spec.identity in unavailable or spec.key in unavailable:
+        return 'implementação indisponível no ambiente atual'
     min_quality = goal.restrictions.get('minimum_quality', 0)
     if spec.quality < min_quality:
         return 'abaixo da qualidade mínima pedida'

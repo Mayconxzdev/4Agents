@@ -46,6 +46,7 @@ TOOLS = {
     'cruzamento_dados': 'Cruzamento multi-fonte, validação de chaves, unidades e linhagem celular',
     'consulta_documental': 'Consulta fundamentada, busca híbrida, duplicidades e comparação de documentos',
     'preencher_modelo': 'Preenchimento automático de modelos DOCX editáveis',
+    'anonimizacao_lgpd': 'Anonimização LGPD de dados pessoais (PII) com relatório de auditoria',
     'sintese_executiva': 'Síntese executiva consolidada dos agentes',
 }
 AI_TOOLS = {'procedimento', 'formulario', 'curso', 'analise', 'processos', 'nc_5w2h'}
@@ -65,7 +66,7 @@ class IntentPlan(Strict):
         'auditoria', 'nc_5w2h', 'procedimento', 'formulario', 'curso',
         'implantacao_sgi', 'sipoc_bpmn', 'capa_8d', 'riscos_fmea', 'spc_msa',
         'gro_pgr', 'inspecao_sst', 'incidente_sst',
-        'cruzamento_dados', 'consulta_documental', 'preencher_modelo',
+        'cruzamento_dados', 'consulta_documental', 'preencher_modelo', 'anonimizacao_lgpd',
         'sintese_executiva',
     ]] = Field(default_factory=list, max_length=16)
     course_hours: float | None = Field(default=None, gt=0, le=40)
@@ -84,7 +85,7 @@ class Plan(Strict):
         'formulario', 'curso', 'revisoes', 'matriz', 'analise', 'processos', 'pesquisa',
         'implantacao_sgi', 'sipoc_bpmn', 'capa_8d', 'riscos_fmea', 'spc_msa',
         'gro_pgr', 'inspecao_sst', 'incidente_sst',
-        'cruzamento_dados', 'consulta_documental', 'preencher_modelo', 'sintese_executiva',
+        'cruzamento_dados', 'consulta_documental', 'preencher_modelo', 'anonimizacao_lgpd', 'sintese_executiva',
     ]] = Field(min_length=1, max_length=16)
 
 
@@ -1483,6 +1484,90 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         if missing_questions:
             base['missing_questions'] = missing_questions
         base['quality_gate'] = {'method': 'preenchimento determinístico de modelo DOCX', 'attempts': 1, 'retried': False}
+
+    elif tool == 'anonimizacao_lgpd':
+        from .ecosystem_runtime import EcosystemExecutionError, ensure_runtime_store, execute_with_fallback
+        from .adaptive_ai import hardware_profile as _hw_profile
+
+        doc_texts = []
+        for d in docs:
+            txt = (d.extracted_text or '').strip()
+            if not txt:
+                passages = [
+                    p.body for p in db.scalars(
+                        select(DocumentPassage)
+                        .where(DocumentPassage.document_id == d.id)
+                        .order_by(DocumentPassage.position, DocumentPassage.id)
+                    )
+                ]
+                txt = '\n'.join(passages).strip()
+            if txt:
+                doc_texts.append((d, txt))
+
+        explicit_text = str(opts.get('text') or '').strip()
+        if doc_texts:
+            combined_text = '\n\n'.join(f'[{d.filename}]\n{txt}' for d, txt in doc_texts)
+        elif explicit_text:
+            combined_text = explicit_text
+        else:
+            combined_text = (job.request_text or '').strip()
+        if not combined_text:
+            raise InputRequired('anonimizacao_lgpd requer texto ou documentos anexados para anonimizar.')
+
+        if docs:
+            confidentiality = 'público' if all(getattr(d, 'confidentiality', 'local') == 'público' for d in docs) else 'local'
+        else:
+            confidentiality = 'público' if opts.get('confidentiality') == 'público' else 'local'
+
+        restrictions = (goal.restrictions if goal else None) or {}
+        hw = dict(opts.get('planning_environment') or {})
+        if not hw or ('ram_gib' not in hw and 'vram_gib' not in hw):
+            try:
+                hw = _hw_profile()
+            except Exception:
+                hw = {'ram_gib': 8.0, 'vram_gib': 0.0, 'has_dedicated_gpu': False}
+        policy = {
+            'confidentiality': confidentiality,
+            'execution_profile': str(execution_profile.value if execution_profile else ExecutionProfile.SPECIALIZED.value),
+            'allow_external': bool(opts.get('allow_external') and getattr(company, 'external_ai_allowed', False)),
+            'external_ai_allowed': bool(getattr(company, 'external_ai_allowed', False)),
+            'source_ai_authorized': bool(opts.get('source_ai_authorized')),
+            'max_cost': restrictions.get('max_cost', opts.get('max_cost')),
+            'blocked_implementations': list(restrictions.get('blocked_implementations') or ()),
+        }
+        unavailable = tuple(opts.get('unavailable_implementations') or ())
+        store = opts.get('_ecosystem_store') or ensure_runtime_store(folder)
+        try:
+            exec_res = execute_with_fallback(
+                'anonimizacao_lgpd',
+                {'text': combined_text},
+                registry_store=store,
+                hardware_profile=hw,
+                policy=policy,
+                unavailable=unavailable,
+            )
+        except EcosystemExecutionError as exc:
+            raise InputRequired(str(exc)) from exc
+
+        out_data = dict(exec_res.get('output') or {})
+        out_data['implementation_id'] = exec_res.get('selected_id') or out_data.get('implementation_id', '')
+        out_data['fallback_used'] = bool(exec_res.get('fallback_used'))
+        out_data['ecosystem_trace'] = exec_res.get('decision_trace', {})
+        if doc_texts:
+            out_data['documents_processed'] = [
+                {'document_id': d.id, 'filename': d.filename, 'confidentiality': d.confidentiality}
+                for d, _ in doc_texts
+            ]
+        base['data'] = out_data
+        base['documents_examined'] = [d.id for d, _ in doc_texts]
+        base['ecosystem_trace'] = exec_res.get('decision_trace', {})
+        base['review_state'] = 'aguardando revisão'
+        base['quality_warnings'] = []
+        base['quality_gate'] = {
+            'method': f"ecossistema adaptativo ({exec_res.get('selected_id', 'anonimizacao_lgpd')})",
+            'attempts': len(exec_res.get('attempts') or ()),
+            'retried': bool(exec_res.get('fallback_used')),
+        }
 
     elif tool == 'pesquisa':
         from .research import capture

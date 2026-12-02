@@ -34,7 +34,7 @@ def configured_approvals():
     return tuple(map(tuple, approved))
 
 
-def builtin_registry(approvals=()):
+def builtin_registry(approvals=(), *, ecosystem_store=None, data_dir=None):
     from .autonomy import TOOL_METADATA
     from .consultation import TOOLS, run_tool
 
@@ -53,6 +53,7 @@ def builtin_registry(approvals=()):
         'riscos_fmea': 'fmea', 'spc_msa': 'company',
         'gro_pgr': 'risk_inventory', 'inspecao_sst': 'checklist', 'incidente_sst': 'investigations',
         'cruzamento_dados': 'measurements', 'consulta_documental': 'grounded_answer', 'preencher_modelo': 'filled_files',
+        'anonimizacao_lgpd': 'anonymized_text',
     }
     web = {'pesquisa_empresa', 'pesquisa', 'normas_fontes'}
     composable = {'processos', 'formulario', 'procedimento', 'nc_5w2h', 'curso'}
@@ -99,6 +100,17 @@ def builtin_registry(approvals=()):
     register('pesquisa_empresa', 'profile', quality=95, permissions=('public_web',),
              contract=('company_discovery', 'profile'))
     register('pesquisa_empresa', 'profile_local', quality=75, contract=('company_profile_local', 'profile'))
+    store_target = ecosystem_store
+    if store_target is None and data_dir is not None:
+        reg_file = Path(data_dir) / 'ecosystem_registry.json'
+        if reg_file.is_file():
+            store_target = reg_file
+    if store_target is not None:
+        try:
+            from .ecosystem_runtime import register_ecosystem_capabilities
+            register_ecosystem_capabilities(registry, store_target)
+        except Exception as exc:
+            registry.discovery_notes.append(f'ecosystem: {type(exc).__name__}')
     registry.discover(approvals)
     return registry
 
@@ -122,6 +134,7 @@ _TERMS = {
     'cruzamento_dados': ('cruzamento', 'cruzar planilhas', 'relacionar dados', 'unificar planilhas', 'join'),
     'consulta_documental': ('consulta documental', 'pesquisar documentos', 'duplicidade', 'comparar documentos', 'classificar documentos'),
     'preencher_modelo': ('preencher modelo', 'template docx', 'auto preenchimento'),
+    'anonimizacao_lgpd': ('lgpd', 'anonimizacao', 'anonimizar', 'pii', 'dados pessoais', 'mascarar cpf'),
     'sintese_executiva': ('sintese', 'resumo executivo', 'relatorio executivo', 'consolidacao'),
 }
 _DEFAULT = {
@@ -178,6 +191,8 @@ def planning_facts(goal, options, docs, hardware, *, external_allowed):
         'structured': {k: v is not None for k, v in (options.get('structured_inputs') or {}).items()},
         'ram_gib': float(hardware.get('ram_gib') or 0),
         'vram_gib': float(hardware.get('vram_gib') or 0),
+        'max_cost': goal.restrictions.get('max_cost', options.get('max_cost')),
+        'unavailable_implementations': list(options.get('unavailable_implementations') or ()),
     }
 
 
