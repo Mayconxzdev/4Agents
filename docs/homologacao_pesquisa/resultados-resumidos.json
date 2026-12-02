@@ -1,0 +1,1803 @@
+[
+  {
+    "revision": "ae99ab019e7a416b8eccfec44347dde9e924f828",
+    "observed_at": "2026-12-02T11:33:06.504933+00:00",
+    "cases": [
+      {
+        "case": "indústria",
+        "name": "Tupy",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 5,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "84683374000149",
+            "observed": [
+              "84683374000149"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Joinville",
+            "observed": [
+              "SAO PAULO"
+            ],
+            "status": "divergente"
+          },
+          "termos": {
+            "fundição": false,
+            "usinagem": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "https://www.tupy.com.br/wp-content/uploads/2026/05/RelatorioSustentabilidade2025.pdf: ValueError"
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.tupy.com.br/",
+          "https://www.tupy.com.br/sobre-a-tupy/",
+          "https://www.tupy.com.br/sustentabilidade/",
+          "https://www.tupy.com.br/wp-content/uploads/2026/04/03_2026_politica_de_gestao_tupy__presidencia.pdf",
+          "https://www.tupy.com.br/wp-content/uploads/2023/04/NCT-018-Norma-Investimento-Social-rivado_POR-14.07.2022.pdf",
+          "https://brasilapi.com.br/api/cnpj/v1/84683374000149",
+          "https://publica.cnpj.ws/cnpj/84683374000149"
+        ]
+      },
+      {
+        "case": "comércio",
+        "name": "Lojas Renner",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 3,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "92754738000162",
+            "observed": [
+              "92754738000162"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Porto Alegre",
+            "observed": [
+              "PORTO ALEGRE"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "moda": true,
+            "varejo": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 8,
+        "captured_sources": [
+          "https://www.lojasrennersa.com.br/",
+          "https://www.lojasrennersa.com.br/sustentabilidade/meio-ambiente/",
+          "https://www.lojasrennersa.com.br/sustentabilidade/meio-ambiente/produtos-mais-sustentaveis/",
+          "https://brasilapi.com.br/api/cnpj/v1/92754738000162",
+          "https://api.opencnpj.com.br/cnpj/92754738000162"
+        ]
+      },
+      {
+        "case": "serviços",
+        "name": "YDUQS Participações",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 1,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "08807432000110",
+            "observed": [
+              "08807432000110"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Rio de Janeiro",
+            "observed": [
+              "RIO DE JANEIRO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "educação": true,
+            "ensino": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.yduqs.com.br/",
+          "https://brasilapi.com.br/api/cnpj/v1/08807432000110",
+          "https://publica.cnpj.ws/cnpj/08807432000110"
+        ]
+      },
+      {
+        "case": "saúde",
+        "name": "Rede D'Or São Luiz",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 6,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "06047087000139",
+            "observed": [
+              "06047087000139"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São Paulo",
+            "observed": [
+              "SAO PAULO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "hospita": true,
+            "unidade": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.rededorsaoluiz.com.br/",
+          "https://www.rededorsaoluiz.com.br/o-grupo/quem-somos",
+          "https://www.rededorsaoluiz.com.br/site/sustentabilidade",
+          "https://www.rededorsaoluiz.com.br/o-grupo/seguranca-da-informacao",
+          "https://www.rededorsaoluiz.com.br/saude-intestinal",
+          "https://www.rededorsaoluiz.com.br/site/sustentabilidade/governancaesg",
+          "https://brasilapi.com.br/api/cnpj/v1/06047087000139",
+          "https://publica.cnpj.ws/cnpj/06047087000139"
+        ]
+      },
+      {
+        "case": "construção",
+        "name": "Direcional Engenharia",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 3,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "16614075000100",
+            "observed": [
+              "16614075000100"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Belo Horizonte",
+            "observed": [
+              "BELO HORIZONTE"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "empreendimento": true,
+            "construção": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.direcional.com.br/",
+          "https://www.direcional.com.br/sobre-direcional/",
+          "https://www.direcional.com.br/politica-de-privacidade/",
+          "https://brasilapi.com.br/api/cnpj/v1/16614075000100",
+          "https://api.opencnpj.com.br/cnpj/16614075000100"
+        ]
+      },
+      {
+        "case": "tecnologia",
+        "name": "Positivo Tecnologia",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 2,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "81243735000148",
+            "observed": [
+              "81243735000148"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Curitiba",
+            "observed": [
+              "CURITIBA"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "tecnologia": true,
+            "computador": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "https://www.positivotecnologia.com.br/institucional: ValueError"
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.positivotecnologia.com.br/",
+          "https://www.positivotecnologia.com.br/quem-somos/",
+          "https://brasilapi.com.br/api/cnpj/v1/81243735000148",
+          "https://api.opencnpj.com.br/cnpj/81243735000148"
+        ]
+      },
+      {
+        "case": "agricultura",
+        "name": "BrasilAgro",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 1,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "07628528000159",
+            "observed": [
+              "07628528000159"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São Paulo",
+            "observed": [
+              "SAO PAULO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "agrícola": false,
+            "fazenda": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "https://www.brasil-agro.com/: 404"
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.brasil-agro.com/",
+          "https://brasilapi.com.br/api/cnpj/v1/07628528000159",
+          "https://api.opencnpj.com.br/cnpj/07628528000159"
+        ]
+      },
+      {
+        "case": "logística",
+        "name": "Santos Brasil Participações",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 6,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "02762121000104",
+            "observed": [
+              "02762121000104"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São Paulo",
+            "observed": [
+              "SAO PAULO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "logística": true,
+            "terminal": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.santosbrasil.com.br/v2021/logistica",
+          "https://www.santosbrasil.com.br/v2021/quem-somos",
+          "https://www.santosbrasil.com.br/sustentabilidade/",
+          "https://www.santosbrasil.com.br/v2021/sustentabilidade",
+          "https://www.santosbrasil.com.br/v2021/contato",
+          "https://www.santosbrasil.com.br/v2021/reconhecimento-certificacoes",
+          "https://brasilapi.com.br/api/cnpj/v1/02762121000104",
+          "https://api.opencnpj.com.br/cnpj/02762121000104"
+        ]
+      },
+      {
+        "case": "regressão Vesper",
+        "name": "Vesper Equipamentos EX",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 2,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "42497263000106",
+            "observed": [
+              "42497263000106"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Rio de Janeiro",
+            "observed": [
+              "RIO DE JANEIRO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "ventila": true,
+            "exaust": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://vesper.ind.br/",
+          "https://brasilapi.com.br/api/cnpj/v1/42497263000106",
+          "https://api.opencnpj.com.br/cnpj/42497263000106"
+        ]
+      },
+      {
+        "case": "regressão Vent Rio",
+        "name": "Vent Rio Equipamentos",
+        "coverage": {
+          "providers": 0,
+          "public_pages": 2,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "",
+            "observed": [],
+            "status": "sem referência"
+          },
+          "municipio": {
+            "expected": "",
+            "observed": [],
+            "status": "sem referência"
+          },
+          "termos": {
+            "ventila": true,
+            "exaust": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.ventrio.ind.br/"
+        ]
+      }
+    ]
+  },
+  {
+    "revision": "76978c00b9ee22bf5a2b95fec60afaf6e1a33bc2",
+    "observed_at": "2026-12-02T11:38:05.511735+00:00",
+    "cases": [
+      {
+        "case": "indústria",
+        "name": "Frasle Mobility",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 3,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "88610126000129",
+            "observed": [
+              "88610126000129"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Caxias do Sul",
+            "observed": [
+              "CAXIAS DO SUL"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "fricção": false,
+            "automot": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "https://fraslemobility.com/storage/relatrio-de-sustentabilidade-2021-6eba0b3d.pdf: ValueError",
+          "https://www.fraslemobility.com/storage/rs-2024-frasle-vfinal-2-1-c79c7c68.pdf: ValueError"
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.fraslemobility.com/",
+          "https://www.fraslemobility.com/politica-de-privacidade",
+          "https://www.fraslemobility.com/politicas-de-gestao",
+          "https://brasilapi.com.br/api/cnpj/v1/88610126000129",
+          "https://publica.cnpj.ws/cnpj/88610126000129"
+        ]
+      },
+      {
+        "case": "comércio",
+        "name": "Grupo Mateus",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 0,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "24990777000109",
+            "observed": [
+              "24990777000109"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São Luís",
+            "observed": [
+              "SAO LUIS"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "varejo": false,
+            "supermercad": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "A busca pública não sustentou associação suficiente com um site institucional."
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 2,
+        "captured_sources": [
+          "https://brasilapi.com.br/api/cnpj/v1/24990777000109",
+          "https://api.opencnpj.com.br/cnpj/24990777000109"
+        ]
+      },
+      {
+        "case": "serviços",
+        "name": "Ser Educacional",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 6,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "04986320000113",
+            "observed": [
+              "04986320000113"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Recife",
+            "observed": [
+              "RECIFE"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "ensino": true,
+            "educação": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://ri.sereducacional.com/a-companhia/perfil-corporativo/",
+          "https://ri.sereducacional.com/outras-informacoes/politica-de-privacidade/",
+          "https://ri.sereducacional.com/a-companhia/sustentabilidade/",
+          "https://ri.sereducacional.com/servico-aos-investidores/",
+          "https://ri.sereducacional.com/en/company/overviewownership-breakdownby-laws-policiesminutes-of-meetings/",
+          "https://ri.sereducacional.com/servico-aos-investidores/central-de-downloads/",
+          "https://brasilapi.com.br/api/cnpj/v1/04986320000113",
+          "https://publica.cnpj.ws/cnpj/04986320000113"
+        ]
+      },
+      {
+        "case": "saúde",
+        "name": "Fleury",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 6,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "60840055000131",
+            "observed": [
+              "60840055000131"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São Paulo",
+            "observed": [
+              "SAO PAULO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "diagnóstic": true,
+            "saúde": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://ri.fleury.com.br/quem-somos/",
+          "https://ri.fleury.com.br/esg/",
+          "https://ri.fleury.com.br/servicos-aos-investidores/calendario-de-eventos/",
+          "https://ri.fleury.com.br/servicos-aos-investidores/formulario-cadastral/",
+          "https://ri.fleury.com.br/servicos-aos-investidores/central-de-downloads/",
+          "https://ri.fleury.com.br/sobre-o-grupo-fleury/tbd/",
+          "https://brasilapi.com.br/api/cnpj/v1/60840055000131",
+          "https://publica.cnpj.ws/cnpj/60840055000131"
+        ]
+      },
+      {
+        "case": "construção",
+        "name": "Cyrela Brazil Realty",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 0,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "73178600000118",
+            "observed": [
+              "73178600000118"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São Paulo",
+            "observed": [
+              "SAO PAULO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "empreendimento": false,
+            "imóv": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "A busca pública não sustentou associação suficiente com um site institucional."
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://brasilapi.com.br/api/cnpj/v1/73178600000118",
+          "https://api.opencnpj.com.br/cnpj/73178600000118"
+        ]
+      },
+      {
+        "case": "tecnologia",
+        "name": "Intelbras",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 1,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "82901000000127",
+            "observed": [
+              "82901000000127"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São José",
+            "observed": [
+              "SAO JOSE"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "tecnologia": false,
+            "comunicação": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "https://www.intelbras.com/pt-br/institucional/quem-somos: 403"
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.intelbras.com/pt-br/institucional/quem-somos",
+          "https://brasilapi.com.br/api/cnpj/v1/82901000000127",
+          "https://api.opencnpj.com.br/cnpj/82901000000127"
+        ]
+      },
+      {
+        "case": "agricultura",
+        "name": "Boa Safra Sementes",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 6,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "10807374000177",
+            "observed": [
+              "10807374000177"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Formosa",
+            "observed": [
+              "FORMOSA"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "semente": true,
+            "soja": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.boasafrasementes.com.br/portfolio-sementes/soja/",
+          "https://www.boasafrasementes.com.br/institucional/quem-somos/",
+          "https://www.boasafrasementes.com.br/institucional/esg/",
+          "https://www.boasafrasementes.com.br/politica-de-privacidade/",
+          "https://www.boasafrasementes.com.br/institucional/parceiros/",
+          "https://www.boasafrasementes.com.br/sustentabilidade/",
+          "https://brasilapi.com.br/api/cnpj/v1/10807374000177",
+          "https://api.opencnpj.com.br/cnpj/10807374000177"
+        ]
+      },
+      {
+        "case": "logística",
+        "name": "Rumo",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 1,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "02387241000160",
+            "observed": [
+              "02387241000160"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São Paulo",
+            "observed": [
+              "SAO PAULO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "ferrovi": true,
+            "logística": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://rumolog.gupy.io/",
+          "https://brasilapi.com.br/api/cnpj/v1/02387241000160",
+          "https://api.opencnpj.com.br/cnpj/02387241000160"
+        ]
+      },
+      {
+        "case": "homônimos por nome",
+        "name": "Hospital São Lucas",
+        "coverage": {
+          "providers": 0,
+          "public_pages": 0,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": null,
+            "observed": [],
+            "status": "sem referência"
+          },
+          "municipio": {
+            "expected": null,
+            "observed": [],
+            "status": "sem referência"
+          },
+          "termos": {},
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "A busca pública não sustentou associação suficiente com um site institucional."
+        ],
+        "conflicts": [],
+        "questions": [
+          "identity",
+          "operation"
+        ],
+        "name_candidates": 8,
+        "captured_sources": []
+      },
+      {
+        "case": "filial identificada",
+        "name": "Hospital São Lucas - Ímpar Serviços Hospitalares",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 1,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "60884855001630",
+            "observed": [
+              "60884855001630"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Rio de Janeiro",
+            "observed": [
+              "RIO DE JANEIRO"
+            ],
+            "status": "correto"
+          },
+          "termos": {},
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "A busca pública não sustentou associação suficiente com um site institucional."
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://bvsms.saude.gov.br/bvs/saudelegis/Saes/2024/prt1328_23_01_2024.html",
+          "https://brasilapi.com.br/api/cnpj/v1/60884855001630",
+          "https://api.opencnpj.com.br/cnpj/60884855001630"
+        ]
+      },
+      {
+        "case": "presença digital limitada",
+        "name": "Associação de Produtores do Polo Agro-Florestal Elias Moreira",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 1,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "03988395000170",
+            "observed": [
+              "03988395000170"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Sena Madureira",
+            "observed": [
+              "SENA MADUREIRA"
+            ],
+            "status": "correto"
+          },
+          "termos": {},
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "A busca pública não sustentou associação suficiente com um site institucional."
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.senamadureira.ac.gov.br/publicacoes-transparencia/portaria-n%C2%BA137%2F2026---gestor-e-fiscal-do-contrato-n%C2%BA047%2F2026---chp-n%C2%BA003%2F2026",
+          "https://brasilapi.com.br/api/cnpj/v1/03988395000170",
+          "https://api.opencnpj.com.br/cnpj/03988395000170"
+        ]
+      },
+      {
+        "case": "site indisponível controlado",
+        "name": "Associação de Produtores do Polo Agro-Florestal Elias Moreira",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 1,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "03988395000170",
+            "observed": [
+              "03988395000170"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Sena Madureira",
+            "observed": [
+              "SENA MADUREIRA"
+            ],
+            "status": "correto"
+          },
+          "termos": {},
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "https://fonte-indisponivel.invalid/: gaierror.",
+          "A busca pública não sustentou associação suficiente com um site institucional."
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.senamadureira.ac.gov.br/publicacoes-transparencia/portaria-n%C2%BA137%2F2026---gestor-e-fiscal-do-contrato-n%C2%BA047%2F2026---chp-n%C2%BA003%2F2026",
+          "https://brasilapi.com.br/api/cnpj/v1/03988395000170",
+          "https://api.opencnpj.com.br/cnpj/03988395000170"
+        ]
+      },
+      {
+        "case": "regressão Vent Rio e CNPJ divergente",
+        "name": "Vent Rio Equipamentos",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 3,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "17211893000117",
+            "observed": [
+              "17211893000117"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Rio de Janeiro",
+            "observed": [
+              "RIO DE JANEIRO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "ventila": true,
+            "exaust": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.ventrio.ind.br/",
+          "https://www.ventrio.ind.br/catalogos/ventfog_fixo_catalogo.pdf",
+          "https://brasilapi.com.br/api/cnpj/v1/17211893000117",
+          "https://api.opencnpj.com.br/cnpj/17211893000117"
+        ]
+      },
+      {
+        "case": "regressão Vesper",
+        "name": "Vesper Equipamentos EX",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 2,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "42497263000106",
+            "observed": [
+              "42497263000106"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Rio de Janeiro",
+            "observed": [
+              "RIO DE JANEIRO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "ventila": true,
+            "exaust": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://vesper.ind.br/",
+          "https://brasilapi.com.br/api/cnpj/v1/42497263000106",
+          "https://api.opencnpj.com.br/cnpj/42497263000106"
+        ]
+      }
+    ]
+  },
+  {
+    "revision": "8741445505e870021e657f37f171159424f16a19",
+    "observed_at": "2026-12-02T11:41:31.588897+00:00",
+    "cases": [
+      {
+        "case": "indústria",
+        "name": "Frasle Mobility",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 3,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "88610126000129",
+            "observed": [
+              "88610126000129"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Caxias do Sul",
+            "observed": [
+              "CAXIAS DO SUL"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "fricção": false,
+            "automot": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "https://fraslemobility.com/storage/relatrio-de-sustentabilidade-2021-6eba0b3d.pdf: ValueError",
+          "https://www.fraslemobility.com/storage/rs-2024-frasle-vfinal-2-1-c79c7c68.pdf: ValueError"
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.fraslemobility.com/",
+          "https://www.fraslemobility.com/politica-de-privacidade",
+          "https://www.fraslemobility.com/politicas-de-gestao",
+          "https://brasilapi.com.br/api/cnpj/v1/88610126000129",
+          "https://publica.cnpj.ws/cnpj/88610126000129"
+        ]
+      },
+      {
+        "case": "comércio",
+        "name": "Grupo Mateus",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 0,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "24990777000109",
+            "observed": [
+              "24990777000109"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São Luís",
+            "observed": [
+              "SAO LUIS"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "varejo": false,
+            "supermercad": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "A busca pública não sustentou associação suficiente com um site institucional."
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 2,
+        "captured_sources": [
+          "https://brasilapi.com.br/api/cnpj/v1/24990777000109",
+          "https://api.opencnpj.com.br/cnpj/24990777000109"
+        ]
+      },
+      {
+        "case": "serviços",
+        "name": "Ser Educacional",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 6,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "04986320000113",
+            "observed": [
+              "04986320000113"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Recife",
+            "observed": [
+              "RECIFE"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "ensino": true,
+            "educação": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://ri.sereducacional.com/a-companhia/perfil-corporativo/",
+          "https://ri.sereducacional.com/outras-informacoes/politica-de-privacidade/",
+          "https://ri.sereducacional.com/a-companhia/sustentabilidade/",
+          "https://ri.sereducacional.com/servico-aos-investidores/",
+          "https://ri.sereducacional.com/en/company/overviewownership-breakdownby-laws-policiesminutes-of-meetings/",
+          "https://ri.sereducacional.com/servico-aos-investidores/central-de-downloads/",
+          "https://brasilapi.com.br/api/cnpj/v1/04986320000113",
+          "https://publica.cnpj.ws/cnpj/04986320000113"
+        ]
+      },
+      {
+        "case": "saúde",
+        "name": "Fleury",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 6,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "60840055000131",
+            "observed": [
+              "60840055000131"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São Paulo",
+            "observed": [
+              "SAO PAULO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "diagnóstic": true,
+            "saúde": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://ri.fleury.com.br/quem-somos/",
+          "https://ri.fleury.com.br/esg/",
+          "https://ri.fleury.com.br/servicos-aos-investidores/calendario-de-eventos/",
+          "https://ri.fleury.com.br/servicos-aos-investidores/formulario-cadastral/",
+          "https://ri.fleury.com.br/servicos-aos-investidores/central-de-downloads/",
+          "https://ri.fleury.com.br/sobre-o-grupo-fleury/tbd/",
+          "https://brasilapi.com.br/api/cnpj/v1/60840055000131",
+          "https://publica.cnpj.ws/cnpj/60840055000131"
+        ]
+      },
+      {
+        "case": "construção",
+        "name": "Cyrela Brazil Realty",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 0,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "73178600000118",
+            "observed": [
+              "73178600000118"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São Paulo",
+            "observed": [
+              "SAO PAULO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "empreendimento": false,
+            "imóv": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "A busca pública não sustentou associação suficiente com um site institucional."
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://brasilapi.com.br/api/cnpj/v1/73178600000118",
+          "https://api.opencnpj.com.br/cnpj/73178600000118"
+        ]
+      },
+      {
+        "case": "tecnologia",
+        "name": "Intelbras",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 1,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "82901000000127",
+            "observed": [
+              "82901000000127"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São José",
+            "observed": [
+              "SAO JOSE"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "tecnologia": false,
+            "comunicação": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "https://www.intelbras.com/pt-br/institucional/quem-somos: 403"
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.intelbras.com/pt-br/institucional/quem-somos",
+          "https://brasilapi.com.br/api/cnpj/v1/82901000000127",
+          "https://api.opencnpj.com.br/cnpj/82901000000127"
+        ]
+      },
+      {
+        "case": "agricultura",
+        "name": "Boa Safra Sementes",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 6,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "10807374000177",
+            "observed": [
+              "10807374000177"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Formosa",
+            "observed": [
+              "FORMOSA"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "semente": true,
+            "soja": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.boasafrasementes.com.br/portfolio-sementes/soja/",
+          "https://www.boasafrasementes.com.br/institucional/quem-somos/",
+          "https://www.boasafrasementes.com.br/institucional/esg/",
+          "https://www.boasafrasementes.com.br/politica-de-privacidade/",
+          "https://www.boasafrasementes.com.br/institucional/parceiros/",
+          "https://www.boasafrasementes.com.br/sustentabilidade/",
+          "https://brasilapi.com.br/api/cnpj/v1/10807374000177",
+          "https://api.opencnpj.com.br/cnpj/10807374000177"
+        ]
+      },
+      {
+        "case": "logística",
+        "name": "Rumo",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 1,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "02387241000160",
+            "observed": [
+              "02387241000160"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São Paulo",
+            "observed": [
+              "SAO PAULO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "ferrovi": true,
+            "logística": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://rumolog.gupy.io/",
+          "https://brasilapi.com.br/api/cnpj/v1/02387241000160",
+          "https://api.opencnpj.com.br/cnpj/02387241000160"
+        ]
+      },
+      {
+        "case": "homônimos por nome",
+        "name": "Hospital São Lucas",
+        "coverage": {
+          "providers": 0,
+          "public_pages": 0,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": null,
+            "observed": [],
+            "status": "sem referência"
+          },
+          "municipio": {
+            "expected": null,
+            "observed": [],
+            "status": "sem referência"
+          },
+          "termos": {},
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "A busca pública não sustentou associação suficiente com um site institucional."
+        ],
+        "conflicts": [],
+        "questions": [
+          "identity",
+          "operation"
+        ],
+        "name_candidates": 8,
+        "captured_sources": []
+      },
+      {
+        "case": "filial identificada",
+        "name": "Hospital São Lucas - Ímpar Serviços Hospitalares",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 1,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "60884855001630",
+            "observed": [
+              "60884855001630"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Rio de Janeiro",
+            "observed": [
+              "RIO DE JANEIRO"
+            ],
+            "status": "correto"
+          },
+          "termos": {},
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "A busca pública não sustentou associação suficiente com um site institucional."
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://bvsms.saude.gov.br/bvs/saudelegis/Saes/2024/prt1328_23_01_2024.html",
+          "https://brasilapi.com.br/api/cnpj/v1/60884855001630",
+          "https://api.opencnpj.com.br/cnpj/60884855001630"
+        ]
+      },
+      {
+        "case": "presença digital limitada",
+        "name": "Associação de Produtores do Polo Agro-Florestal Elias Moreira",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 1,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "03988395000170",
+            "observed": [
+              "03988395000170"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Sena Madureira",
+            "observed": [
+              "SENA MADUREIRA"
+            ],
+            "status": "correto"
+          },
+          "termos": {},
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "A busca pública não sustentou associação suficiente com um site institucional."
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.senamadureira.ac.gov.br/publicacoes-transparencia/portaria-n%C2%BA137%2F2026---gestor-e-fiscal-do-contrato-n%C2%BA047%2F2026---chp-n%C2%BA003%2F2026",
+          "https://brasilapi.com.br/api/cnpj/v1/03988395000170",
+          "https://api.opencnpj.com.br/cnpj/03988395000170"
+        ]
+      },
+      {
+        "case": "site indisponível controlado",
+        "name": "Associação de Produtores do Polo Agro-Florestal Elias Moreira",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 1,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "03988395000170",
+            "observed": [
+              "03988395000170"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Sena Madureira",
+            "observed": [
+              "SENA MADUREIRA"
+            ],
+            "status": "correto"
+          },
+          "termos": {},
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "https://fonte-indisponivel.invalid/: gaierror.",
+          "A busca pública não sustentou associação suficiente com um site institucional."
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.senamadureira.ac.gov.br/publicacoes-transparencia/portaria-n%C2%BA137%2F2026---gestor-e-fiscal-do-contrato-n%C2%BA047%2F2026---chp-n%C2%BA003%2F2026",
+          "https://brasilapi.com.br/api/cnpj/v1/03988395000170",
+          "https://api.opencnpj.com.br/cnpj/03988395000170"
+        ]
+      },
+      {
+        "case": "regressão Vent Rio e CNPJ divergente",
+        "name": "Vent Rio Equipamentos",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 2,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "17211893000117",
+            "observed": [
+              "17211893000117"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Rio de Janeiro",
+            "observed": [
+              "RIO DE JANEIRO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "ventila": true,
+            "exaust": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "https://www.ventrio.ind.br/catalogos/ventfog_fixo_catalogo.pdf: o servidor devolveu HTML no endereço do documento público."
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://www.ventrio.ind.br/",
+          "https://brasilapi.com.br/api/cnpj/v1/17211893000117",
+          "https://api.opencnpj.com.br/cnpj/17211893000117"
+        ]
+      },
+      {
+        "case": "regressão Vesper",
+        "name": "Vesper Equipamentos EX",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 2,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "42497263000106",
+            "observed": [
+              "42497263000106"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "Rio de Janeiro",
+            "observed": [
+              "RIO DE JANEIRO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "ventila": true,
+            "exaust": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://vesper.ind.br/",
+          "https://brasilapi.com.br/api/cnpj/v1/42497263000106",
+          "https://api.opencnpj.com.br/cnpj/42497263000106"
+        ]
+      }
+    ]
+  },
+  {
+    "revision": "76978c00b9ee22bf5a2b95fec60afaf6e1a33bc2",
+    "observed_at": "2026-12-02T11:39:05.123824+00:00",
+    "cases": [
+      {
+        "case": "comércio com endereço indicado",
+        "name": "Grupo Mateus",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 6,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "24990777000109",
+            "observed": [
+              "24990777000109"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São Luís",
+            "observed": [
+              "SAO LUIS"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "varejo": false,
+            "supermercad": true
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://ri.grupomateus.com.br/",
+          "https://ri.grupomateus.com.br/o-grupo/historia/",
+          "https://ri.grupomateus.com.br/contatos/",
+          "https://ri.grupomateus.com.br/o-grupo/linha-do-tempo/",
+          "https://ri.grupomateus.com.br/contatos/cadastre-se-no-mailing/",
+          "https://ri.grupomateus.com.br/politica-de-privacidade/",
+          "https://brasilapi.com.br/api/cnpj/v1/24990777000109",
+          "https://publica.cnpj.ws/cnpj/24990777000109"
+        ]
+      },
+      {
+        "case": "construção com endereço indicado",
+        "name": "Cyrela Brazil Realty",
+        "coverage": {
+          "providers": 2,
+          "public_pages": 0,
+          "internal_passages": 0,
+          "confirmed": 0
+        },
+        "assessment": {
+          "cnpj": {
+            "expected": "73178600000118",
+            "observed": [
+              "73178600000118"
+            ],
+            "status": "correto"
+          },
+          "municipio": {
+            "expected": "São Paulo",
+            "observed": [
+              "SAO PAULO"
+            ],
+            "status": "correto"
+          },
+          "termos": {
+            "empreendimento": false,
+            "imóv": false
+          },
+          "claims_sem_sustentacao": 0,
+          "confirmacoes_indevidas": 0
+        },
+        "issues": [
+          "ri.cyrela.com.br: não foi possível verificar as regras de coleta.",
+          "A busca pública não sustentou associação suficiente com um site institucional."
+        ],
+        "conflicts": [],
+        "questions": [
+          "operation"
+        ],
+        "name_candidates": 0,
+        "captured_sources": [
+          "https://brasilapi.com.br/api/cnpj/v1/73178600000118",
+          "https://publica.cnpj.ws/cnpj/73178600000118"
+        ]
+      }
+    ]
+  }
+]

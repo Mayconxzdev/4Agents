@@ -1,0 +1,240 @@
+[
+  {
+    "case": "indústria",
+    "local_scope": true,
+    "lookup": false,
+    "input": {
+      "name": "Tupy",
+      "cnpj": "84683374000149",
+      "city": "Joinville",
+      "uf": "SC",
+      "website": "https://www.tupy.com.br/"
+    },
+    "expected": {
+      "cnpj": "84683374000149",
+      "city": "Joinville",
+      "terms": [
+        "fundição",
+        "usinagem"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://www.tupy.com.br/solucoes/"
+    ]
+  },
+  {
+    "case": "comércio",
+    "local_scope": false,
+    "lookup": true,
+    "input": {
+      "name": "Lojas Renner",
+      "cnpj": "92754738000162",
+      "city": "Porto Alegre",
+      "uf": "RS",
+      "website": ""
+    },
+    "expected": {
+      "cnpj": "92754738000162",
+      "city": "Porto Alegre",
+      "terms": [
+        "moda",
+        "varejo"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://www.lojasrennersa.com.br/nosso-ecossistema/quem-somos/"
+    ]
+  },
+  {
+    "case": "serviços",
+    "local_scope": false,
+    "lookup": false,
+    "input": {
+      "name": "YDUQS Participações",
+      "cnpj": "08807432000110",
+      "city": "Rio de Janeiro",
+      "uf": "RJ",
+      "website": "https://www.yduqs.com.br/"
+    },
+    "expected": {
+      "cnpj": "08807432000110",
+      "city": "Rio de Janeiro",
+      "terms": [
+        "educação",
+        "ensino"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://empresas.trabalhabilidade.yduqs.com.br/"
+    ]
+  },
+  {
+    "case": "saúde",
+    "local_scope": true,
+    "lookup": false,
+    "input": {
+      "name": "Rede D'Or São Luiz",
+      "cnpj": "06047087000139",
+      "city": "São Paulo",
+      "uf": "SP",
+      "website": "https://www.rededorsaoluiz.com.br/"
+    },
+    "expected": {
+      "cnpj": "06047087000139",
+      "city": "São Paulo",
+      "terms": [
+        "hospita",
+        "unidade"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://www.rededorsaoluiz.com.br/unidades/hospital"
+    ]
+  },
+  {
+    "case": "construção",
+    "local_scope": false,
+    "lookup": false,
+    "input": {
+      "name": "Direcional Engenharia",
+      "cnpj": "16614075000100",
+      "city": "Belo Horizonte",
+      "uf": "MG",
+      "website": ""
+    },
+    "expected": {
+      "cnpj": "16614075000100",
+      "city": "Belo Horizonte",
+      "terms": [
+        "empreendimento",
+        "construção"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://www.direcional.com.br/"
+    ]
+  },
+  {
+    "case": "tecnologia",
+    "local_scope": false,
+    "lookup": false,
+    "input": {
+      "name": "Positivo Tecnologia",
+      "cnpj": "81243735000148",
+      "city": "Curitiba",
+      "uf": "PR",
+      "website": ""
+    },
+    "expected": {
+      "cnpj": "81243735000148",
+      "city": "Curitiba",
+      "terms": [
+        "tecnologia",
+        "computador"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://www.positivotecnologia.com.br/institucional/"
+    ]
+  },
+  {
+    "case": "agricultura",
+    "local_scope": false,
+    "lookup": false,
+    "input": {
+      "name": "BrasilAgro",
+      "cnpj": "07628528000159",
+      "city": "São Paulo",
+      "uf": "SP",
+      "website": "https://www.brasil-agro.com/"
+    },
+    "expected": {
+      "cnpj": "07628528000159",
+      "city": "São Paulo",
+      "terms": [
+        "agrícola",
+        "fazenda"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://ri.brasil-agro.com/brasilagro/quem-somos/"
+    ]
+  },
+  {
+    "case": "logística",
+    "local_scope": true,
+    "lookup": false,
+    "input": {
+      "name": "Santos Brasil Participações",
+      "cnpj": "02762121000104",
+      "city": "São Paulo",
+      "uf": "SP",
+      "website": "https://www.santosbrasil.com.br/v2021/logistica"
+    },
+    "expected": {
+      "cnpj": "02762121000104",
+      "city": "São Paulo",
+      "terms": [
+        "logística",
+        "terminal"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://www.santosbrasil.com.br/sustentabilidade/rpt/sobre-nos.html"
+    ]
+  },
+  {
+    "case": "regressão Vesper",
+    "local_scope": true,
+    "lookup": false,
+    "input": {
+      "name": "Vesper Equipamentos EX",
+      "cnpj": "42497263000106",
+      "city": "Rio de Janeiro",
+      "uf": "RJ",
+      "website": "https://vesper.ind.br/"
+    },
+    "expected": {
+      "cnpj": "42497263000106",
+      "city": "Rio de Janeiro",
+      "terms": [
+        "ventila",
+        "exaust"
+      ]
+    },
+    "reference_urls": [
+      "https://apcergroup.com/pt-br/noticias-e-destaques/5297/confianca-que-se-ve-vesper-equipamentos-ex-ltda-%2C-conquista-a-certificacao-iso-9001-2015"
+    ]
+  },
+  {
+    "case": "regressão Vent Rio",
+    "local_scope": true,
+    "lookup": false,
+    "input": {
+      "name": "Vent Rio Equipamentos",
+      "cnpj": "",
+      "city": "Rio de Janeiro",
+      "uf": "RJ",
+      "website": "https://www.ventrio.ind.br/"
+    },
+    "expected": {
+      "cnpj": "",
+      "city": "",
+      "terms": [
+        "ventila",
+        "exaust"
+      ]
+    },
+    "reference_urls": [
+      "https://www.ventrio.ind.br/"
+    ]
+  }
+]

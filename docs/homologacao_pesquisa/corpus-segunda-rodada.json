@@ -1,0 +1,316 @@
+[
+  {
+    "case": "indústria",
+    "local_scope": true,
+    "lookup": false,
+    "input": {
+      "name": "Frasle Mobility",
+      "cnpj": "88610126000129",
+      "city": "Caxias do Sul",
+      "uf": "RS",
+      "website": "https://www.fraslemobility.com/"
+    },
+    "expected": {
+      "cnpj": "88610126000129",
+      "city": "Caxias do Sul",
+      "terms": [
+        "fricção",
+        "automot"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://ri.fraslemobility.com/sobre-a-fras-le/visao-geral/perfil-corporativo-e-historico/"
+    ]
+  },
+  {
+    "case": "comércio",
+    "local_scope": false,
+    "lookup": true,
+    "input": {
+      "name": "Grupo Mateus",
+      "cnpj": "24990777000109",
+      "city": "São Luís",
+      "uf": "MA",
+      "website": ""
+    },
+    "expected": {
+      "cnpj": "24990777000109",
+      "city": "São Luís",
+      "terms": [
+        "varejo",
+        "supermercad"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://sistemas.cvm.gov.br/dados/ofeanal/RJ-2020-03401/20201005_Prospecto%20Preliminar.pdf"
+    ]
+  },
+  {
+    "case": "serviços",
+    "local_scope": false,
+    "lookup": false,
+    "input": {
+      "name": "Ser Educacional",
+      "cnpj": "04986320000113",
+      "city": "Recife",
+      "uf": "PE",
+      "website": "https://ri.sereducacional.com/a-companhia/perfil-corporativo/"
+    },
+    "expected": {
+      "cnpj": "04986320000113",
+      "city": "Recife",
+      "terms": [
+        "ensino",
+        "educação"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://ri.sereducacional.com/a-companhia/estrategia/"
+    ]
+  },
+  {
+    "case": "saúde",
+    "local_scope": true,
+    "lookup": false,
+    "input": {
+      "name": "Fleury",
+      "cnpj": "60840055000131",
+      "city": "São Paulo",
+      "uf": "SP",
+      "website": "https://ri.fleury.com.br/quem-somos/"
+    },
+    "expected": {
+      "cnpj": "60840055000131",
+      "city": "São Paulo",
+      "terms": [
+        "diagnóstic",
+        "saúde"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://ri.fleury.com.br/quem-somos/"
+    ]
+  },
+  {
+    "case": "construção",
+    "local_scope": false,
+    "lookup": false,
+    "input": {
+      "name": "Cyrela Brazil Realty",
+      "cnpj": "73178600000118",
+      "city": "São Paulo",
+      "uf": "SP",
+      "website": ""
+    },
+    "expected": {
+      "cnpj": "73178600000118",
+      "city": "São Paulo",
+      "terms": [
+        "empreendimento",
+        "imóv"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://ri.cyrela.com.br/a-cyrela/sobre-a-cyrela/"
+    ]
+  },
+  {
+    "case": "tecnologia",
+    "local_scope": false,
+    "lookup": false,
+    "input": {
+      "name": "Intelbras",
+      "cnpj": "82901000000127",
+      "city": "São José",
+      "uf": "SC",
+      "website": "https://www.intelbras.com/pt-br/institucional/quem-somos"
+    },
+    "expected": {
+      "cnpj": "82901000000127",
+      "city": "São José",
+      "terms": [
+        "tecnologia",
+        "comunicação"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://www.intelbras.com/pt-br/institucional/nossa-historia"
+    ]
+  },
+  {
+    "case": "agricultura",
+    "local_scope": false,
+    "lookup": false,
+    "input": {
+      "name": "Boa Safra Sementes",
+      "cnpj": "10807374000177",
+      "city": "Formosa",
+      "uf": "GO",
+      "website": "https://www.boasafrasementes.com.br/portfolio-sementes/soja/"
+    },
+    "expected": {
+      "cnpj": "10807374000177",
+      "city": "Formosa",
+      "terms": [
+        "semente",
+        "soja"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://ri.boasafrasementes.com.br/"
+    ]
+  },
+  {
+    "case": "logística",
+    "local_scope": true,
+    "lookup": false,
+    "input": {
+      "name": "Rumo",
+      "cnpj": "02387241000160",
+      "city": "São Paulo",
+      "uf": "SP",
+      "website": ""
+    },
+    "expected": {
+      "cnpj": "02387241000160",
+      "city": "São Paulo",
+      "terms": [
+        "ferrovi",
+        "logística"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://www.rumolog.com/quem-somos/"
+    ]
+  },
+  {
+    "case": "homônimos por nome",
+    "lookup": true,
+    "input": {
+      "name": "Hospital São Lucas",
+      "city": "Rio de Janeiro",
+      "uf": "RJ"
+    },
+    "reference_urls": [
+      "https://bvsms.saude.gov.br/bvs/saudelegis/Saes/2024/prt1328_23_01_2024.html",
+      "https://cnes.datasus.gov.br/"
+    ],
+    "expected": {}
+  },
+  {
+    "case": "filial identificada",
+    "local_scope": true,
+    "input": {
+      "name": "Hospital São Lucas - Ímpar Serviços Hospitalares",
+      "cnpj": "60884855001630",
+      "city": "Rio de Janeiro",
+      "uf": "RJ",
+      "public_urls": [
+        "https://bvsms.saude.gov.br/bvs/saudelegis/Saes/2024/prt1328_23_01_2024.html"
+      ]
+    },
+    "expected": {
+      "cnpj": "60884855001630",
+      "city": "Rio de Janeiro"
+    },
+    "reference_urls": [
+      "https://bvsms.saude.gov.br/bvs/saudelegis/Saes/2024/prt1328_23_01_2024.html"
+    ]
+  },
+  {
+    "case": "presença digital limitada",
+    "input": {
+      "name": "Associação de Produtores do Polo Agro-Florestal Elias Moreira",
+      "cnpj": "03988395000170",
+      "city": "Sena Madureira",
+      "uf": "AC",
+      "public_urls": [
+        "https://www.senamadureira.ac.gov.br/publicacoes-transparencia/portaria-n%C2%BA137%2F2026---gestor-e-fiscal-do-contrato-n%C2%BA047%2F2026---chp-n%C2%BA003%2F2026"
+      ]
+    },
+    "expected": {
+      "cnpj": "03988395000170",
+      "city": "Sena Madureira"
+    },
+    "reference_urls": [
+      "https://www.senamadureira.ac.gov.br/publicacoes-transparencia/portaria-n%C2%BA137%2F2026---gestor-e-fiscal-do-contrato-n%C2%BA047%2F2026---chp-n%C2%BA003%2F2026"
+    ]
+  },
+  {
+    "case": "site indisponível controlado",
+    "input": {
+      "name": "Associação de Produtores do Polo Agro-Florestal Elias Moreira",
+      "cnpj": "03988395000170",
+      "city": "Sena Madureira",
+      "uf": "AC",
+      "website": "https://fonte-indisponivel.invalid/",
+      "public_urls": [
+        "https://www.senamadureira.ac.gov.br/publicacoes-transparencia/portaria-n%C2%BA137%2F2026---gestor-e-fiscal-do-contrato-n%C2%BA047%2F2026---chp-n%C2%BA003%2F2026"
+      ]
+    },
+    "expected": {
+      "cnpj": "03988395000170",
+      "city": "Sena Madureira"
+    },
+    "reference_urls": [
+      "https://www.senamadureira.ac.gov.br/publicacoes-transparencia/portaria-n%C2%BA137%2F2026---gestor-e-fiscal-do-contrato-n%C2%BA047%2F2026---chp-n%C2%BA003%2F2026"
+    ]
+  },
+  {
+    "case": "regressão Vent Rio e CNPJ divergente",
+    "local_scope": true,
+    "input": {
+      "name": "Vent Rio Equipamentos",
+      "cnpj": "17211893000117",
+      "city": "Rio de Janeiro",
+      "uf": "RJ",
+      "website": "https://www.ventrio.ind.br/",
+      "public_urls": [
+        "https://www.ventrio.ind.br/catalogos/ventfog_fixo_catalogo.pdf"
+      ]
+    },
+    "expected": {
+      "cnpj": "17211893000117",
+      "city": "Rio de Janeiro",
+      "terms": [
+        "ventila",
+        "exaust"
+      ]
+    },
+    "reference_urls": [
+      "https://www.ventrio.ind.br/catalogos/ventfog_fixo_catalogo.pdf",
+      "https://www.gov.br/defesa/pt-br/assuntos/industria-de-defesa/arquivos/catalogos-de-produtos-da-base-de-defesa/catalogo_portugues___maio_26.pdf",
+      "https://cnpj.biz/17211893000117"
+    ]
+  },
+  {
+    "case": "regressão Vesper",
+    "local_scope": true,
+    "input": {
+      "name": "Vesper Equipamentos EX",
+      "cnpj": "42497263000106",
+      "city": "Rio de Janeiro",
+      "uf": "RJ",
+      "website": "https://vesper.ind.br/"
+    },
+    "expected": {
+      "cnpj": "42497263000106",
+      "city": "Rio de Janeiro",
+      "terms": [
+        "ventila",
+        "exaust"
+      ]
+    },
+    "reference_urls": [
+      "https://apcergroup.com/pt-br/noticias-e-destaques/5297/confianca-que-se-ve-vesper-equipamentos-ex-ltda-%2C-conquista-a-certificacao-iso-9001-2015"
+    ]
+  }
+]

@@ -18,6 +18,8 @@ Cadastre a empresa, escolha os anexos que você pode usar e descreva as entregas
 
 Use **Unidades** para cadastrar estabelecimentos e unidades e **Memória** para guardar o que já foi apurado sobre o escopo selecionado. No histórico do trabalho, abra **Evidências da etapa** para consultar as origens. Após uma troca de revisão, **Atualizar etapas afetadas** reaproveita os resultados que continuam válidos. [Memória empresarial e recuperação](docs/MEMORIA_E_EVIDENCIAS_SGI.md)
 
+Abra **Perfil empresarial** na visão geral para pesquisar pelo nome ou pelo cadastro da empresa ativa. O perfil distingue dados cadastrais, declarações institucionais, evidências documentais e decisões profissionais. Para incluir documentos internos, selecione-os no trabalho antes de pedir o perfil. [Pesquisa empresarial e homologação](docs/PESQUISA_EMPRESARIAL_SGI.md)
+
 Em **Novo trabalho**, escolha o modo antes de anexar documentos. **Local, sem IA generativa** é o padrão e pode ler digitalizações com OCR local. **Offline, sem IA nem OCR** usa texto digital e planilhas, sem consultar fontes públicas para o trabalho. Os modos com IA aparecem quando há modelo disponível. O modo externo exige confirmação de envio por trabalho.
 
 Para compor um curso sem IA, anexe um plano didático autorizado no formato do [modelo editável](docs/MODELO_PLANO_DIDATICO_SGI.txt), disponível também na pasta `Modelos` da instalação. O Portal reúne o conteúdo, as atividades, o gabarito e os tempos fornecidos. A avaliação da profundidade e a duração real são decisões de revisão.

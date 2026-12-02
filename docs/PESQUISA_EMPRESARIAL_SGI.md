@@ -29,3 +29,37 @@ O cadastro anterior já validava os dígitos do CNPJ, mas a busca por nome parav
 - O planejador pode executar a capacidade pública por nome, CNPJ ou endereço indicado. O caminho local usa anexos e decisões autorizadas. Um diagnóstico posterior pode reutilizar observações públicas de um perfil vigente no mesmo escopo. O grafo registra a dependência para que a alteração da origem invalide o resultado correspondente.
 
 `PORTAL_SGI_BRAVE_SEARCH_KEY` e `PORTAL_SGI_SEARXNG_URL` configuram conectores opcionais. O nome e a identificação pública são os únicos insumos empresariais enviados aos conectores de descoberta. A pesquisa continua sujeita à disponibilidade e às regras das fontes consultadas.
+
+## Homologação de 2 de dezembro de 2026
+
+Foram escolhidos dois lotes independentes após o congelamento do código, cada um com oito empresas inéditas de segmentos diferentes. A primeira seleção foi feita após `ae99ab0`. A segunda veio após `76978c0`. A entrega `8741445` repetiu o segundo lote após um ajuste geral para rejeitar HTML entregue no endereço de um arquivo. Os casos identificam a revisão que os executou. A rotina usou bases temporárias e a fila real, com acesso às fontes pela rede e sem IA generativa. [Primeiro corpus](homologacao_pesquisa/corpus-primeira-rodada.json) · [Segundo corpus](homologacao_pesquisa/corpus-segunda-rodada.json) · [Resultados resumidos](homologacao_pesquisa/resultados-resumidos.json)
+
+A revisão `d8fc2e6` corrigiu o envio da autorização de descoberta na janela **Novo trabalho**. O código de pesquisa medido no corpus permaneceu igual ao de `8741445`.
+
+| Setor e empresa inédita da entrega | CNPJ e município | Páginas públicas | Termos temáticos encontrados |
+| --- | --- | ---: | ---: |
+| Indústria · Frasle Mobility | Coincidiram | 3 | 0/2 |
+| Comércio · Grupo Mateus | Coincidiram | 0 | 0/2 |
+| Serviços · Ser Educacional | Coincidiram | 6 | 2/2 |
+| Saúde · Fleury | Coincidiram | 6 | 2/2 |
+| Construção · Cyrela Brazil Realty | Coincidiram | 0 | 0/2 |
+| Tecnologia · Intelbras | Coincidiram | 1 | 0/2 |
+| Agricultura · Boa Safra Sementes | Coincidiram | 6 | 2/2 |
+| Logística · Rumo | Coincidiram | 1 | 2/2 |
+
+O CNPJ e o município foram comparados com o cadastro público da CVM, usando registros de companhia de capital aberto. Os termos da última coluna foram definidos a partir dos perfis institucionais antes da execução. Eles medem cobertura dos trechos recuperados. A contagem depende das expressões selecionadas e não mede a veracidade de toda a publicação. No primeiro lote, os oito CNPJs coincidiram. O cadastro da CVM apontou Joinville para Tupy, enquanto as duas réplicas consultadas devolveram São Paulo. A diferença entre fontes ficou registrada para conferência. [Cadastro da CVM](https://dados.cvm.gov.br/dataset/cia_aberta-cad)
+
+- **Homônimos e filial.** A busca por Hospital São Lucas devolveu oito candidatos, com três CNPJs de estabelecimento da mesma raiz no Rio de Janeiro. A pesquisa sem CNPJ ficou inconclusiva e pediu confirmação da identidade. A consulta seguinte pelo CNPJ `60.884.855/0016-30` recuperou a filial do Rio e coletou o registro público autorizado. [Publicação do Ministério da Saúde](https://bvsms.saude.gov.br/bvs/saudelegis/Saes/2024/prt1328_23_01_2024.html)
+- **Presença digital limitada e indisponibilidade.** Para a associação de produtores de Sena Madureira, o Portal preservou os cadastros e coletou a portaria municipal autorizada. Com um domínio propositalmente indisponível, a mesma pesquisa obteve essa fonte alternativa e registrou a falha do endereço. [Publicação municipal](https://www.senamadureira.ac.gov.br/publicacoes-transparencia/portaria-n%C2%BA137%2F2026---gestor-e-fiscal-do-contrato-n%C2%BA047%2F2026---chp-n%C2%BA003%2F2026)
+- **Regressões e contradição.** Vesper e Vent Rio tiveram cadastro e trechos institucionais recuperados. O catálogo histórico da Vent Rio indexado na internet apresenta um CNPJ diferente do selecionado. Na consulta direta, o endereço devolveu HTML, que a entrega recusou como documento. O cenário de um catálogo que efetivamente contém outro CNPJ foi reproduzido com controle de conteúdo e verificou o isolamento de suas afirmações. [Catálogo histórico indexado](https://www.ventrio.ind.br/catalogos/ventfog_fixo_catalogo.pdf#page=1)
+- **Recuperação com endereço indicado.** O Grupo Mateus ganhou seis páginas ao indicar o endereço institucional. A tentativa no RI da Cyrela continuou sem páginas porque não foi possível verificar as regras de coleta. A página institucional pretendida da Intelbras retornou HTTP 403. [Entradas da rodada adicional](homologacao_pesquisa/corpus-enderecos-indicados.json)
+
+Na repetição da entrega, nenhuma afirmação factual emitida no corpus ficou sem referência e nenhuma foi promovida à situação de confirmação profissional. As fontes citadas continuam sendo declarações ou registros com seu próprio escopo. A cobertura depende da presença digital, das regras de acesso e da possibilidade de associar a fonte ao cadastro.
+
+A suíte completa passou em 215 testes, com dois avisos de depreciação preexistentes. O conjunto focado com Qt nativo no Windows passou em 42 testes. A automação abriu o perfil a partir de uma empresa cadastrada apenas com nome e passou pelo envio de trabalhos e pela retomada com revisão documental. Foram usados controles para falha de rede, cache anterior, contradições, mensagens cadastrais inválidas e páginas dinâmicas sem HTML útil.
+
+O executável Windows de `d8fc2e6` abriu uma base isolada no esquema 5 e saiu com código 0 no teste de abertura. Os módulos de pesquisa, cadastro, serviço e interface do pacote foram conferidos contra o código-fonte. SHA-256 do executável verificado `250ed31713d017f7dee267ebbdfe8f4047ac6b9f3d2d6aa957bdeef2226248ef`.
+
+```powershell
+python scripts/homologar_pesquisa_empresarial.py --corpus docs/homologacao_pesquisa/corpus-segunda-rodada.json --output ENTREGA/Homologacao-Pesquisa-SGI/resultado-local.json
+```

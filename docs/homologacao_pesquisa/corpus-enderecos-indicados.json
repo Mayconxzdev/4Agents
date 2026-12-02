@@ -1,0 +1,50 @@
+[
+  {
+    "case": "comércio com endereço indicado",
+    "local_scope": false,
+    "lookup": false,
+    "input": {
+      "name": "Grupo Mateus",
+      "cnpj": "24990777000109",
+      "city": "São Luís",
+      "uf": "MA",
+      "website": "https://ri.grupomateus.com.br/"
+    },
+    "expected": {
+      "cnpj": "24990777000109",
+      "city": "São Luís",
+      "terms": [
+        "varejo",
+        "supermercad"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://sistemas.cvm.gov.br/dados/ofeanal/RJ-2020-03401/20201005_Prospecto%20Preliminar.pdf"
+    ]
+  },
+  {
+    "case": "construção com endereço indicado",
+    "local_scope": false,
+    "lookup": false,
+    "input": {
+      "name": "Cyrela Brazil Realty",
+      "cnpj": "73178600000118",
+      "city": "São Paulo",
+      "uf": "SP",
+      "website": "https://ri.cyrela.com.br/a-cyrela/sobre-a-cyrela/"
+    },
+    "expected": {
+      "cnpj": "73178600000118",
+      "city": "São Paulo",
+      "terms": [
+        "empreendimento",
+        "imóv"
+      ]
+    },
+    "reference_urls": [
+      "https://dados.cvm.gov.br/dataset/cia_aberta-cad",
+      "https://ri.cyrela.com.br/a-cyrela/sobre-a-cyrela/"
+    ]
+  }
+]
