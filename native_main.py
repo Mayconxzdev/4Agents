@@ -613,7 +613,6 @@ class Window(QMainWindow):
                 except RuntimeError:pass
             self.status.setText('Nova revisão importada com sucesso.')
         profile=self.execution_profile.currentData()
-        discover_company=self.company_research.isEnabled() and self.company_research.isChecked()
         scope=self.scope_id
         self.async_run(lambda:self.s.replace_document(cid,did,path,execution_profile=profile,scope_id=scope),done,'Importando nova revisão...')
     def delete_selected_doc(self):
@@ -702,6 +701,7 @@ class Window(QMainWindow):
     def submit(self):
         cid=self.cid;obj=self.objective;prompt=self.prompt.toPlainText();ids=self.selected_docs();metric=dict(self.metric_config);form=obj=='dados' and self.form.isChecked();proc=obj in ('qualidade','dados') and self.procedure.isChecked();research=self.research.isChecked();facts=dict(self.facts);website=self.website.text().strip();auto=self.auto_plan.isChecked();cloud=self.cloud.isChecked()
         profile=self.execution_profile.currentData()
+        discover_company=self.company_research.isEnabled() and self.company_research.isChecked()
         inputs=self.structured_inputs
         scope=self.scope_id
         self.submit_button.setEnabled(False)
