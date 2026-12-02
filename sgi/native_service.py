@@ -302,15 +302,94 @@ class Service(MemoryService):
                 if existing:
                     target.unlink(missing_ok=True)
                     return existing.id
-                d=Document(company_id=cid,scope_id=scope_id,title=path.name[:200],filename=path.name[:255],storage_name=stored,mime=mimetypes.guess_type(path.name)[0] or 'application/octet-stream',sha256=digest,size_bytes=len(raw),confidentiality='local',extracted_text='\n'.join(p['body'] for p in passages)[:200000],extraction_status='extraído' if report['status']=='indexado' else 'parcial: indexação ampliada')
+                extracted_text='\n'.join(p['body'] for p in passages)[:200000]
+                from .data_intelligence import classify_document
+                cls_info = classify_document(path.name, extracted_text)
+                d=Document(company_id=cid,scope_id=scope_id,title=path.name[:200],filename=path.name[:255],storage_name=stored,mime=mimetypes.guess_type(path.name)[0] or 'application/octet-stream',sha256=digest,size_bytes=len(raw),category=cls_info['category'],confidentiality='local',extracted_text=extracted_text,extraction_status='extraído' if report['status']=='indexado' else 'parcial: indexação ampliada')
                 d.id=next_document_id(db)
                 db.add(d);db.flush();d.series_id=d.id
                 for p in passages:db.add(DocumentPassage(company_id=cid,document_id=d.id,**p))
                 db.add(IndexRun(company_id=cid,document_id=d.id,report=report))
                 document_node(db, d)
-                event(db,cid,scope_id,'importar','documento',d.id)
+                event(db,cid,scope_id,'importar','documento',d.id,cls_info['label'])
                 db.commit();return d.id
         except Exception:target.unlink(missing_ok=True);raise
+
+    def import_files(self, cid, paths, *, execution_profile=None, scope_id=None):
+        """Batch import multiple documents, returning imported IDs, duplicates and errors."""
+        imported = []
+        duplicates = []
+        errors = []
+        with self.factory() as db:
+            existing_hashes = {
+                d.sha256: d.id
+                for d in db.scalars(
+                    select(Document).where(Document.company_id == cid, Document.scope_id == scope_id, Document.is_current.is_(True))
+                )
+            }
+        for raw_path in paths:
+            p = Path(raw_path)
+            try:
+                digest = sha256(p.read_bytes()).hexdigest() if p.is_file() else ''
+                did = self.import_file(cid, str(p), execution_profile=execution_profile, scope_id=scope_id)
+                if digest and digest in existing_hashes and existing_hashes[digest] == did:
+                    duplicates.append({'path': str(p), 'document_id': did, 'filename': p.name})
+                else:
+                    if digest:
+                        existing_hashes[digest] = did
+                    imported.append({'path': str(p), 'document_id': did, 'filename': p.name})
+            except Exception as exc:
+                errors.append({'path': str(p), 'filename': p.name, 'error': str(exc)})
+        return {'imported': imported, 'duplicates': duplicates, 'errors': errors}
+
+    def search_documents(self, cid, query, *, scope_id=None, limit=25, use_semantic=True):
+        from .data_intelligence import hybrid_search_documents
+        from .adaptive_ai import embedding_model
+        sem = embedding_model(self.folder) if use_semantic else None
+        with self.factory() as db:
+            require_scope(db, cid, scope_id)
+            return hybrid_search_documents(db, cid, query, scope_id=scope_id, limit=limit, semantic_model=sem)
+
+    def compare_company_documents(self, cid, doc_a_id, doc_b_id, *, scope_id=None):
+        from .data_intelligence import compare_documents
+        with self.factory() as db:
+            require_scope(db, cid, scope_id)
+            da = db.get(Document, doc_a_id)
+            db_ = db.get(Document, doc_b_id)
+            if not same_scope(da, cid, scope_id) or not same_scope(db_, cid, scope_id):
+                raise ValueError('Documento não encontrado no escopo selecionado.')
+            la = [p.body for p in db.scalars(select(DocumentPassage).where(DocumentPassage.document_id == da.id).order_by(DocumentPassage.position, DocumentPassage.id))] or None
+            lb = [p.body for p in db.scalars(select(DocumentPassage).where(DocumentPassage.document_id == db_.id).order_by(DocumentPassage.position, DocumentPassage.id))] or None
+            return compare_documents(da, db_, la, lb)
+
+    def find_company_duplicates(self, cid, *, scope_id=None):
+        from .data_intelligence import find_document_duplicates
+        with self.factory() as db:
+            require_scope(db, cid, scope_id)
+            docs = list(db.scalars(
+                select(Document).where(Document.company_id == cid, Document.scope_id == scope_id, Document.is_current.is_(True))
+            ))
+            return find_document_duplicates(docs)
+
+    def fill_docx_template(self, cid, template_path, output_path, *, extra_values=None, scope_id=None):
+        from .data_intelligence import autofill_docx_template
+        tpl_bytes = Path(template_path).read_bytes()
+        with self.factory() as db:
+            require_scope(db, cid, scope_id)
+            comp = db.get(Company, cid)
+            if not comp:
+                raise ValueError('Empresa inexistente')
+            ctx = dict(extra_values or {})
+            for entry in verified_context(db, cid, scope_id, ''):
+                val = entry.get('value')
+                if isinstance(val, dict):
+                    for k, v in val.items():
+                        ctx.setdefault(str(k), str(v))
+                elif val is not None:
+                    ctx.setdefault(entry['title'], str(val))
+            out_bytes, report = autofill_docx_template(tpl_bytes, ctx, company=comp)
+            Path(output_path).write_bytes(out_bytes)
+            return report
     def sheet_profile(self,cid,did,sheet='',*,scope_id=None):
         with self.factory() as db:
             d=resolve_docs(db,cid,[did],self.folder,scope_id=scope_id)[0]

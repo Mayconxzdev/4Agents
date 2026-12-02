@@ -569,13 +569,32 @@ def export_desktop(db, job, company):
                 from . import sst_exports as sexp
                 z.writestr(prefix + "/investigacao-incidente-sst.docx", sexp.incidente_sst_docx(data, company_name=company.name, doc_code=f"SGI-INC-{job.id:03d}"))
             if r["tool"] == "indicadores":
+                from . import data_exports as dexp, data_visuals as dvis
                 rows = [[x["period"], x["value"], x["rows"], x.get("numerator"), x.get("denominator")] for x in data["measurements"]]
                 z.writestr(
                     prefix + "/indicadores.xlsx",
                     sheet_file("Indicadores", ["Período", "Valor", "Registros", "Numerador", "Denominador"], rows, True),
                 )
                 z.writestr(prefix + "/painel-bi.xlsx", bi_dashboard_xlsx(r, company_name=company.name))
+                dash_png = dvis.render_bi_dashboard_png(
+                    data.get("measurements") or [],
+                    title=(data.get("mapping") or {}).get("name") or "Indicador",
+                    company_name=company.name,
+                    unit=(data.get("mapping") or {}).get("unit", ""),
+                    target=data.get("target"),
+                )
+                z.writestr(prefix + "/dashboard-bi.png", dash_png)
+                z.writestr(
+                    prefix + "/relatorio-bi.docx",
+                    dexp.bi_report_docx(
+                        _normalize_bi_series(r),
+                        company_name=company.name,
+                        dashboard_pngs=[("Evolução do Indicador", dash_png)],
+                        doc_code=f"SGI-IND-{job.id:03d}",
+                    ),
+                )
             if r["tool"] == "bi_auto":
+                from . import data_exports as dexp, data_visuals as dvis
                 rows = [
                     [a["filename"], a["sheet"], a["column"], a["operation"], m["period"], m["value"], m["rows"], a["sha256"]]
                     for a in data["series"]
@@ -591,6 +610,47 @@ def export_desktop(db, job, company):
                         sheet_file("Série", ["Período", "Valor", "Registros"], [[m["period"], m["value"], m["rows"]] for m in a["measurements"]], True),
                     )
                 z.writestr(prefix + "/painel-bi.xlsx", bi_dashboard_xlsx(r, company_name=company.name))
+                pngs = []
+                for idx_s, a in enumerate(data.get("series", [])[:4], 1):
+                    png = dvis.render_bi_dashboard_png(
+                        a.get("measurements") or [],
+                        title=f"{a.get('column', 'Série')} ({a.get('operation', '')})",
+                        company_name=company.name,
+                    )
+                    if idx_s == 1:
+                        z.writestr(prefix + "/dashboard-bi.png", png)
+                    pngs.append((f"{a.get('filename', '')} — {a.get('column', '')}", png))
+                if pngs:
+                    z.writestr(
+                        prefix + "/relatorio-bi.docx",
+                        dexp.bi_report_docx(
+                            _normalize_bi_series(r),
+                            company_name=company.name,
+                            dashboard_pngs=pngs,
+                            doc_code=f"SGI-BI-{job.id:03d}",
+                        ),
+                    )
+            if r["tool"] == "cruzamento_dados":
+                from . import data_exports as dexp, data_visuals as dvis
+                dash_png = dvis.render_bi_dashboard_png(
+                    data.get("measurements") or [],
+                    title=f"Cruzamento ({data.get('operation', '')})",
+                    company_name=company.name,
+                    unit=data.get("unit", ""),
+                )
+                qual_png = dvis.render_data_quality_png(data.get("datasets_quality") or [], company_name=company.name)
+                z.writestr(prefix + "/cruzamento-dados.xlsx", dexp.cruzamento_dados_xlsx(data, company_name=company.name))
+                z.writestr(prefix + "/dashboard-cruzamento.png", dash_png)
+                z.writestr(prefix + "/qualidade-dados.png", qual_png)
+                z.writestr(prefix + "/relatorio-cruzamento.docx", dexp.cruzamento_dados_docx(data, company_name=company.name, dashboard_png=dash_png, quality_png=qual_png, doc_code=f"SGI-CRZ-{job.id:03d}"))
+            if r["tool"] == "consulta_documental":
+                from . import data_exports as dexp
+                z.writestr(prefix + "/consulta-documental.xlsx", dexp.consulta_documental_xlsx(data, company_name=company.name))
+                z.writestr(prefix + "/consulta-documental.docx", dexp.consulta_documental_docx(data, company_name=company.name, doc_code=f"SGI-DOC-{job.id:03d}"))
+            if r["tool"] == "preencher_modelo":
+                from . import data_exports as dexp
+                for fname, raw_docx in dexp.filled_templates_entries(data):
+                    z.writestr(prefix + "/" + fname, raw_docx)
             if r["tool"] == "nc_5w2h":
                 z.writestr(prefix + "/plano-5w2h.xlsx", plan_5w2h_xlsx(data, company_name=company.name))
             if r["tool"] == "formulario":

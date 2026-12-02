@@ -1,10 +1,19 @@
 """Review operations for the native desktop. Explicit user decisions, versioned evidence."""
 from sqlalchemy import select
-from .models import Company,AuthorizedCriterion,CriterionAssessment,AuditPlan,AuditCheck,Document,Event,ConsultationJob,FormTemplate,FormSubmission,Finding,CorrectiveAction
-from .job_runner import lock,find_scoped
-from .enterprise_memory import connect, document_node, event, owned_node, put, same_scope
+from .models import (
+    Company, AuthorizedCriterion, CriterionAssessment, AuditPlan, AuditCheck,
+    Document, Event, ConsultationJob, FormTemplate, FormSubmission, Finding,
+    CorrectiveAction, Indicator, Measurement, KnowledgeNode,
+)
+from .job_runner import lock, find_scoped
+from .enterprise_memory import connect, document_node, event, owned_node, put, same_scope, scope_nodes
 from .consultation import materialize_draft
-from .form_engine import validate_response
+from .form_engine import (
+    validate_response,
+    aggregate_submissions_to_measurements,
+    import_submissions_from_file,
+    export_submissions,
+)
 
 def criteria(service,cid):
     with service.factory() as db:
@@ -83,10 +92,218 @@ def submit_form(service,cid,fid,raw,*,scope_id=None):
         from .enterprise_memory import scope_nodes
         from .models import KnowledgeNode
         template=db.scalar(scope_nodes(cid,scope_id).where(KnowledgeNode.identity==f'incorporated:formulario:{f.id}'))
+        template = db.scalar(scope_nodes(cid, scope_id).where(KnowledgeNode.identity == f'incorporated:formulario:{f.id}'))
         if template:
-            if template.stale:raise ValueError('O formulário depende de uma revisão desatualizada.')
-            connect(db,entry,template,'derived')
-        event(db,cid,scope_id,'preencher','formulario',f.id);db.commit()
+            if template.stale:
+                raise ValueError('O formulário depende de uma revisão desatualizada.')
+            connect(db, entry, template, 'derived')
+        _sync_form_indicator(db, cid, f, scope_id=scope_id)
+        event(db, cid, scope_id, 'preencher', 'formulario', f.id)
+        db.commit()
+
+
+def _sync_form_indicator(db, cid: int, form_template: FormTemplate, *, scope_id=None) -> int | None:
+    """Recalculate linked Indicator + Measurement rows whenever submissions or bindings change."""
+    schema = form_template.schema if isinstance(form_template.schema, dict) else {}
+    binding = schema.get('indicator_binding')
+    if not isinstance(binding, dict) or not binding.get('indicator_name'):
+        return None
+    submissions = list(db.scalars(
+        select(FormSubmission)
+        .where(FormSubmission.company_id == cid, FormSubmission.scope_id == scope_id, FormSubmission.form_id == form_template.id)
+        .order_by(FormSubmission.id)
+    ))
+    ind_name = str(binding['indicator_name'])[:150]
+    ind_unit = str(binding.get('unit') or ('%' if binding.get('operation') == 'percentual' else 'unidade'))[:40]
+    ind_target = binding.get('target')
+    formula_note = (
+        f"Alimentado pelo formulário #{form_template.id} ({form_template.title}) | "
+        f"op={binding.get('operation', 'média')} | campo={binding.get('value_field', '')}"
+    )
+    ind = db.scalar(
+        select(Indicator).where(
+            Indicator.company_id == cid,
+            Indicator.scope_id == scope_id,
+            Indicator.formula_note.like(f'Alimentado pelo formulário #{form_template.id} (%'),
+        )
+    )
+    if ind is None:
+        ind = Indicator(
+            company_id=cid,
+            scope_id=scope_id,
+            name=ind_name,
+            unit=ind_unit,
+            target=float(ind_target) if ind_target is not None else None,
+            formula_note=formula_note,
+        )
+        db.add(ind)
+        db.flush()
+    else:
+        ind.name = ind_name
+        ind.unit = ind_unit
+        ind.target = float(ind_target) if ind_target is not None else None
+        ind.formula_note = formula_note
+
+    measurements = aggregate_submissions_to_measurements(schema, submissions, binding)
+    existing_by_period = {
+        m.period: m
+        for m in db.scalars(select(Measurement).where(Measurement.indicator_id == ind.id))
+    }
+    seen_periods = set()
+    for m in measurements:
+        per = m['period']
+        seen_periods.add(per)
+        sub_ids = ','.join(f'#{x}' for x in (m.get('submission_ids') or [])[:10])
+        src_txt = f"Formulário #{form_template.id}; {m['rows']} registro(s) ({sub_ids})"[:180]
+        if per in existing_by_period:
+            existing_by_period[per].value = m['value']
+            existing_by_period[per].source = src_txt
+        else:
+            db.add(Measurement(
+                company_id=cid,
+                scope_id=scope_id,
+                indicator_id=ind.id,
+                period=per,
+                value=m['value'],
+                source=src_txt,
+            ))
+    for old_per, old_row in existing_by_period.items():
+        if old_per not in seen_periods:
+            db.delete(old_row)
+
+    node = put(
+        db, cid, scope_id,
+        f'form_indicator:{ind.id}',
+        'indicador',
+        ind.name,
+        {'indicator_id': ind.id, 'form_id': form_template.id, 'measurements': measurements},
+        {'origin': 'interna', 'form_id': form_template.id},
+        'verificado',
+    )
+    tpl_node = db.scalar(scope_nodes(cid, scope_id).where(KnowledgeNode.identity == f'incorporated:formulario:{form_template.id}'))
+    if tpl_node:
+        connect(db, node, tpl_node, 'derived')
+    return ind.id
+
+
+def bind_form_indicator(service, cid, fid, binding: dict, *, scope_id=None) -> int | None:
+    if not isinstance(binding, dict) or not str(binding.get('indicator_name') or '').strip():
+        raise ValueError('Informe o nome do indicador para vincular ao formulário.')
+    with service.factory() as db:
+        lock(db)
+        f = db.get(FormTemplate, fid)
+        if not same_scope(f, cid, scope_id):
+            raise ValueError('Formulário fora do escopo.')
+        schema = dict(f.schema or {})
+        clean_binding = {
+            'indicator_name': str(binding['indicator_name']).strip()[:150],
+            'unit': str(binding.get('unit') or 'unidade').strip()[:40],
+            'period_field': str(binding.get('period_field') or '').strip(),
+            'value_field': str(binding.get('value_field') or '').strip(),
+            'denominator_field': str(binding.get('denominator_field') or '').strip(),
+            'operation': str(binding.get('operation') or 'média').strip().lower(),
+            'target': float(binding['target']) if binding.get('target') not in (None, '') else None,
+            'higher_is_better': bool(binding.get('higher_is_better', True)),
+        }
+        schema['indicator_binding'] = clean_binding
+        f.schema = schema
+        ind_id = _sync_form_indicator(db, cid, f, scope_id=scope_id)
+        event(db, cid, scope_id, 'vincular_indicador', 'formulario', f.id, clean_binding['indicator_name'])
+        db.commit()
+        return ind_id
+
+
+def export_form_submissions_file(service, cid, fid, fmt='xlsx', *, scope_id=None) -> tuple[bytes, str]:
+    with service.factory() as db:
+        f = db.get(FormTemplate, fid)
+        if not same_scope(f, cid, scope_id):
+            raise ValueError('Formulário fora do escopo.')
+        subs = list(db.scalars(
+            select(FormSubmission)
+            .where(FormSubmission.company_id == cid, FormSubmission.scope_id == scope_id, FormSubmission.form_id == fid)
+            .order_by(FormSubmission.id)
+        ))
+        return export_submissions(f.schema, subs, fmt=fmt, title=f.title)
+
+
+def import_form_submissions(service, cid, fid, file_path: str, *, scope_id=None) -> dict:
+    from pathlib import Path
+    p = Path(file_path)
+    if not p.is_file():
+        raise ValueError('Arquivo de submissões não encontrado.')
+    raw = p.read_bytes()
+    with service.factory() as db:
+        lock(db)
+        f = db.get(FormTemplate, fid)
+        if not same_scope(f, cid, scope_id):
+            raise ValueError('Formulário fora do escopo.')
+
+        def resolve(did):
+            d = db.get(Document, did)
+            if not same_scope(d, cid, scope_id) or not d.is_current:
+                raise ValueError('Evidência fora do escopo vigente.')
+            return did
+
+        payloads, errors = import_submissions_from_file(f.schema, raw, p.name, resolve_document=resolve)
+        existing_sigs = {
+            tuple(sorted((s.payload or {}).items()))
+            for s in db.scalars(
+                select(FormSubmission).where(
+                    FormSubmission.company_id == cid, FormSubmission.scope_id == scope_id, FormSubmission.form_id == fid
+                )
+            )
+        }
+        inserted = 0
+        duplicates = 0
+        tpl_node = db.scalar(scope_nodes(cid, scope_id).where(KnowledgeNode.identity == f'incorporated:formulario:{f.id}'))
+        for payload in payloads:
+            sig = tuple(sorted(payload.items()))
+            if sig in existing_sigs:
+                duplicates += 1
+                continue
+            existing_sigs.add(sig)
+            sub = FormSubmission(company_id=cid, scope_id=scope_id, form_id=f.id, payload=payload)
+            db.add(sub)
+            db.flush()
+            entry = put(
+                db, cid, scope_id, f'form_submission:{sub.id}', 'registro', f.title,
+                {'submission_id': sub.id, 'form_id': f.id}, {'origin': 'reimportacao'}, 'declaração',
+            )
+            if tpl_node:
+                connect(db, entry, tpl_node, 'derived')
+            inserted += 1
+
+        ind_id = _sync_form_indicator(db, cid, f, scope_id=scope_id)
+        event(db, cid, scope_id, 'reimportar', 'formulario', f.id, f'{inserted} inserido(s), {duplicates} duplicado(s)')
+        db.commit()
+        return {'inserted': inserted, 'duplicates': duplicates, 'errors': errors, 'indicator_id': ind_id}
+
+
+def indicators(service, cid, *, scope_id=None) -> list[dict]:
+    with service.factory() as db:
+        inds = list(db.scalars(
+            select(Indicator)
+            .where(Indicator.company_id == cid, Indicator.scope_id == scope_id)
+            .order_by(Indicator.id.desc())
+        ))
+        out = []
+        for ind in inds:
+            meas = [
+                {'period': m.period, 'value': m.value, 'source': m.source}
+                for m in db.scalars(
+                    select(Measurement).where(Measurement.indicator_id == ind.id).order_by(Measurement.period)
+                )
+            ]
+            out.append({
+                'id': ind.id,
+                'name': ind.name,
+                'unit': ind.unit,
+                'target': ind.target,
+                'formula_note': ind.formula_note,
+                'measurements': meas,
+                'latest': meas[-1] if meas else None,
+            })
+        return out
 
 
 def corrective_actions(service, cid, *, scope_id=None):

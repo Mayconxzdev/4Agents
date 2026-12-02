@@ -643,6 +643,19 @@ def _derive_form(
         ftype, opts = _infer_field_type(item['text'])
         add_field(item['text'], ftype=ftype, required=True, options=opts, section=item.get('section') or 'Verificações documentais')
 
+    # 2b. Explicit declarative `[campo: tipo]` / question bullets inside sections
+    for sec in corpus['sections']:
+        for bullet in (sec.get('bullets') or []):
+            m_fld = re.match(r'^([^:\[\]]{3,90}?)\s*:\s*\[campo\s*:\s*([^\]]+)\]', bullet, re.I)
+            if m_fld:
+                lbl = m_fld.group(1).strip()
+                hint = normalize(m_fld.group(2))
+                ftype, opts = _infer_field_type(lbl, hint)
+                add_field(lbl, ftype=ftype, required=True, options=opts, section=sec.get('heading') or 'Registros')
+            elif bullet.rstrip().endswith('?'):
+                ftype, opts = _infer_field_type(bullet)
+                add_field(bullet, ftype=ftype, required=True, options=opts, section=sec.get('heading') or 'Verificações')
+
     # 3. Upstream results from other agents (`job_ctx`: auditoria, nrs, matriz, procedimento)
     upstream = (job_ctx or {}).get('upstream_data') or {}
     if isinstance(upstream.get('nrs'), dict):

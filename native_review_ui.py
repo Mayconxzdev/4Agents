@@ -282,7 +282,9 @@ def audit_dialog(win,check):
     b.accepted.connect(lambda:perform(win,d,lambda:review.review_check(win.s,cid,check['id'],outcome.currentText(),note.toPlainText(),name.text(),docs.currentData(),scope_id=win.scope_id),win.review_page));d.exec()
 
 def fill_form(win,template):
+    from sgi.form_engine import evaluate_formula
     cid=win.cid;d,f,b=dialog(win,template['title']);widgets={}
+    calc_fields=[]
     for field in template['schema']['fields']:
         typ=field['type'];key=field['key']
         if typ in ('yesno','choice','document'):
@@ -292,26 +294,111 @@ def fill_form(win,template):
             else:
                 for x in (['sim','não'] if typ=='yesno' else field['options']):w.addItem(x,x)
         elif typ=='textarea':w=QPlainTextEdit()
+        elif typ=='calculated':
+            w=QLineEdit();w.setReadOnly(True)
+            w.setPlaceholderText(f"Calculado: {field.get('formula', '')}")
+            calc_fields.append(field)
         else:
             w=QLineEdit()
             if typ=='date':w.setPlaceholderText('AAAA-MM-DD')
+            elif typ=='number':
+                hints=[]
+                if field.get('min_value') is not None: hints.append(f"mín {field['min_value']}")
+                if field.get('max_value') is not None: hints.append(f"máx {field['max_value']}")
+                if hints: w.setPlaceholderText(' · '.join(hints))
         widgets[key]=w;f.addRow(field['label']+(' *' if field['required'] else ''),w)
     def values():
         return {k:w.currentData() if isinstance(w,QComboBox) else w.toPlainText() if isinstance(w,QPlainTextEdit) else w.text() for k,w in widgets.items()}
+    def refresh_calc():
+        v=values()
+        for cf in calc_fields:
+            res=evaluate_formula(cf.get('formula',''), v)
+            widgets[cf['key']].setText('' if res is None else str(res))
     def conditional():
+        refresh_calc()
         v=values()
         for field in template['schema']['fields']:
             c=field.get('condition');w=widgets[field['key']];enabled=not c or v.get(c['field'])==c['equals'];w.setEnabled(enabled)
     for w in widgets.values():
         if isinstance(w,QComboBox):w.currentIndexChanged.connect(conditional)
+        elif isinstance(w,QLineEdit) and not w.isReadOnly():w.textChanged.connect(refresh_calc)
     conditional()
     b.accepted.connect(lambda:perform(win,d,lambda:review.submit_form(win.s,cid,template['id'],values(),scope_id=win.scope_id),win.review_page));d.exec()
+
+def document_search_dialog(win):
+    cid=win.cid;d=QDialog(win);d.setWindowTitle('Pesquisar no acervo e verificar duplicidades');d.resize(760,540)
+    lay=QVBoxLayout(d)
+    top=QHBoxLayout();q=QLineEdit();q.setPlaceholderText('Digite termos, norma, equipamento ou assunto...');btn=QPushButton('Pesquisar');top.addWidget(q,1);top.addWidget(btn);lay.addLayout(top)
+    out=QPlainTextEdit();out.setReadOnly(True);lay.addWidget(out,1)
+    def run_search():
+        txt=q.text().strip()
+        parts=[]
+        if txt:
+            res=win.s.search_documents(cid,txt,scope_id=win.scope_id)
+            parts.append(f"Busca ({res['mode']}) — {len(res['hits'])} trecho(s) encontrado(s):")
+            for h in res['hits']:
+                parts.append(f"• {h['title']} [{h['location']}] (score {h['score']}): {h['snippet'][:240]}")
+        dups=win.s.find_company_duplicates(cid,scope_id=win.scope_id)
+        parts.append(f"\nDuplicidades detectadas: {dups['total_alerts']} (exatas={len(dups['exact_duplicates'])}, textuais={len(dups['near_duplicates'])})")
+        for ed in dups['exact_duplicates']:
+            parts.append('  - Arquivo idêntico: ' + ', '.join(x['title'] for x in ed['documents']))
+        for nd in dups['near_duplicates']:
+            parts.append(f"  - Conteúdo similar ({nd['similarity']:.0%}): {nd['doc_a']['title']} <-> {nd['doc_b']['title']}")
+        out.setPlainText('\n'.join(parts))
+    btn.clicked.connect(run_search);q.returnPressed.connect(run_search);run_search()
+    bb=QDialogButtonBox(QDialogButtonBox.Close);bb.rejected.connect(d.accept);lay.addWidget(bb);d.exec()
+
+def bind_indicator_dialog(win,template):
+    cid=win.cid;d,f,b=dialog(win,f"Vincular indicador — {template['title']}")
+    existing=dict((template.get('schema') or {}).get('indicator_binding') or {})
+    name=QLineEdit(existing.get('indicator_name', template['title'][:120]))
+    unit=QLineEdit(existing.get('unit','%'))
+    op=QComboBox();op.addItems(['média','soma','contagem','percentual'])
+    if existing.get('operation'): op.setCurrentText(existing['operation'])
+    fields=template.get('schema',{}).get('fields',[])
+    per_c=QComboBox();val_c=QComboBox();den_c=QComboBox();den_c.addItem('(nenhum / yesno)','')
+    for fld in fields:
+        per_c.addItem(f"{fld['key']} — {fld['label']}", fld['key'])
+        val_c.addItem(f"{fld['key']} — {fld['label']}", fld['key'])
+        den_c.addItem(f"{fld['key']} — {fld['label']}", fld['key'])
+    if existing.get('period_field'): per_c.setCurrentIndex(max(0,per_c.findData(existing['period_field'])))
+    if existing.get('value_field'): val_c.setCurrentIndex(max(0,val_c.findData(existing['value_field'])))
+    if existing.get('denominator_field'): den_c.setCurrentIndex(max(0,den_c.findData(existing['denominator_field'])))
+    tgt=QLineEdit('' if existing.get('target') is None else str(existing['target']))
+    for k,w in [('Nome do indicador',name),('Unidade',unit),('Operação',op),('Campo de data',per_c),('Campo de valor',val_c),('Campo denominador',den_c),('Meta (opcional)',tgt)]:
+        f.addRow(k,w)
+    def commit():
+        binding={
+            'indicator_name': name.text(),
+            'unit': unit.text(),
+            'operation': op.currentText(),
+            'period_field': per_c.currentData(),
+            'value_field': val_c.currentData(),
+            'denominator_field': den_c.currentData(),
+            'target': float(tgt.text().replace(',','.')) if tgt.text().strip() else None,
+            'higher_is_better': True,
+        }
+        review.bind_form_indicator(win.s,cid,template['id'],binding,scope_id=win.scope_id)
+    b.accepted.connect(lambda:perform(win,d,commit,win.review_page));d.exec()
 
 def review_page(win):
     from native_main import card,label,button
     if not win.cid:win.add_company();return
     cid=win.cid;win.page_start('Revisão e acervo','Valide as evidências e incorpore os materiais elaborados. Nenhuma aprovação é automática.')
-    w,l=card();l.addWidget(label('Acervo documental','cardtitle'))
+    w,l=card()
+    doc_hdr=QHBoxLayout();doc_hdr.addWidget(label('Acervo documental','cardtitle'),1)
+    def _batch_import():
+        paths,_=QFileDialog.getOpenFileNames(win,'Importar documentos em lote','','Documentos (*.pdf *.docx *.pptx *.txt *.md *.csv *.xlsx *.png *.jpg *.jpeg)')
+        if not paths: return
+        def _done(rep):
+            msg=f"Importados: {len(rep['imported'])} · Duplicados: {len(rep['duplicates'])} · Erros: {len(rep['errors'])}"
+            win.status.setText(msg)
+            QMessageBox.information(win,'Importação em lote',msg)
+            win.review_page()
+        win.async_run(lambda:win.s.import_files(cid,paths,scope_id=win.scope_id),_done,'Importando lote de documentos...')
+    doc_hdr.addWidget(button('Importar em lote',_batch_import,True))
+    doc_hdr.addWidget(button('Pesquisar no acervo',lambda:document_search_dialog(win)))
+    l.addLayout(doc_hdr)
     docs=win.s.docs(cid,scope_id=win.scope_id)
     if not docs:
         l.addWidget(label('Nenhum documento vigente cadastrado para esta empresa.','sub',True))
@@ -372,7 +459,38 @@ def review_page(win):
         l.addWidget(label(f"{dec['nr_code']} · {dec['decision']}{due_tag}{stale_tag} — {dec['reviewer']}: {dec['justification'][:140]}",'sub',True))
     win.content.addWidget(w)
     w,l=card();l.addWidget(label('Formulários incorporados','cardtitle'))
-    for t in review.forms(win.s,cid,scope_id=win.scope_id):l.addWidget(button(t['title'],lambda _,t=t:fill_form(win,t)))
+    forms_list=review.forms(win.s,cid,scope_id=win.scope_id)
+    if not forms_list:
+        l.addWidget(label('Nenhum formulário incorporado neste escopo.','sub',True))
+    for t in forms_list:
+        frow=QHBoxLayout()
+        frow.addWidget(button(t['title'],lambda _,t=t:fill_form(win,t)),1)
+        def _export_subs(_,t=t):
+            path,_=QFileDialog.getSaveFileName(win,'Exportar submissões',f"respostas-form-{t['id']}.xlsx",'Planilha XLSX (*.xlsx)')
+            if not path: return
+            raw,_=review.export_form_submissions_file(win.s,cid,t['id'],'xlsx',scope_id=win.scope_id)
+            Path(path).write_bytes(raw)
+            win.status.setText('Respostas exportadas para XLSX.')
+        def _reimport_subs(_,t=t):
+            path,_=QFileDialog.getOpenFileName(win,'Reimportar submissões preenchidas','','Planilhas (*.xlsx *.csv)')
+            if not path: return
+            rep=review.import_form_submissions(win.s,cid,t['id'],path,scope_id=win.scope_id)
+            QMessageBox.information(win,'Reimportação concluída',f"Inseridos: {rep['inserted']} · Duplicados ignorados: {rep['duplicates']} · Erros: {len(rep['errors'])}")
+            win.review_page()
+        frow.addWidget(button('Exportar XLSX',_export_subs))
+        frow.addWidget(button('Reimportar planilha',_reimport_subs))
+        frow.addWidget(button('Vincular indicador',lambda _,t=t:bind_indicator_dialog(win,t)))
+        l.addLayout(frow)
+    win.content.addWidget(w)
+    w,l=card();l.addWidget(label('Indicadores e medições (BI)','cardtitle'))
+    inds=review.indicators(win.s,cid,scope_id=win.scope_id)
+    if not inds:
+        l.addWidget(label('Nenhum indicador calculado ou alimentado por formulários neste escopo.','sub',True))
+    for ind in inds[:20]:
+        lat=ind.get('latest')
+        lat_txt=f"{lat['period']}: {lat['value']:,.2f} {ind['unit']} ({lat['source']})" if lat else 'Sem medições ainda'
+        meta_txt=f" · Meta: {ind['target']}" if ind.get('target') is not None else ''
+        l.addWidget(label(f"{ind['name']}{meta_txt} — {lat_txt}",'sub',True))
     win.content.addWidget(w);win.content.addStretch()
 
 def action_effectiveness_dialog(win,action):

@@ -8,46 +8,240 @@ from openpyxl import load_workbook
 from pathlib import Path
 
 
-def table(raw, filename, sheet='', *, positions=None):
-    ext=Path(filename).suffix.lower()
-    if ext=='.csv':
-        try: text=raw.decode('utf-8-sig')
-        except UnicodeDecodeError: text=raw.decode('cp1252')
-        sample=text[:8192]
-        try: dialect=csv.Sniffer().sniff(sample,delimiters=',;\t')
-        except csv.Error:
-            try: dialect=csv.Sniffer().sniff('\n'.join(line for line in sample.splitlines() if line.strip()),delimiters=',;\t')
-            except csv.Error: dialect=csv.excel
-        it=csv.reader(io.StringIO(text),dialect)
-        header=next(it,[]); rows=[]
-        previous_line=it.line_num
-        for row in it:
-            physical_line, previous_line = previous_line + 1, it.line_num
-            if not any(row):continue
-            if len(row)!=len(header): raise ValueError('Linha CSV com número de colunas divergente')
-            rows.append(row)
-            if positions is not None:
-                positions.append(physical_line)
-            if len(rows)>50000: raise ValueError('Limite de 50 mil linhas; divida o arquivo')
-    elif ext=='.xlsx':
-        wb=load_workbook(io.BytesIO(raw),read_only=True,data_only=True)
+def _detect_header_row(raw_rows: list[tuple[Any, ...]]) -> int:
+    """Detect physical 0-based header row in the first 20 non-empty candidate rows."""
+    best_idx = 0
+    best_score = -10**9
+    limit = min(len(raw_rows), 20)
+    for idx in range(limit):
+        row = raw_rows[idx]
+        non_empty = [str(v).strip() for v in row if v is not None and str(v).strip() != '']
+        if len(non_empty) < 2:
+            continue
+        text_labels = 0
+        num_or_date = 0
+        for cell_txt in non_empty:
+            is_num_or_date = False
+            try:
+                decimal(cell_txt)
+                is_num_or_date = True
+            except ValueError:
+                try:
+                    period(cell_txt)
+                    is_num_or_date = True
+                except Exception:
+                    pass
+            if is_num_or_date:
+                num_or_date += 1
+            else:
+                text_labels += 1
+        unique_ratio = len({x.casefold() for x in non_empty}) / max(1, len(non_empty))
+        # Prefer row where next rows exist and current row is predominantly unique non-numeric labels
+        following = sum(1 for r in raw_rows[idx + 1:idx + 4] if sum(1 for v in r if v is not None and str(v).strip()) >= 2)
+        score = text_labels * 12 - num_or_date * 10 + int(unique_ratio * 20) + following * 5
+        if score > best_score:
+            best_score = score
+            best_idx = idx
+    return best_idx
+
+
+def _make_unique_headers(raw_header: list[Any]) -> tuple[list[str], bool]:
+    """Build clean unique headers, deduplicating empties/repeats transparently."""
+    seen: dict[str, int] = {}
+    out: list[str] = []
+    deduped = False
+    for idx, cell in enumerate(raw_header, 1):
+        base = str(cell).strip() if cell is not None and str(cell).strip() else f'Coluna_{idx}'
+        if cell is None or not str(cell).strip():
+            deduped = True
+        key = base.casefold()
+        if key in seen:
+            seen[key] += 1
+            deduped = True
+            out.append(f'{base}_{seen[key]}')
+        else:
+            seen[key] = 1
+            out.append(base)
+    return out, deduped
+
+
+def table(raw, filename, sheet='', *, positions=None, auto_detect_header=False, header_info=None):
+    ext = Path(filename).suffix.lower()
+    raw_rows_with_pos: list[tuple[int, tuple[Any, ...]]] = []
+    if ext == '.csv':
         try:
-            if sheet and sheet not in wb.sheetnames: raise ValueError('Aba não encontrada')
-            ws=wb[sheet] if sheet else wb[wb.sheetnames[0]]
-            if (ws.max_column or 0)>150: raise ValueError('Planilha excede 150 colunas')
-            it=ws.values; header=next(it,[]); rows=[]
-            for physical_line,row in enumerate(it,2):
-                if not any(v is not None for v in row):continue
+            text = raw.decode('utf-8-sig')
+        except UnicodeDecodeError:
+            text = raw.decode('cp1252')
+        sample = text[:8192]
+        try:
+            dialect = csv.Sniffer().sniff(sample, delimiters=',;\t')
+        except csv.Error:
+            try:
+                dialect = csv.Sniffer().sniff('\n'.join(line for line in sample.splitlines() if line.strip()), delimiters=',;\t')
+            except csv.Error:
+                dialect = csv.excel
+        it = csv.reader(io.StringIO(text), dialect)
+        if not auto_detect_header:
+            header = next(it, [])
+            rows = []
+            previous_line = it.line_num
+            for row in it:
+                physical_line, previous_line = previous_line + 1, it.line_num
+                if not any(row):
+                    continue
+                if len(row) != len(header):
+                    raise ValueError('Linha CSV com número de colunas divergente')
                 rows.append(row)
                 if positions is not None:
                     positions.append(physical_line)
-                if len(rows)>50000: raise ValueError('Limite de 50 mil linhas; divida a planilha')
-        finally: wb.close()
-    else: raise ValueError('Escolha CSV ou XLSX')
-    header=[str(x).strip() if x is not None else '' for x in header]
-    if not header or any(not x for x in header) or len(header)!=len(set(header)): raise ValueError('Cabeçalhos vazios ou duplicados')
-    if not rows: raise ValueError('Tabela sem dados')
-    return header,rows
+                if len(rows) > 50000:
+                    raise ValueError('Limite de 50 mil linhas; divida o arquivo')
+        else:
+            previous_line = 0
+            for row in it:
+                physical_line, previous_line = previous_line + 1, it.line_num
+                if not any(str(c).strip() for c in row):
+                    continue
+                raw_rows_with_pos.append((physical_line, tuple(row)))
+                if len(raw_rows_with_pos) > 50020:
+                    raise ValueError('Limite de 50 mil linhas; divida o arquivo')
+    elif ext == '.xlsx':
+        wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+        try:
+            if sheet and sheet not in wb.sheetnames:
+                raise ValueError('Aba não encontrada')
+            ws = wb[sheet] if sheet else wb[wb.sheetnames[0]]
+            if (ws.max_column or 0) > 150:
+                raise ValueError('Planilha excede 150 colunas')
+            it = ws.values
+            if not auto_detect_header:
+                header = next(it, [])
+                rows = []
+                for physical_line, row in enumerate(it, 2):
+                    if not any(v is not None for v in row):
+                        continue
+                    rows.append(row)
+                    if positions is not None:
+                        positions.append(physical_line)
+                    if len(rows) > 50000:
+                        raise ValueError('Limite de 50 mil linhas; divida a planilha')
+            else:
+                for physical_line, row in enumerate(it, 1):
+                    if not any(v is not None and str(v).strip() != '' for v in row):
+                        continue
+                    raw_rows_with_pos.append((physical_line, tuple(row)))
+                    if len(raw_rows_with_pos) > 50020:
+                        raise ValueError('Limite de 50 mil linhas; divida a planilha')
+        finally:
+            wb.close()
+    else:
+        raise ValueError('Escolha CSV ou XLSX')
+
+    if auto_detect_header:
+        if not raw_rows_with_pos:
+            raise ValueError('Tabela sem dados')
+        h_idx = _detect_header_row([r for _, r in raw_rows_with_pos])
+        phys_header_row, raw_header_tuple = raw_rows_with_pos[h_idx]
+        # Trim trailing empty cells in header row
+        h_list = list(raw_header_tuple)
+        while h_list and (h_list[-1] is None or str(h_list[-1]).strip() == ''):
+            h_list.pop()
+        if not h_list:
+            raise ValueError('Cabeçalhos vazios ou duplicados')
+        header, deduped = _make_unique_headers(h_list)
+        width = len(header)
+        rows = []
+        for phys_line, row in raw_rows_with_pos[h_idx + 1:]:
+            row_trimmed = list(row[:width])
+            if len(row_trimmed) < width:
+                row_trimmed.extend([''] * (width - len(row_trimmed)))
+            if not any(v is not None and str(v).strip() != '' for v in row_trimmed):
+                continue
+            rows.append(tuple(row_trimmed))
+            if positions is not None:
+                positions.append(phys_line)
+        if not rows:
+            raise ValueError('Tabela sem dados')
+        if header_info is not None:
+            from openpyxl.utils import get_column_letter
+            header_info.update({
+                'header_row': phys_header_row,
+                'deduplicated': deduped,
+                'column_letters': {name: get_column_letter(i + 1) for i, name in enumerate(header)},
+            })
+        return header, rows
+
+    header = [str(x).strip() if x is not None else '' for x in header]
+    if not header or any(not x for x in header) or len(header) != len(set(header)):
+        raise ValueError('Cabeçalhos vazios ou duplicados')
+    if not rows:
+        raise ValueError('Tabela sem dados')
+    if header_info is not None:
+        from openpyxl.utils import get_column_letter
+        header_info.update({
+            'header_row': 1,
+            'deduplicated': False,
+            'column_letters': {name: get_column_letter(i + 1) for i, name in enumerate(header)},
+        })
+    return header, rows
+
+
+_UNIT_PAT = re.compile(
+    r'^(?:(?P<prefix>R\$|US\$)\s*)?'
+    r'(?P<num>[+-]?(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d+)?)'
+    r'(?:\s*(?P<suffix>%|kg|g|t|ton|mg|l|ml|m3|m2|m|cm|mm|h|hr|hrs|min|s|un|und|unid|pcs))?$',
+    re.I,
+)
+_UNIT_ALIASES = {
+    'r$': 'R$', 'us$': 'US$', '%': '%',
+    'kg': 'kg', 'g': 'g', 't': 't', 'ton': 't', 'mg': 'mg',
+    'l': 'L', 'ml': 'mL', 'm3': 'm³', 'm2': 'm²', 'm': 'm', 'cm': 'cm', 'mm': 'mm',
+    'h': 'h', 'hr': 'h', 'hrs': 'h', 'min': 'min', 's': 's',
+    'un': 'un', 'und': 'un', 'unid': 'un', 'pcs': 'un',
+}
+
+
+def parse_value_with_unit(value) -> tuple[Decimal, str]:
+    """Parse BR/US numbers with optional currency or measurement units without hiding ambiguity."""
+    if value is None or isinstance(value, bool) or str(value).strip() == '':
+        raise ValueError('Valor numérico ausente')
+    if isinstance(value, (int, float, Decimal)):
+        val = Decimal(str(value))
+        if not val.is_finite() or abs(val) > Decimal('1e15'):
+            raise ValueError('Valor numérico fora dos limites')
+        return val, ''
+    raw_text = ' '.join(str(value).strip().split())
+    m = _UNIT_PAT.match(raw_text)
+    if not m:
+        raise ValueError('Valor numérico inválido')
+    num_str = m.group('num')
+    unit_raw = (m.group('prefix') or m.group('suffix') or '').lower()
+    unit = _UNIT_ALIASES.get(unit_raw, unit_raw)
+    if ',' in num_str and '.' in num_str:
+        # Distinguish 1.250,50 (BR) vs 1,250.50 (US) vs truly ambiguous
+        if num_str.rfind(',') > num_str.rfind('.'):
+            # BR format: dots must be thousands groups of 3 digits
+            int_part = num_str.split(',')[0].lstrip('+-')
+            if all(len(p) == 3 for p in int_part.split('.')[1:]):
+                num_str = num_str.replace('.', '').replace(',', '.')
+            else:
+                raise ValueError('Separador numérico ambíguo')
+        else:
+            int_part = num_str.split('.')[0].lstrip('+-')
+            if all(len(p) == 3 for p in int_part.split(',')[1:]):
+                num_str = num_str.replace(',', '')
+            else:
+                raise ValueError('Separador numérico ambíguo')
+    elif ',' in num_str:
+        num_str = num_str.replace(',', '.')
+    try:
+        val = Decimal(num_str)
+    except InvalidOperation:
+        raise ValueError('Valor numérico inválido')
+    if not val.is_finite() or abs(val) > Decimal('1e15'):
+        raise ValueError('Valor numérico fora dos limites')
+    return val, unit
 
 
 def decimal(value):
@@ -112,46 +306,86 @@ def enrich_measurements(measurements, *, target=None, higher_is_better=True):
     return enriched
 
 
-def calculate(raw, filename, sheet, period_col, value_col, operation, denominator_col='', *, target=None, higher_is_better=True, trace=False):
-    positions=[] if trace else None
-    headers,rows=table(raw,filename,sheet,positions=positions)
-    if operation not in ('soma','média','contagem','percentual'): raise ValueError('Operação inválida')
-    if period_col not in headers or (operation!='contagem' and value_col not in headers) or (operation=='percentual' and denominator_col not in headers): raise ValueError('Colunas não encontradas: '+', '.join(headers)[:500])
-    groups=defaultdict(lambda:[Decimal(0),Decimal(0),0]); pi=headers.index(period_col)
-    ranges=defaultdict(list)
-    for i,row in enumerate(rows,2):
+def calculate(raw, filename, sheet, period_col, value_col, operation, denominator_col='', *, target=None, higher_is_better=True, trace=False, auto_detect_header=False):
+    positions = [] if trace else None
+    header_info: dict = {}
+    headers, rows = table(raw, filename, sheet, positions=positions, auto_detect_header=auto_detect_header, header_info=header_info)
+    if operation not in ('soma', 'média', 'contagem', 'percentual'):
+        raise ValueError('Operação inválida')
+    if period_col not in headers or (operation != 'contagem' and value_col not in headers) or (operation == 'percentual' and denominator_col not in headers):
+        raise ValueError('Colunas não encontradas: ' + ', '.join(headers)[:500])
+    groups = defaultdict(lambda: [Decimal(0), Decimal(0), 0])
+    pi = headers.index(period_col)
+    vi = headers.index(value_col) if operation != 'contagem' else None
+    di = headers.index(denominator_col) if operation == 'percentual' else None
+    ranges = defaultdict(list)
+    sample_cells = defaultdict(list)
+    units_seen: set[str] = set()
+    start_row_num = (header_info.get('header_row') or 1) + 1
+    from openpyxl.utils import get_column_letter
+    col_letters = [get_column_letter(headers.index(name) + 1) for name in dict.fromkeys(
+        [period_col] + ([value_col] if operation != 'contagem' else []) + ([denominator_col] if operation == 'percentual' else [])
+    )]
+    for i, row in enumerate(rows, start_row_num):
         try:
-            p=period(row[pi]); g=groups[p]; g[2]+=1
+            p = period(row[pi])
+            g = groups[p]
+            g[2] += 1
+            physical = positions[i - start_row_num] if trace and positions else i
             if trace:
-                physical=positions[i-2]
-                if ranges[p] and ranges[p][-1][1] == physical-1:
-                    ranges[p][-1][1]=physical
+                if ranges[p] and ranges[p][-1][1] == physical - 1:
+                    ranges[p][-1][1] = physical
                 else:
-                    ranges[p].append([physical,physical])
-            if operation!='contagem': g[0]+=decimal(row[headers.index(value_col)])
-            if operation=='percentual':
-                num=decimal(row[headers.index(value_col)]); den=decimal(row[headers.index(denominator_col)])
-                if num<0 or den<0 or num>den: raise ValueError('Percentual requer 0 <= numerador <= denominador por linha')
-                g[1]+=den
-        except (ValueError,IndexError) as exc: raise ValueError(f'Linha {i}: {exc}') from exc
-    values=[]
-    for p,(num,den,n) in sorted(groups.items()):
-        if operation=='percentual' and den==0: raise ValueError(f'Denominador zero em {p}')
-        val={'soma':lambda:num,'média':lambda:num/n,'contagem':lambda:Decimal(n),'percentual':lambda:100*num/den}[operation]()
-        values.append({'period':p,'value':float(val),'rows':n,'numerator':str(num),'denominator':str(den) if operation=='percentual' else None})
+                    ranges[p].append([physical, physical])
+                if len(sample_cells[p]) < 12:
+                    for cl in col_letters:
+                        sample_cells[p].append(f'{cl}{physical}')
+            if operation != 'contagem':
+                val_dec, u = (parse_value_with_unit(row[vi]) if auto_detect_header else (decimal(row[vi]), ''))
+                if u:
+                    units_seen.add(u)
+                g[0] += val_dec
+            if operation == 'percentual':
+                num, u_n = (parse_value_with_unit(row[vi]) if auto_detect_header else (decimal(row[vi]), ''))
+                den, u_d = (parse_value_with_unit(row[di]) if auto_detect_header else (decimal(row[di]), ''))
+                if u_n:
+                    units_seen.add(u_n)
+                if u_d:
+                    units_seen.add(u_d)
+                if num < 0 or den < 0 or num > den:
+                    raise ValueError('Percentual requer 0 <= numerador <= denominador por linha')
+                g[1] += den
+        except (ValueError, IndexError) as exc:
+            raise ValueError(f'Linha {i}: {exc}') from exc
+    values = []
+    for p, (num, den, n) in sorted(groups.items()):
+        if operation == 'percentual' and den == 0:
+            raise ValueError(f'Denominador zero em {p}')
+        val = {'soma': lambda: num, 'média': lambda: num / n, 'contagem': lambda: Decimal(n), 'percentual': lambda: 100 * num / den}[operation]()
+        values.append({'period': p, 'value': float(val), 'rows': n, 'numerator': str(num), 'denominator': str(den) if operation == 'percentual' else None})
     values = enrich_measurements(values, target=target, higher_is_better=higher_is_better)
-    result = {'headers':headers,'rows':len(rows),'operation':operation,'measurements':values}
+    result = {
+        'headers': headers,
+        'rows': len(rows),
+        'header_row': header_info.get('header_row', 1),
+        'sheet': sheet,
+        'operation': operation,
+        'units_detected': sorted(units_seen),
+        'measurements': values,
+    }
     if trace:
-        from openpyxl.utils import get_column_letter
-
-        columns = [period_col]
-        if operation != 'contagem':
-            columns.append(value_col)
-        if operation == 'percentual':
-            columns.append(denominator_col)
-        coordinates = [get_column_letter(headers.index(name) + 1) for name in dict.fromkeys(columns)]
         for entry in values:
-            entry['coordinates'] = {'row_ranges': ranges[entry['period']], 'columns': coordinates}
+            coords = {
+                'row_ranges': ranges[entry['period']],
+                'columns': col_letters,
+            }
+            if auto_detect_header:
+                coords.update({
+                    'sheet': sheet or '-',
+                    'header_row': header_info.get('header_row', 1),
+                    'sample_cells': sample_cells[entry['period']],
+                })
+            entry['coordinates'] = coords
     if target is not None:
         result['target'] = float(decimal(target))
         result['higher_is_better'] = bool(higher_is_better)
@@ -323,20 +557,43 @@ def join_and_calculate(
     }
 
 
-def profile(raw,filename,sheet=''):
+def profile(raw, filename, sheet='', *, auto_detect_header=False):
     """Describe columns without automatically assigning business meaning to them."""
-    sheet_names=[]
-    if Path(filename).suffix.lower()=='.xlsx':
-        wb=load_workbook(io.BytesIO(raw),read_only=True,data_only=True)
-        try:sheet_names=wb.sheetnames
-        finally:wb.close()
-    headers,rows=table(raw,filename,sheet)
-    sample=rows[:200]
-    columns=[]
-    for i,name in enumerate(headers):
-        present=[r[i] for r in sample if i<len(r) and r[i] is not None and str(r[i]).strip()]
-        def valid(parser,value):
-            try:parser(value);return True
-            except (ValueError,TypeError,OverflowError):return False
-        columns.append({'name':name,'sample_count':len(present),'missing_in_sample':len(sample)-len(present),'numeric':bool(present) and all(valid(decimal,v) for v in present),'period':bool(present) and all(valid(period,v) for v in present)})
-    return {'sheets':sheet_names,'sheet':sheet or (sheet_names[0] if sheet_names else ''),'rows':len(rows),'sample_size':len(sample),'columns':columns,'notice':'Tipos estimados na amostra. Confira o significado e as colunas antes de calcular; o cálculo valida todas as linhas.'}
+    sheet_names = []
+    if Path(filename).suffix.lower() == '.xlsx':
+        wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+        try:
+            sheet_names = wb.sheetnames
+        finally:
+            wb.close()
+    header_info: dict = {}
+    headers, rows = table(raw, filename, sheet, auto_detect_header=auto_detect_header, header_info=header_info)
+    sample = rows[:200]
+    columns = []
+    for i, name in enumerate(headers):
+        present = [r[i] for r in sample if i < len(r) and r[i] is not None and str(r[i]).strip() != '']
+
+        def valid(parser, value):
+            try:
+                parser(value)
+                return True
+            except (ValueError, TypeError, OverflowError):
+                return False
+
+        num_parser = parse_value_with_unit if auto_detect_header else decimal
+        columns.append({
+            'name': name,
+            'sample_count': len(present),
+            'missing_in_sample': len(sample) - len(present),
+            'numeric': bool(present) and all(valid(num_parser, v) for v in present),
+            'period': bool(present) and all(valid(period, v) for v in present),
+        })
+    return {
+        'sheets': sheet_names,
+        'sheet': sheet or (sheet_names[0] if sheet_names else ''),
+        'header_row': header_info.get('header_row', 1),
+        'rows': len(rows),
+        'sample_size': len(sample),
+        'columns': columns,
+        'notice': 'Tipos estimados na amostra. Confira o significado e as colunas antes de calcular; o cálculo valida todas as linhas.',
+    }

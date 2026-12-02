@@ -52,6 +52,7 @@ def builtin_registry(approvals=()):
         'implantacao_sgi': 'schedule', 'sipoc_bpmn': 'sipoc', 'capa_8d': 'cases_8d',
         'riscos_fmea': 'fmea', 'spc_msa': 'company',
         'gro_pgr': 'risk_inventory', 'inspecao_sst': 'checklist', 'incidente_sst': 'investigations',
+        'cruzamento_dados': 'measurements', 'consulta_documental': 'grounded_answer', 'preencher_modelo': 'filled_files',
     }
     web = {'pesquisa_empresa', 'pesquisa', 'normas_fontes'}
     composable = {'processos', 'formulario', 'procedimento', 'nc_5w2h', 'curso'}
@@ -59,6 +60,7 @@ def builtin_registry(approvals=()):
         'pesquisa_empresa': 'website', 'pesquisa': 'public_sources', 'normas_fontes': 'public_sources',
         'matriz': 'criteria', 'analise': 'criteria', 'indicadores': 'metric',
         'perfil_dados': 'spreadsheets', 'bi_auto': 'spreadsheets', 'revisoes': 'documents',
+        'cruzamento_dados': 'spreadsheets', 'consulta_documental': 'documents', 'preencher_modelo': 'documents',
         'sipoc_bpmn': 'derivable_context', 'capa_8d': 'derivable_context',
         'riscos_fmea': 'derivable_context', 'spc_msa': 'spreadsheets',
     }
@@ -117,6 +119,9 @@ _TERMS = {
     'gro_pgr': ('gro', 'pgr', 'inventario de riscos', 'gerenciamento de riscos ocupacionais'),
     'inspecao_sst': ('inspecao sst', 'checklist sst', 'roteiro de inspecao', 'vistoria sst'),
     'incidente_sst': ('incidente', 'acidente de trabalho', 'quase acidente', 'arvore de causas', 'near miss'),
+    'cruzamento_dados': ('cruzamento', 'cruzar planilhas', 'relacionar dados', 'unificar planilhas', 'join'),
+    'consulta_documental': ('consulta documental', 'pesquisar documentos', 'duplicidade', 'comparar documentos', 'classificar documentos'),
+    'preencher_modelo': ('preencher modelo', 'template docx', 'auto preenchimento'),
     'sintese_executiva': ('sintese', 'resumo executivo', 'relatorio executivo', 'consolidacao'),
 }
 _DEFAULT = {

@@ -176,6 +176,24 @@ TOOL_METADATA = {
         'consumes': ['perfil_dados', 'diagnostico'],
         'query_focus': 'indicador formula meta medicao desempenho periodo',
     },
+    'cruzamento_dados': {
+        'agent': 'agente_03_dados',
+        'depends_on': ['perfil_dados'],
+        'consumes': ['perfil_dados', 'bi_auto'],
+        'query_focus': 'cruzamento multi fonte chave cardinalidade unidades metas tendencias linhagem celular',
+    },
+    'consulta_documental': {
+        'agent': 'agente_03_dados',
+        'depends_on': [],
+        'consumes': ['diagnostico'],
+        'query_focus': 'consulta documental busca hibrida classificacao duplicidades comparacao revisoes',
+    },
+    'preencher_modelo': {
+        'agent': 'agente_03_dados',
+        'depends_on': ['pesquisa_empresa', 'diagnostico'],
+        'consumes': ['pesquisa_empresa', 'diagnostico'],
+        'query_focus': 'preenchimento automatico modelo docx template campos empresa',
+    },
     'matriz': {
         'agent': 'agente_01_iso',
         'depends_on': ['diagnostico', 'pesquisa_empresa'],
@@ -504,16 +522,30 @@ def plan(
 
 
 def profile_data(docs, folder):
+    from .data_intelligence import audit_tabular_dataset
     rows = []
     for d in docs:
         if Path(d.filename).suffix.lower() not in ('.csv', '.xlsx'):
             continue
         raw = (folder / 'uploads' / d.storage_name).read_bytes()
         try:
-            rows.append({'document_id': d.id, 'filename': d.filename, 'sha256': d.sha256, **profile(raw, d.filename)})
+            # First detect sheets if XLSX, fallback cleanly to strict profile on single CSV/XLSX
+            try:
+                p_base = profile(raw, d.filename, auto_detect_header=True)
+            except ValueError:
+                p_base = profile(raw, d.filename)
+            audit = audit_tabular_dataset(raw, d.filename, p_base.get('sheet', ''), document_id=d.id, sha256=d.sha256)
+            rows.append({
+                'document_id': d.id,
+                'filename': d.filename,
+                'sha256': d.sha256,
+                'header_row': audit['header_row'],
+                'quality_issues': audit['quality_issues'],
+                **p_base,
+            })
         except (ValueError, TypeError, KeyError) as exc:
             rows.append({'document_id': d.id, 'filename': d.filename, 'error': str(exc)})
-    return {'rows': rows, 'scope': 'Perfil descritivo de planilhas. Nenhum significado empresarial presumido.'}
+    return {'rows': rows, 'scope': 'Perfil descritivo de planilhas com detecção de cabeçalho deslocado, unidades e qualidade. Nenhum significado empresarial presumido.'}
 
 
 def _date_column_score(col: dict, idx: int) -> tuple[int, int, int, int]:
@@ -548,7 +580,7 @@ def _select_primary_date_column(columns: list[dict]) -> tuple[str | None, dict |
 
 
 def auto_bi(docs, folder):
-    """Describe all numeric columns by period; no invented ratios or joins."""
+    """Describe all numeric columns by period (supports shifted headers & multiple sheets); no invented ratios or joins."""
     from .analytics import calculate
     out = []
     errors = []
@@ -557,10 +589,10 @@ def auto_bi(docs, folder):
             continue
         raw = (folder / 'uploads' / d.storage_name).read_bytes()
         try:
-            p = profile(raw, d.filename)
+            p = profile(raw, d.filename, auto_detect_header=True)
             tabs = p['sheets'] or ['']
             for tab in tabs[:12]:
-                p = profile(raw, d.filename, tab)
+                p = profile(raw, d.filename, tab, auto_detect_header=True)
                 primary_date, disambiguation = _select_primary_date_column(p['columns'])
                 nums = [
                     x['name'] for x in p['columns']
@@ -582,7 +614,7 @@ def auto_bi(docs, folder):
                                 'sha256': d.sha256,
                                 'column': col,
                                 'period_column': primary_date,
-                                **calculate(raw, d.filename, tab, primary_date, col, op),
+                                **calculate(raw, d.filename, tab, primary_date, col, op, trace=True, auto_detect_header=True),
                             })
                         except ValueError as exc:
                             errors.append({'file': d.filename, 'column': col, 'reason': str(exc)})
@@ -591,5 +623,5 @@ def auto_bi(docs, folder):
     return {
         'series': out[:32],
         'issues': errors,
-        'scope': 'Estatísticas candidatas, não KPIs aprovados. Não agrega empresas nem infere denominadores. Limite 32 séries; valide unidades e significado.',
+        'scope': 'Estatísticas candidatas com linhagem por célula/linha/coluna. Não agrega empresas nem infere denominadores. Limite 32 séries; valide unidades e significado.',
     }

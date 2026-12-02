@@ -3,6 +3,7 @@ No arbitrary shell, network browsing or model-selected database writes.
 """
 from __future__ import annotations
 import json, os, re, hashlib, difflib, inspect
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 from pydantic import BaseModel, Field, ConfigDict, create_model
@@ -42,6 +43,9 @@ TOOLS = {
     'gro_pgr': 'Inventário preliminar de riscos (GRO/PGR), controles e capacitação SST',
     'inspecao_sst': 'Roteiro e checklist contextualizado de inspeção SST',
     'incidente_sst': 'Investigação de incidentes/acidentes de trabalho e medidas de controle',
+    'cruzamento_dados': 'Cruzamento multi-fonte, validação de chaves, unidades e linhagem celular',
+    'consulta_documental': 'Consulta fundamentada, busca híbrida, duplicidades e comparação de documentos',
+    'preencher_modelo': 'Preenchimento automático de modelos DOCX editáveis',
     'sintese_executiva': 'Síntese executiva consolidada dos agentes',
 }
 AI_TOOLS = {'procedimento', 'formulario', 'curso', 'analise', 'processos', 'nc_5w2h'}
@@ -61,6 +65,7 @@ class IntentPlan(Strict):
         'auditoria', 'nc_5w2h', 'procedimento', 'formulario', 'curso',
         'implantacao_sgi', 'sipoc_bpmn', 'capa_8d', 'riscos_fmea', 'spc_msa',
         'gro_pgr', 'inspecao_sst', 'incidente_sst',
+        'cruzamento_dados', 'consulta_documental', 'preencher_modelo',
         'sintese_executiva',
     ]] = Field(default_factory=list, max_length=16)
     course_hours: float | None = Field(default=None, gt=0, le=40)
@@ -78,7 +83,8 @@ class Plan(Strict):
         'diagnostico', 'nrs', 'auditoria', 'nc_5w2h', 'procedimento', 'indicadores',
         'formulario', 'curso', 'revisoes', 'matriz', 'analise', 'processos', 'pesquisa',
         'implantacao_sgi', 'sipoc_bpmn', 'capa_8d', 'riscos_fmea', 'spc_msa',
-        'gro_pgr', 'inspecao_sst', 'incidente_sst', 'sintese_executiva',
+        'gro_pgr', 'inspecao_sst', 'incidente_sst',
+        'cruzamento_dados', 'consulta_documental', 'preencher_modelo', 'sintese_executiva',
     ]] = Field(min_length=1, max_length=16)
 
 
@@ -534,6 +540,9 @@ _AGENT_BY_TOOL = {
     'bi_auto': 'Agente 03 (Dados/BI/Formulários)',
     'indicadores': 'Agente 03 (Dados/BI/Formulários)',
     'formulario': 'Agente 03 (Dados/BI/Formulários)',
+    'cruzamento_dados': 'Agente 03 (Dados/BI/Formulários)',
+    'consulta_documental': 'Agente 03 (Dados/BI/Formulários)',
+    'preencher_modelo': 'Agente 03 (Dados/BI/Formulários)',
     'curso': 'Agente 04 (Ensino/Treinamento)',
     'sintese_executiva': 'Coordenador',
 }
@@ -775,6 +784,24 @@ def _compact_step_result(tool_name: str, result_entry: dict) -> dict | None:
                 {'id': x.get('incident_id'), 'title': x.get('title'), 'status': x.get('efficacy_status')}
                 for x in (data.get('investigations') or [])[:6]
             ],
+        }
+    if tool_name == 'cruzamento_dados':
+        return {
+            'operation': data.get('operation'),
+            'cardinality': data.get('cardinality'),
+            'matched_keys': data.get('matched_keys'),
+            'trend': data.get('trend'),
+            'latest': (data.get('measurements') or [{}])[-1],
+        }
+    if tool_name == 'consulta_documental':
+        return {
+            'search_mode': data.get('search_mode'),
+            'hits_count': len(data.get('evidence_hits') or []),
+            'duplicates_count': (data.get('duplicates') or {}).get('total_alerts', 0),
+        }
+    if tool_name == 'preencher_modelo':
+        return {
+            'filled_files': [f.get('filename') for f in (data.get('filled_files') or [])[:5]],
         }
     return None
 
@@ -1355,10 +1382,101 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
     elif tool == 'perfil_dados':
         from .autonomy import profile_data
         base['data'] = profile_data(docs, folder)
+        base['documents_examined'] = [d.id for d in docs if Path(d.filename).suffix.lower() in ('.csv', '.xlsx')]
 
     elif tool == 'bi_auto':
         from .autonomy import auto_bi
         base['data'] = auto_bi(docs, folder)
+        base['documents_examined'] = [d.id for d in docs if Path(d.filename).suffix.lower() in ('.csv', '.xlsx')]
+
+    elif tool == 'cruzamento_dados':
+        from .data_intelligence import audit_tabular_dataset, discover_candidate_relationships, execute_multisource_join
+        from .analytics import profile
+        datasets = []
+        examined = []
+        for d in docs:
+            if Path(d.filename).suffix.lower() not in ('.csv', '.xlsx'):
+                continue
+            raw = (folder / 'uploads' / d.storage_name).read_bytes()
+            examined.append(d.id)
+            try:
+                p = profile(raw, d.filename, auto_detect_header=True)
+                tabs = p['sheets'] or ['']
+            except ValueError:
+                tabs = ['']
+            for tab in tabs[:6]:
+                try:
+                    datasets.append(audit_tabular_dataset(raw, d.filename, tab, document_id=d.id, sha256=d.sha256))
+                except ValueError:
+                    continue
+        if len(datasets) < 2:
+            raise InputRequired('cruzamento_dados requer pelo menos duas planilhas ou abas com dados válidos.')
+        rel_info = discover_candidate_relationships(datasets)
+        join_spec = opts.get('join_spec') or {}
+        try:
+            res = execute_multisource_join(datasets, join_spec=join_spec, guided_answers=guided_answers)
+        except ValueError as exc:
+            if rel_info.get('missing_questions') and not guided_answers.get('join_key_pair'):
+                base['missing_questions'] = rel_info['missing_questions']
+            raise InputRequired(str(exc)) from exc
+        base['data'] = res
+        base['documents_examined'] = examined
+        base['review_state'] = 'aguardando revisão'
+        base['quality_warnings'] = []
+        base['quality_gate'] = {'method': 'cruzamento determinístico multi-fonte com linhagem celular', 'attempts': 1, 'retried': False}
+
+    elif tool == 'consulta_documental':
+        from .data_intelligence import build_grounded_qa
+        base['data'] = build_grounded_qa(
+            db, company, docs, sources, job.request_text,
+            scope_id=getattr(job, 'scope_id', None), semantic_model=semantic_model,
+        )
+        base['documents_examined'] = [d.id for d in docs]
+        base['review_state'] = 'aguardando revisão'
+        base['quality_warnings'] = []
+        base['quality_gate'] = {'method': 'busca híbrida e resposta fundamentada sem alucinação', 'attempts': 1, 'retried': False}
+
+    elif tool == 'preencher_modelo':
+        from .data_intelligence import autofill_docx_template
+        docx_docs = [d for d in docs if Path(d.filename).suffix.lower() == '.docx']
+        if not docx_docs:
+            raise InputRequired('preencher_modelo requer um modelo .docx anexado com marcadores {{campo}} ou [CAMPO].')
+        ctx_map = dict(guided_answers or {})
+        for d in docs:
+            if Path(d.filename).suffix.lower() != '.docx':
+                for line in (d.extracted_text or '').splitlines():
+                    if ':' in line:
+                        k, _, v = line.partition(':')
+                        if k.strip() and v.strip() and len(k.strip()) <= 60:
+                            ctx_map.setdefault(k.strip(), v.strip()[:300])
+        filled_files = []
+        missing_questions = []
+        for tpl in docx_docs[:4]:
+            raw_tpl = (folder / 'uploads' / tpl.storage_name).read_bytes()
+            out_bytes, rep = autofill_docx_template(raw_tpl, ctx_map, company=company)
+            import base64
+            filled_files.append({
+                'document_id': tpl.id,
+                'filename': f'preenchido-{tpl.filename}',
+                'docx_b64': base64.b64encode(out_bytes).decode('ascii'),
+                **rep,
+            })
+            for mp in rep['missing_placeholders'][:8]:
+                missing_questions.append({
+                    'key': mp,
+                    'label': f'Valor para o campo "{mp}" do modelo {tpl.filename}',
+                    'reason': 'Campo não encontrado nos dados confirmados da empresa ou nos documentos anexados.',
+                    'field_type': 'text',
+                    'default': '',
+                    'options': [],
+                })
+        base['data'] = {'filled_files': filled_files, 'company': company.name}
+        base['documents_examined'] = [d.id for d in docx_docs[:4]]
+        base['review_state'] = 'aguardando revisão'
+        base['quality_warnings'] = []
+        if missing_questions:
+            base['missing_questions'] = missing_questions
+        base['quality_gate'] = {'method': 'preenchimento determinístico de modelo DOCX', 'attempts': 1, 'retried': False}
 
     elif tool == 'pesquisa':
         from .research import capture
@@ -1947,13 +2065,42 @@ def materialize_draft(db, company, job, result):
         obj = course_from_result(company, result)
         obj.scope_id = getattr(job, 'scope_id', None)
     elif tool == 'formulario':
-        verified = FormDraft.model_validate(d)
+        verified = FormDraft.model_validate({
+            'title': d.get('title'),
+            'fields': [
+                {k: v for k, v in f.items() if k in ('label', 'type', 'required', 'options', 'condition') and v != 'calculated'}
+                if f.get('type') != 'calculated' else {
+                    'label': f.get('label'),
+                    'type': 'number',
+                    'required': f.get('required', False),
+                    'options': [],
+                    'condition': f.get('condition'),
+                }
+                for f in (d.get('fields') or [])
+            ],
+            'uncertainties': d.get('uncertainties') or [],
+        })
         from .form_engine import validate_schema
+        raw_fields = list(d.get('fields') or [])
+        binding = d.get('indicator_binding')
+        if not binding:
+            # Suggest safe clean binding only if an explicit date field + numeric/yesno field exist
+            date_idx = next((i for i, f in enumerate(raw_fields, 1) if f.get('type') == 'date'), None)
+            num_idx = next((i for i, f in enumerate(raw_fields, 1) if f.get('type') in ('number', 'calculated')), None)
+            if date_idx and num_idx:
+                binding = {
+                    'indicator_name': f"Indicador — {verified.title[:100]}",
+                    'unit': str(raw_fields[num_idx - 1].get('unit') or 'unidade'),
+                    'period_field': f'f_{date_idx}',
+                    'value_field': f'f_{num_idx}',
+                    'operation': 'média',
+                    'higher_is_better': True,
+                }
         obj = FormTemplate(
             company_id=company.id,
             scope_id=getattr(job, 'scope_id', None),
             title=('[Rascunho] ' + verified.title)[:150],
-            schema=validate_schema([f.model_dump() for f in verified.fields]),
+            schema=validate_schema(raw_fields or [f.model_dump() for f in verified.fields], indicator_binding=binding),
         )
     elif tool == 'nc_5w2h':
         verified = NC5W2HDraft.model_validate({k: d[k] for k in ('findings', 'uncertainties') if k in d})
