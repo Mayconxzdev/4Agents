@@ -248,6 +248,10 @@ def crawl(url, *, client_factory=httpx.Client, render=True, max_pages=6, kind='i
                 path = PurePosixPath(urlsplit(url).path)
                 effective_at = None
                 if mime in ('text/html','application/xhtml+xml'):
+                    requested_suffix = PurePosixPath(urlsplit(address).path).suffix.lower()
+                    if requested_suffix in FILES or path.suffix.lower() in FILES:
+                        issues.append(f'{address}: o servidor devolveu HTML no endereço do documento público.')
+                        continue
                     parser = Page()
                     parser.feed(raw.decode(encoding, errors='replace'))
                     parser.close()
@@ -274,7 +278,8 @@ def crawl(url, *, client_factory=httpx.Client, render=True, max_pages=6, kind='i
                 reason = str(exc.response.status_code) if isinstance(exc,httpx.HTTPStatusError) else type(exc).__name__
                 issues.append(f'{address}: {reason}')
 
-    if render and allowed(start) and sum(len(s['text']) for s in results) < 1400:
+    if (render and PurePosixPath(urlsplit(start).path).suffix.lower() not in FILES and allowed(start)
+            and sum(len(s['text']) for s in results) < 1400):
         try:
             if render is True:
                 from .site_render import render_site

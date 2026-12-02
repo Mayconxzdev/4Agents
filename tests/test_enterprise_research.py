@@ -272,3 +272,19 @@ def test_public_document_citing_another_company_is_not_attributed_to_the_selecte
     assert any(row['key']=='source_identity' for row in result['questions'])
     assert any(row['kind']=='informação pública' and row['scope']=='fonte com identidade divergente' for row in result['claims'])
     assert not any(row['kind']=='declaração institucional' for row in result['claims'])
+
+
+def test_html_fallback_is_not_registered_as_a_public_pdf(monkeypatch):
+    from sgi import enterprise_web as web
+    monkeypatch.setattr(web,'public_url',lambda url:url)
+
+    def response(request):
+        if request.url.path.endswith('.pdf'):
+            return httpx.Response(200,text='<h1>Página institucional</h1><p>Serviços apresentados na página inicial.</p>',
+                                  headers={'Content-Type':'text/html'})
+        return httpx.Response(404)
+
+    factory=lambda **kwargs:httpx.Client(transport=httpx.MockTransport(response),**kwargs)
+    pages,issues=web.crawl('https://catalogo.example/arquivo.pdf',client_factory=factory,render=False,max_pages=1)
+    assert not pages
+    assert any('HTML' in warning and 'arquivo.pdf' in warning for warning in issues)
