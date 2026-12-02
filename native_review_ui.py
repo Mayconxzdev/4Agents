@@ -362,6 +362,15 @@ def review_page(win):
         eff_tag='Eficaz' if act['efficacy_verified'] else 'Eficácia pendente'
         l.addWidget(button(f"[{act['status']} · {eff_tag}] {act['finding_title'][:55]} — {act['title'][:55]}",lambda _,a=act:action_effectiveness_dialog(win,a)))
     win.content.addWidget(w)
+    w,l=card();l.addWidget(label('Decisões profissionais SST / NRs e prazos','cardtitle'));l.addWidget(button('+ Registrar decisão NR',lambda:nr_decision_dialog(win),True))
+    decisions=review.nr_decisions(win.s,cid,scope_id=win.scope_id)
+    if not decisions:
+        l.addWidget(label('Nenhuma decisão profissional de aplicabilidade NR registrada neste estabelecimento.','sub',True))
+    for dec in decisions[:30]:
+        stale_tag=' [reavaliar]' if dec['stale'] else ''
+        due_tag=f" · prazo {dec['due_date']}" if dec['due_date'] else ''
+        l.addWidget(label(f"{dec['nr_code']} · {dec['decision']}{due_tag}{stale_tag} — {dec['reviewer']}: {dec['justification'][:140]}",'sub',True))
+    win.content.addWidget(w)
     w,l=card();l.addWidget(label('Formulários incorporados','cardtitle'))
     for t in review.forms(win.s,cid,scope_id=win.scope_id):l.addWidget(button(t['title'],lambda _,t=t:fill_form(win,t)))
     win.content.addWidget(w);win.content.addStretch()
@@ -384,10 +393,24 @@ def action_effectiveness_dialog(win,action):
     ),win.review_page))
     d.exec()
 
+def nr_decision_dialog(win):
+    cid=win.cid;d,f,b=dialog(win,'Registrar decisão profissional SST / NR')
+    code=QLineEdit();code.setPlaceholderText('Ex.: NR-12, NR-31, NR-32')
+    dec=QComboBox();dec.addItems(['aplicável — confirmado','não aplicável — exceção validada','contradição esclarecida','pendente de vistoria'])
+    due=QLineEdit();due.setPlaceholderText('Prazo opcional (AAAA-MM-DD)')
+    just=QPlainTextEdit()
+    who=QLineEdit();who.setPlaceholderText('Nome e registro (CREA / CRM / MTE)')
+    for k,w in [('Norma (NR)',code),('Decisão profissional',dec),('Prazo de adequação',due),('Justificativa técnica / evidência',just),('Profissional habilitado',who)]:
+        f.addRow(k,w)
+    b.accepted.connect(lambda:perform(win,d,lambda:review.record_nr_decision(
+        win.s,cid,code.text(),dec.currentText(),just.toPlainText(),who.text(),due_date=due.text(),scope_id=win.scope_id
+    ),win.review_page))
+    d.exec()
+
 def incorporate_dialog(win,cid,jid):
     j=next(x for x in win.s.jobs(cid,scope_id=win.scope_id) if x['id']==jid)
-    candidates=[(i,r) for i,r in enumerate(j['results']) if r.get('tool') in ('curso','formulario','nc_5w2h','capa_8d') and r.get('review_state')=='aguardando revisão']
-    if not candidates:QMessageBox.information(win,'Revisão','Não há curso, formulário, 5W2H ou 8D aguardando incorporação.');return
+    candidates=[(i,r) for i,r in enumerate(j['results']) if r.get('tool') in ('curso','formulario','nc_5w2h','capa_8d','gro_pgr','incidente_sst') and r.get('review_state')=='aguardando revisão']
+    if not candidates:QMessageBox.information(win,'Revisão','Não há curso, formulário, 5W2H, 8D, GRO/PGR ou incidente aguardando incorporação.');return
     d,f,b=dialog(win,'Incorporar rascunho revisado');choice=QComboBox()
     for i,r in candidates:choice.addItem(r['label'],i)
     who=QLineEdit();confirm=QCheckBox('Conferi o conteúdo e autorizo incorporar como rascunho')

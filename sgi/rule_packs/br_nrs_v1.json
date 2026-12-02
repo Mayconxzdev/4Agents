@@ -1,0 +1,921 @@
+{
+  "pack_id": "br-nrs-mte",
+  "version": "2026.1",
+  "schema_version": 1,
+  "jurisdiction": "BR",
+  "source_url": "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes",
+  "disclaimer": "Rule Pack declarativo de investigação normativa SST. Não constitui parecer jurídico nem substitui avaliação de profissional legalmente habilitado.",
+  "revoked_nrs": [
+    {
+      "code": "NR-02",
+      "title": "Inspeção Prévia (REVOGADA)",
+      "vigencia_status": "revogada",
+      "revocation_act": "Portaria SEPRT nº 915, de 30 de julho de 2019",
+      "patterns": ["nr-02", "nr 02", "nr-2", "nr 2", "inspecao previa", "cai - certificado de aprovacao de instalacoes"],
+      "guidance": "A NR-02 foi revogada pela Portaria SEPRT 915/2019. Atualize procedimentos e manuais que ainda exijam CAI."
+    },
+    {
+      "code": "NR-27",
+      "title": "Registro Profissional do Técnico de Segurança do Trabalho (REVOGADA)",
+      "vigencia_status": "revogada",
+      "revocation_act": "Portaria GM nº 262, de 29 de maio de 2008",
+      "patterns": ["nr-27", "nr 27"],
+      "guidance": "A NR-27 foi revogada pela Portaria GM 262/2008. Remova referências obsoletas à NR-27 dos documentos internos."
+    }
+  ],
+  "obsolete_terms": [
+    {
+      "term": "PPRA",
+      "patterns": ["ppra", "programa de prevencao de riscos ambientais"],
+      "superseded_by": "PGR / GRO (NR-01)",
+      "note": "O PPRA (antiga NR-09) foi substituído pelo GRO/PGR da NR-01 desde janeiro de 2022. Verificar migração documental."
+    },
+    {
+      "term": "PCMAT",
+      "patterns": ["pcmat", "programa de condicoes e meio ambiente de trabalho na industria da construcao"],
+      "superseded_by": "PGR da Obra (NR-18)",
+      "note": "O PCMAT foi substituído pelo PGR da NR-18. Confirmar se a obra possui PGR vigente elaborado por profissional habilitado."
+    },
+    {
+      "term": "PGSSMATR",
+      "patterns": ["pgssmatr"],
+      "superseded_by": "PGRTR (NR-31)",
+      "note": "O PGSSMATR foi substituído pelo PGRTR na revisão da NR-31."
+    }
+  ],
+  "enquadramento": {
+    "sesmt_thresholds": {"1": 501, "2": 501, "3": 101, "4": 50},
+    "cipa_thresholds": {"1": 81, "2": 51, "3": 20, "4": 20},
+    "pgr_me_epp_risk_grades": [1, 2],
+    "pcmso_me_epp_risk_grades": [1, 2]
+  },
+  "rules": [
+    {
+      "code": "NR-01",
+      "title": "Disposições Gerais e Gerenciamento de Riscos Ocupacionais (GRO/PGR)",
+      "category": "geral",
+      "vigencia_status": "vigente",
+      "screening_question": "Foram identificados perigos, exposições e processos de SST para o GRO/PGR do estabelecimento?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["gerenciamento de riscos", "gro", "pgr", "ordem de servico", "capacitacao de sst"],
+        "equipment": [],
+        "exposures": ["risco ocupacional", "perigo ocupacional", "fator psicossocial"],
+        "installations": ["estabelecimento", "unidade operacional"]
+      },
+      "exceptions": [
+        {"id": "NR01-MEI", "condition": "porte == MEI", "description": "MEI dispensado de elaborar PGR (NR-01 item 1.8.6), mantendo obrigações de informação e prevenção."},
+        {"id": "NR01-ME-EPP", "condition": "porte in (ME, EPP) and risk_grade in (1, 2) and no_physical_chemical_biological", "description": "ME/EPP de Graus de Risco 1 e 2 sem exposições físicas, químicas ou biológicas podem ser dispensadas do PGR mediante Declaração de Inexistência de Riscos (NR-01 item 1.8.4) — confirmar tecnicamente."}
+      ],
+      "required_documents": [
+        {"name": "PGR — Programa de Gerenciamento de Riscos (Inventário + Plano de Ação)", "patterns": ["pgr", "programa de gerenciamento de riscos", "gro", "inventario de riscos"], "periodicity_days": 730},
+        {"name": "Ordens de Serviço de SST e Registros de Integração", "patterns": ["ordem de servico", "os de seguranca", "integracao de seguranca"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Integração e Capacitação Inicial de SST (NR-01)", "periodicity_months": 24, "audience": "Todos os trabalhadores admitidos ou com mudança de função"}
+      ],
+      "inspection_items": [
+        "O PGR do estabelecimento contempla inventário de riscos atualizado e plano de ação com prazos e responsáveis?",
+        "Os trabalhadores receberam Ordens de Serviço de SST compatíveis com suas atividades reais?",
+        "Há evidência de revisão do GRO após mudanças de processo, layout ou incidentes?"
+      ]
+    },
+    {
+      "code": "NR-03",
+      "title": "Embargo e Interdição",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Há situações de risco grave e iminente, notificações ou histórico de embargo/interdição?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["risco grave e iminente", "interdicao", "embargo", "paralisacao"],
+        "equipment": [],
+        "exposures": ["risco grave", "risco iminente"],
+        "installations": []
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Registros de Avaliações de Risco Grave e Iminente / Termos de Fiscalização", "patterns": ["embargo", "interdicao", "risco grave e iminente"], "periodicity_days": 365}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "Existem condições de risco grave e iminente que exijam paralisação imediata de atividade ou equipamento?"
+      ]
+    },
+    {
+      "code": "NR-04",
+      "title": "Serviços Especializados em Segurança e em Medicina do Trabalho (SESMT)",
+      "category": "enquadramento",
+      "vigencia_status": "vigente",
+      "screening_question": "Foram verificados CNAE, Grau de Risco e efetivo por estabelecimento para dimensionamento do SESMT?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["sesmt", "dimensionamento", "engenheiro de seguranca", "tecnico de seguranca", "medico do trabalho"],
+        "equipment": [],
+        "exposures": [],
+        "installations": []
+      },
+      "exceptions": [
+        {"id": "NR04-ABAIXO", "condition": "headcount < sesmt_threshold", "description": "Efetivo abaixo do limiar do Anexo II da NR-04 para SESMT próprio; avaliar SESMT compartilhado/regionalizado se aplicável."}
+      ],
+      "required_documents": [
+        {"name": "Enquadramento CNAE / Grau de Risco e Dimensionamento SESMT (NR-04)", "patterns": ["sesmt", "dimensionamento", "grau de risco", "anexo ii"], "periodicity_days": 365}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "O dimensionamento do SESMT está atualizado conforme o CNAE preponderante e o efetivo real do estabelecimento?"
+      ]
+    },
+    {
+      "code": "NR-05",
+      "title": "Comissão Interna de Prevenção de Acidentes e de Assédio (CIPA)",
+      "category": "enquadramento",
+      "vigencia_status": "vigente",
+      "screening_question": "Há dados sobre efetivo e grau de risco para constituição de CIPA ou designação de representante NR-05?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["cipa", "sipat", "prevencao de acidentes", "combate ao assedio", "representante da cipa"],
+        "equipment": [],
+        "exposures": [],
+        "installations": []
+      },
+      "exceptions": [
+        {"id": "NR05-MEI", "condition": "porte == MEI", "description": "MEI dispensado de constituir CIPA e de nomear representante (NR-05 item 5.4.13.2)."},
+        {"id": "NR05-DESIGNADO", "condition": "headcount < cipa_threshold", "description": "Abaixo do limiar do Quadro I da NR-05: aplicável nomeação de representante designado com treinamento anual."}
+      ],
+      "required_documents": [
+        {"name": "Atas de Eleição/Posse/Reuniões da CIPA ou Termo de Designado NR-05", "patterns": ["cipa", "ata de eleicao", "ata de posse", "designado cipa", "sipat"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Treinamento da CIPA / Representante Designado e Prevenção ao Assédio (NR-05)", "periodicity_months": 12, "audience": "Membros titulares/suplentes da CIPA ou representante designado"}
+      ],
+      "inspection_items": [
+        "O mandato da CIPA ou do representante designado está vigente, com atas mensais e ações de prevenção ao assédio registradas?"
+      ]
+    },
+    {
+      "code": "NR-06",
+      "title": "Equipamento de Proteção Individual (EPI)",
+      "category": "transversal",
+      "vigencia_status": "vigente",
+      "screening_question": "Há atividades que demandem seleção, fornecimento, CA vigente e controle de EPIs?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["epi", "entrega de epi", "ficha de epi", "certificado de aprovacao"],
+        "equipment": ["capacete", "luva", "oculos de seguranca", "protetor auricular", "respirador", "botina"],
+        "exposures": [],
+        "installations": []
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Fichas de Entrega e Controle de EPI com CA vigente", "patterns": ["ficha de epi", "entrega de epi", "controle de epi", "certificado de aprovacao"], "periodicity_days": 180}
+      ],
+      "trainings": [
+        {"name": "Orientação sobre Uso, Guarda e Conservação de EPIs (NR-06)", "periodicity_months": 12, "audience": "Trabalhadores usuários de EPI"}
+      ],
+      "inspection_items": [
+        "Os EPIs em uso possuem Certificado de Aprovação (CA) válido e compatível com o risco do inventário?",
+        "As fichas de entrega estão assinadas e atualizadas com registros de substituição?"
+      ]
+    },
+    {
+      "code": "NR-07",
+      "title": "Programa de Controle Médico de Saúde Ocupacional (PCMSO)",
+      "category": "transversal",
+      "vigencia_status": "vigente",
+      "screening_question": "Há trabalhadores expostos a riscos ocupacionais demandando PCMSO e controle de ASOs?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["pcmso", "exame ocupacional", "aso", "saude ocupacional", "relatorio analitico"],
+        "equipment": [],
+        "exposures": [],
+        "installations": []
+      },
+      "exceptions": [
+        {"id": "NR07-ME-EPP", "condition": "porte in (ME, EPP) and risk_grade in (1, 2) and no_physical_chemical_biological", "description": "ME/EPP de Graus de Risco 1 e 2 sem riscos físicos, químicos, biológicos ou ergonômicos identificados podem ser dispensadas do PCMSO (NR-07 item 7.1.3), mantendo exames admissionais/demissionais — confirmar com médico do trabalho."}
+      ],
+      "required_documents": [
+        {"name": "PCMSO — Programa de Controle Médico de Saúde Ocupacional e Relatório Analítico", "patterns": ["pcmso", "controle medico", "relatorio analitico"], "periodicity_days": 365},
+        {"name": "Controle de ASOs (Admissionais, Periódicos e Retorno)", "patterns": ["aso", "atestado de saude ocupacional", "exame periodico"], "periodicity_days": 365}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "O PCMSO está alinhado aos riscos do PGR e possui médico responsável identificado?",
+        "Os ASOs periódicos dos trabalhadores estão dentro da validade?"
+      ]
+    },
+    {
+      "code": "NR-08",
+      "title": "Edificações",
+      "category": "transversal",
+      "vigencia_status": "vigente",
+      "screening_question": "Foram verificadas condições de pisos, escadas, guarda-corpos e circulação das edificações?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["inspecao predial", "circulacao"],
+        "equipment": [],
+        "exposures": [],
+        "installations": ["edificacao", "piso", "escada", "guarda-corpo", "rampa", "mezanino", "galpao"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Registros de Inspeção Predial, Pisos e Circulação (NR-08)", "patterns": ["inspecao predial", "edificacao", "guarda-corpo", "planta baixa"], "periodicity_days": 365}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "Pisos, escadas, rampas e plataformas possuem superfície antiderrapante, sinalização e guarda-corpos íntegros?"
+      ]
+    },
+    {
+      "code": "NR-09",
+      "title": "Avaliação e Controle das Exposições Ocupacionais a Agentes Físicos, Químicos e Biológicos",
+      "category": "transversal",
+      "vigencia_status": "vigente",
+      "screening_question": "Há exposição potencial a agentes físicos, químicos ou biológicos que exija avaliação quantitativa/qualitativa?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["higiene ocupacional", "dosimetria", "avaliacao ambiental", "avaliacao quantitativa"],
+        "equipment": ["decibelimetro", "dosimetro", "bomba gravimetrica"],
+        "exposures": ["ruido", "calor", "vibracao", "poeira", "fumos", "nevoas", "solvente", "agente quimico", "agente fisico", "agente biologico"],
+        "installations": []
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Laudos / Avaliações de Higiene Ocupacional (Agentes Físicos, Químicos e Biológicos)", "patterns": ["higiene ocupacional", "dosimetria", "avaliacao ambiental", "avaliacao quantitativa"], "periodicity_days": 365}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "Exposições a ruído, calor, poeiras ou agentes químicos possuem avaliações técnicas atualizadas com equipamentos calibrados?"
+      ]
+    },
+    {
+      "code": "NR-10",
+      "title": "Segurança em Instalações e Serviços em Eletricidade",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Existem intervenções em instalações elétricas, painéis energizados ou subestações?",
+      "cnae_prefixes": ["35", "4221", "4321", "33"],
+      "signals": {
+        "activities": ["servico eletrico", "manutencao eletrica", "eletricista", "bloqueio eletrico", "loto"],
+        "equipment": ["painel eletrico", "quadro eletrico", "transformador", "gerador", "cabine primaria"],
+        "exposures": ["choque eletrico", "arco eletrico", "alta tensao", "baixa tensao"],
+        "installations": ["subestacao", "instalacao eletrica", "spda", "aterramento"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Prontuário de Instalações Elétricas (PIE) e Laudo SPDA/Aterramento", "patterns": ["prontuario de instalacoes eletricas", "pie", "laudo eletrico", "spda", "aterramento"], "periodicity_days": 365},
+        {"name": "Diagramas Unifilares Atualizados e Autorizações NR-10", "patterns": ["diagrama unifilar", "esquema unifilar", "nr-10", "autorizacao eletrica"], "periodicity_days": 730}
+      ],
+      "trainings": [
+        {"name": "Segurança em Instalações e Serviços em Eletricidade (NR-10 Básico / Reciclagem)", "periodicity_months": 24, "audience": "Eletricistas e profissionais autorizados a intervir em instalações elétricas"}
+      ],
+      "inspection_items": [
+        "Os quadros elétricos estão sinalizados, fechados, identificados e com diagrama unifilar atualizado?",
+        "Os trabalhadores que intervêm em eletricidade possuem treinamento NR-10 válido e autorização formal?"
+      ]
+    },
+    {
+      "code": "NR-11",
+      "title": "Transporte, Movimentação, Armazenagem e Manuseio de Materiais",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Há movimentação mecanizada de cargas (empilhadeiras, pontes rolantes, talhas) ou armazenagem em altura?",
+      "cnae_prefixes": ["49", "52", "46", "5231", "5232", "5239"],
+      "signals": {
+        "activities": ["movimentacao de cargas", "icamento", "armazenagem", "expedicao", "carga e descarga", "paletizacao"],
+        "equipment": ["empilhadeira", "ponte rolante", "talha", "guindaste", "munck", "transpaleteira", "elevador de carga", "porta-palete"],
+        "exposures": ["atropelamento", "queda de carga", "esmagamento"],
+        "installations": ["doca", "centro de distribuicao", "armazem", "almoxarifado"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Checklists de Inspeção e Manutenção de Equipamentos de Movimentação (NR-11)", "patterns": ["empilhadeira", "ponte rolante", "talha", "inspecao de icamento", "nr-11"], "periodicity_days": 180},
+        {"name": "Habilitação, Crachá e Capacitação de Operadores NR-11", "patterns": ["operador de empilhadeira", "nr-11", "movimentacao de cargas"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Operação Segura de Empilhadeira / Ponte Rolante / Equipamentos de Movimentação (NR-11)", "periodicity_months": 12, "audience": "Operadores de equipamentos de movimentação de materiais"}
+      ],
+      "inspection_items": [
+        "Empilhadeiras, talhas e pontes rolantes possuem checklist diário, sinalização sonora/luminosa e capacidade de carga indicada?",
+        "Os operadores portam identificação/crachá com validade do exame de saúde e capacitação?"
+      ]
+    },
+    {
+      "code": "NR-12",
+      "title": "Segurança no Trabalho em Máquinas e Equipamentos",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Há operação, ajuste, limpeza ou manutenção de máquinas e equipamentos motorizados?",
+      "cnae_prefixes": ["10", "11", "13", "15", "16", "17", "22", "23", "24", "25", "28", "29", "30", "31", "33"],
+      "signals": {
+        "activities": ["usinagem", "estampagem", "corte e dobra", "manutencao de maquinas", "operacao de maquinas"],
+        "equipment": ["prensa", "torno", "cnc", "fresadora", "serra", "guilhotina", "injetora", "extrusora", "esteira", "misturador", "compressor", "maquina"],
+        "exposures": ["aprisionamento", "esmagamento", "corte", "projecao de particulas"],
+        "installations": ["linha de producao", "fabrica", "oficina mecanica"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Inventário Atualizado de Máquinas e Equipamentos (NR-12)", "patterns": ["inventario de maquinas", "lista de maquinas", "cadastro de maquinas"], "periodicity_days": 365},
+        {"name": "Apreciação de Riscos e Laudo Técnico de Adequação NR-12", "patterns": ["apreciacao de riscos", "laudo nr-12", "nr-12", "hrn"], "periodicity_days": 730},
+        {"name": "Procedimentos de Operação, Manutenção e Bloqueio (LOTO)", "patterns": ["procedimento de manutencao", "bloqueio e etiquetagem", "loto", "manual de operacao"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Capacitação para Operação Segura de Máquinas e Equipamentos (NR-12)", "periodicity_months": 24, "audience": "Operadores e mantenedores de máquinas"}
+      ],
+      "inspection_items": [
+        "As zonas de perigo das máquinas possuem proteções fixas ou móveis intertravadas e botões de parada de emergência funcionais?",
+        "O inventário de máquinas e os procedimentos de bloqueio/manutenção estão disponíveis no setor?"
+      ]
+    },
+    {
+      "code": "NR-13",
+      "title": "Caldeiras, Vasos de Pressão, Tubulações e Tanques Metálicos de Armazenamento",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Existem caldeiras, vasos de pressão, compressores de ar com reservatório ou autoclaves?",
+      "cnae_prefixes": ["1011", "1012", "19", "20", "24"],
+      "signals": {
+        "activities": ["operacao de caldeira", "inspecao nr-13", "teste hidrostatico"],
+        "equipment": ["caldeira", "vaso de pressao", "autoclave", "compressor de ar", "reservatorio de ar", "valvula de seguranca", "manometro"],
+        "exposures": ["explosao", "alta pressao", "vapor"],
+        "installations": ["casa de caldeiras", "tubulacao de vapor"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Prontuário, Registro de Segurança e Relatórios de Inspeção NR-13 com ART", "patterns": ["prontuario nr-13", "vaso de pressao", "caldeira", "inspecao nr-13", "valvula de seguranca"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Treinamento de Segurança na Operação de Caldeiras / Unidades de Processo (NR-13)", "periodicity_months": 24, "audience": "Operadores de caldeiras e unidades de processo"}
+      ],
+      "inspection_items": [
+        "Vasos de pressão e caldeiras possuem placa de identificação, válvula de segurança calibrada, manômetro funcional e inspeção NR-13 dentro do prazo?"
+      ]
+    },
+    {
+      "code": "NR-14",
+      "title": "Fornos",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Há fornos industriais ou processos térmicos de alta temperatura?",
+      "cnae_prefixes": ["24", "2320", "2391"],
+      "signals": {
+        "activities": ["fundicao", "tratamento termico", "siderurgia"],
+        "equipment": ["forno industrial", "alto-forno", "forno de fundicao", "estufa industrial"],
+        "exposures": ["calor radiante", "queimadura", "gases de combustao"],
+        "installations": ["aciaria", "fundicao"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Inventário e Procedimentos de Operação e Controle Térmico de Fornos (NR-14)", "patterns": ["forno industrial", "nr-14", "controle termico"], "periodicity_days": 365}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "Os fornos possuem revestimento refratário íntegro, sistema de exaustão de gases e proteção contra risco de explosão/queimadura?"
+      ]
+    },
+    {
+      "code": "NR-15",
+      "title": "Atividades e Operações Insalubres",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Há exposições acima dos limites de tolerância ou atividades potencialmente insalubres a avaliar tecnicamente?",
+      "cnae_prefixes": ["05", "07", "08", "1011", "24", "38", "86"],
+      "signals": {
+        "activities": ["insalubridade", "ltcat", "laudo de insalubridade"],
+        "equipment": [],
+        "exposures": ["ruido continuo", "calor", "radiacao ionizante", "poeira mineral", "silica", "agente biologico", "benzeno", "frio"],
+        "installations": ["camara fria", "laboratorio", "hospital"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Laudo Técnico de Insalubridade (NR-15) e LTCAT", "patterns": ["laudo de insalubridade", "ltcat", "nr-15", "insalubridade"], "periodicity_days": 365}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "As exposições potencialmente insalubres foram avaliadas por Engenheiro de Segurança ou Médico do Trabalho habilitado?"
+      ]
+    },
+    {
+      "code": "NR-16",
+      "title": "Atividades e Operações Perigosas",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Há operações com inflamáveis, explosivos, energia elétrica, radiações ou motocicletas (periculosidade)?",
+      "cnae_prefixes": ["0600", "19", "20", "35", "4681", "4731", "4784", "80"],
+      "signals": {
+        "activities": ["periculosidade", "abastecimento", "transporte de inflamaveis", "motoboy", "motocicleta", "vigilancia armada"],
+        "equipment": ["tanque de combustivel", "bomba de combustivel", "motocicleta"],
+        "exposures": ["inflamavel", "explosivo", "radiacao ionizante", "energia eletrica"],
+        "installations": ["posto de combustivel", "area classificada", "subestacao"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Laudo Técnico de Periculosidade (NR-16)", "patterns": ["laudo de periculosidade", "periculosidade", "nr-16"], "periodicity_days": 365}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "Áreas de risco de periculosidade estão delimitadas, sinalizadas e avaliadas por profissional habilitado?"
+      ]
+    },
+    {
+      "code": "NR-17",
+      "title": "Ergonomia",
+      "category": "transversal",
+      "vigencia_status": "vigente",
+      "screening_question": "Há postos informatizados, atendimento, trabalho repetitivo ou levantamento manual de cargas?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["ergonomia", "aep", "aet", "escritorio", "teleatendimento", "checkout", "levantamento manual de carga", "trabalho repetitivo"],
+        "equipment": ["computador", "estacao de trabalho", "mobiliario", "cadeira ergonomica"],
+        "exposures": ["postura inadequada", "esforco repetitivo", "sobrecarga fisica", "fadiga"],
+        "installations": ["escritorio", "administrativo", "caixa", "linha de montagem"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "AEP (Avaliação Ergonômica Preliminar) e/ou AET (Análise Ergonômica do Trabalho)", "patterns": ["aep", "aet", "avaliacao ergonomica", "analise ergonomica", "nr-17"], "periodicity_days": 730}
+      ],
+      "trainings": [
+        {"name": "Orientações Ergonômicas e Levantamento Seguro de Cargas (NR-17)", "periodicity_months": 24, "audience": "Trabalhadores em postos administrativos, operacionais ou de movimentação manual"}
+      ],
+      "inspection_items": [
+        "Foi realizada Avaliação Ergonômica Preliminar (AEP) contemplando mobiliário, iluminação, pausas e organização do trabalho?"
+      ]
+    },
+    {
+      "code": "NR-18",
+      "title": "Segurança e Saúde no Trabalho na Indústria da Construção",
+      "category": "setorial",
+      "vigencia_status": "vigente",
+      "screening_question": "Há obras, reformas estruturais, escavações, demolições ou canteiros de obras?",
+      "cnae_prefixes": ["41", "42", "43"],
+      "signals": {
+        "activities": ["construcao civil", "obra", "escavacao", "demolicao", "concretagem", "alvenaria", "terraplenagem"],
+        "equipment": ["andaime", "betoneira", "grua", "guincho de coluna", "balancim", "serra circular de bancada"],
+        "exposures": ["queda de altura", "soterramento", "queda de materiais"],
+        "installations": ["canteiro de obras", "area de vivencia", "tapume"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "PGR da Obra (NR-18) elaborado por profissional legalmente habilitado", "patterns": ["pgr da obra", "nr-18", "canteiro de obras", "projeto de protecao coletiva"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Capacitação Inicial e Periódica da Indústria da Construção (NR-18 Anexo I)", "periodicity_months": 24, "audience": "Trabalhadores em canteiros de obras"}
+      ],
+      "inspection_items": [
+        "O canteiro possui PGR específico da obra, áreas de vivência adequadas, proteções coletivas contra quedas e controle de andaimes/escavações?"
+      ]
+    },
+    {
+      "code": "NR-19",
+      "title": "Explosivos",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Há fabricação, armazenamento, transporte ou detonação de explosivos?",
+      "cnae_prefixes": ["2092"],
+      "signals": {
+        "activities": ["detonacao", "desmonte com explosivo", "plano de fogo"],
+        "equipment": ["detonador", "explosivo"],
+        "exposures": ["explosao", "onda de choque"],
+        "installations": ["paiol", "deposito de explosivos"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Licenças do Exército, Plano de Fogo e Controles de Explosivos (NR-19)", "patterns": ["explosivo", "paiol", "plano de fogo", "nr-19"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Capacitação em Manuseio e Segurança com Explosivos (NR-19)", "periodicity_months": 12, "audience": "Blaster e equipe autorizada"}
+      ],
+      "inspection_items": [
+        "O armazenamento e manuseio de explosivos respeitam distâncias de segurança, controle de acesso e licenciamento vigente?"
+      ]
+    },
+    {
+      "code": "NR-20",
+      "title": "Segurança e Saúde no Trabalho com Inflamáveis e Combustíveis",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Há armazenamento, manuseio ou abastecimento de líquidos inflamáveis, combustíveis ou GLP?",
+      "cnae_prefixes": ["19", "20", "4681", "4682", "4731", "4784"],
+      "signals": {
+        "activities": ["abastecimento", "armazenamento de combustivel", "manuseio de inflamaveis", "pintura com solvente"],
+        "equipment": ["tanque de diesel", "tanque de combustivel", "central de glp", "bomba de abastecimento"],
+        "exposures": ["atmosfera explosiva", "incendio", "vapores inflamaveis"],
+        "installations": ["posto de combustivel", "deposito de inflamaveis", "tancagem"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Prontuário da Instalação NR-20 e Plano de Resposta a Emergências", "patterns": ["prontuario nr-20", "nr-20", "inflamaveis", "combustiveis"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Capacitação em Inflamáveis e Combustíveis (NR-20 — Iniciação/Básico/Intermediário)", "periodicity_months": 36, "audience": "Trabalhadores que adentram ou operam instalações com inflamáveis"}
+      ],
+      "inspection_items": [
+        "A instalação com inflamáveis está classificada (Classe I, II ou III), com bacia de contenção, aterramento e plano de emergência?"
+      ]
+    },
+    {
+      "code": "NR-21",
+      "title": "Trabalhos a Céu Aberto",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Há atividades realizadas ao ar livre com exposição a intempéries e radiação solar?",
+      "cnae_prefixes": ["01", "02", "05", "07", "08", "41", "42", "38"],
+      "signals": {
+        "activities": ["trabalho a ceu aberto", "trabalho ao ar livre", "campo", "lavoura", "obra externa", "coleta externa"],
+        "equipment": [],
+        "exposures": ["radiacao solar", "intemperies", "chuva", "calor externo"],
+        "installations": ["abrigo", "area externa", "frente de lavra"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Medidas de Proteção e Abrigos para Trabalho a Céu Aberto (NR-21)", "patterns": ["ceu aberto", "abrigo", "protecao solar", "nr-21"], "periodicity_days": 365}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "Os trabalhadores em atividades a céu aberto dispõem de abrigos contra intempéries, água potável e proteção solar?"
+      ]
+    },
+    {
+      "code": "NR-22",
+      "title": "Segurança e Saúde Ocupacional na Mineração",
+      "category": "setorial",
+      "vigencia_status": "vigente",
+      "screening_question": "Há atividades de mineração, lavra a céu aberto/subterrânea, britagem ou beneficiamento mineral?",
+      "cnae_prefixes": ["05", "07", "08", "09"],
+      "signals": {
+        "activities": ["mineracao", "lavra", "beneficiamento mineral", "britagem", "pedreira", "extracao mineral"],
+        "equipment": ["britador", "escavadeira", "caminhao fora de estrada", "perfuratriz", "correia transportadora"],
+        "exposures": ["poeira mineral", "silica", "desmoronamento", "ruido intenso", "vibracao"],
+        "installations": ["mina", "cava", "barragem de rejeitos", "pilha de esteril", "pedreira"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "PGR da Mineração (NR-22), Plano de Trânsito e Plano de Atendimento a Emergências", "patterns": ["nr-22", "mineracao", "plano de transito", "lavra", "pgr mineracao"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Treinamento Introdutório e Específico de Mineração (NR-22)", "periodicity_months": 12, "audience": "Trabalhadores em frentes de lavra, britagem e beneficiamento"}
+      ],
+      "inspection_items": [
+        "A unidade mineral possui PGR-NR-22, plano de trânsito em mina, monitoramento de poeira mineral/sílica e gestão de estabilidade de taludes/pilhas?"
+      ]
+    },
+    {
+      "code": "NR-23",
+      "title": "Proteção Contra Incêndios",
+      "category": "transversal",
+      "vigencia_status": "vigente",
+      "screening_question": "As medidas de prevenção e combate a incêndio, saídas de emergência e AVCB/CLCB foram verificadas?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["brigada de incendio", "combate a incendio", "evacuacao", "simulado"],
+        "equipment": ["extintor", "hidrante", "alarme de incendio", "iluminacao de emergencia", "sprinkler"],
+        "exposures": ["incendio", "fumaca"],
+        "installations": ["saida de emergencia", "rota de fuga", "avcb", "clcb"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "AVCB / CLCB vigente e Inspeções de Extintores/Hidrantes (NR-23)", "patterns": ["avcb", "clcb", "extintor", "hidrante", "corpo de bombeiros"], "periodicity_days": 365},
+        {"name": "Plano de Emergência e Registros de Brigada/Simulado", "patterns": ["plano de emergencia", "brigada de incendio", "rota de fuga", "simulado"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Formação e Reciclagem de Brigada de Incêndio e Abandono de Área (NR-23)", "periodicity_months": 12, "audience": "Brigadistas designados por turno/estabelecimento"}
+      ],
+      "inspection_items": [
+        "Extintores e hidrantes estão desobstruídos, sinalizados e dentro da validade de recarga/teste hidrostático?",
+        "Saídas de emergência estão destrancadas, desobstruídas e com iluminação de emergência operacional?"
+      ]
+    },
+    {
+      "code": "NR-24",
+      "title": "Condições Sanitárias e de Conforto nos Locais de Trabalho",
+      "category": "transversal",
+      "vigencia_status": "vigente",
+      "screening_question": "Foram verificados sanitários, vestiários, refeitório e fornecimento de água potável?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["higiene", "alimentacao"],
+        "equipment": ["bebedouro", "armario"],
+        "exposures": [],
+        "installations": ["sanitario", "banheiro", "vestiario", "refeitorio", "copa", "alojamento", "agua potavel"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Inspeção de Condições Sanitárias, Vestiários, Refeitório e Potabilidade da Água (NR-24)", "patterns": ["sanitario", "vestiario", "refeitorio", "agua potavel", "nr-24"], "periodicity_days": 180}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "Sanitários, vestiários e refeitório estão limpos, dimensionados ao efetivo e com análise periódica de potabilidade da água?"
+      ]
+    },
+    {
+      "code": "NR-25",
+      "title": "Resíduos Industriais",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Há geração, armazenamento temporário ou destinação de resíduos ou efluentes industriais?",
+      "cnae_prefixes": ["10", "13", "16", "17", "19", "20", "22", "23", "24", "25", "28", "29", "38", "39"],
+      "signals": {
+        "activities": ["descarte de residuos", "destinacao de residuos", "tratamento de efluentes", "pgrs"],
+        "equipment": [],
+        "exposures": ["residuo perigoso", "efluente industrial", "oleo usado", "borra"],
+        "installations": ["central de residuos", "ete", "baia de residuos"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "PGRS / Inventário de Resíduos Industriais e Manifestos MTR (NR-25)", "patterns": ["pgrs", "residuo industrial", "mtr", "destinacao de residuos", "nr-25"], "periodicity_days": 365}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "Resíduos industriais estão segregados, identificados, contidos contra vazamentos e com comprovantes de destinação (MTR)?"
+      ]
+    },
+    {
+      "code": "NR-26",
+      "title": "Sinalização de Segurança",
+      "category": "transversal",
+      "vigencia_status": "vigente",
+      "screening_question": "Há produtos químicos perigosos (FDS/GHS) e necessidade de sinalização de segurança?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["rotulagem", "sinalizacao de seguranca", "manuseio de produto quimico"],
+        "equipment": [],
+        "exposures": ["produto quimico", "solvente", "acido", "corrosivo", "toxico"],
+        "installations": ["deposito de quimicos", "almoxarifado quimico"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Inventário Químico, FDS (antiga FISPQ) atualizadas e Rotulagem GHS (NR-26)", "patterns": ["fds", "fispq", "ficha de dados de seguranca", "ghs", "sinalizacao de seguranca", "nr-26"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Leitura de FDS/Rotulagem GHS e Manuseio Seguro de Produtos Químicos (NR-26)", "periodicity_months": 24, "audience": "Trabalhadores expostos a produtos químicos"}
+      ],
+      "inspection_items": [
+        "Todos os produtos químicos possuem FDS acessível no local de uso e rotulagem GHS íntegra nos frascos fracionados?"
+      ]
+    },
+    {
+      "code": "NR-28",
+      "title": "Fiscalização e Penalidades",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Existem autos de infração, notificações ou prazos de fiscalização trabalhista em andamento?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["auto de infracao", "notificacao mte", "fiscalizacao trabalhista", "auditor fiscal"],
+        "equipment": [],
+        "exposures": [],
+        "installations": []
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Controle de Notificações, Autos de Infração e Cumprimento de Prazos (NR-28)", "patterns": ["auto de infracao", "notificacao mte", "nr-28"], "periodicity_days": 180}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "Existem notificações ou prazos de fiscalização do MTE em aberto com risco de autuação?"
+      ]
+    },
+    {
+      "code": "NR-29",
+      "title": "Segurança e Saúde no Trabalho Portuário",
+      "category": "setorial",
+      "vigencia_status": "vigente",
+      "screening_question": "Há operações portuárias, estiva ou movimentação em terminais portuários?",
+      "cnae_prefixes": ["5231", "5232", "5239"],
+      "signals": {
+        "activities": ["operacao portuaria", "estiva", "atracacao", "terminal portuario"],
+        "equipment": ["portainer", "guindaste portuario"],
+        "exposures": ["queda na agua", "carga portuaria"],
+        "installations": ["porto", "cais", "terminal portuario"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Documentação de SST Portuária, PCMSO/PGR Portuário e Plano de Controle de Emergência (NR-29)", "patterns": ["operacao portuaria", "ogmo", "nr-29"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Capacitação em Segurança no Trabalho Portuário (NR-29)", "periodicity_months": 24, "audience": "Trabalhadores portuários"}
+      ],
+      "inspection_items": [
+        "As operações no cais/terminal atendem ao plano de controle de emergência e sinalização portuária da NR-29?"
+      ]
+    },
+    {
+      "code": "NR-30",
+      "title": "Segurança e Saúde no Trabalho Aquaviário",
+      "category": "setorial",
+      "vigencia_status": "vigente",
+      "screening_question": "Há trabalho embarcado ou operações aquaviárias comerciais?",
+      "cnae_prefixes": ["50"],
+      "signals": {
+        "activities": ["trabalho aquaviario", "navegacao", "trabalho a bordo"],
+        "equipment": ["embarcacao", "rebocador", "balsa", "navio"],
+        "exposures": ["afogamento"],
+        "installations": ["embarcacao"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Documentação de Segurança e Saúde Aquaviária (NR-30)", "patterns": ["aquaviario", "embarcacao", "nr-30"], "periodicity_days": 365}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "A embarcação mantém registros de segurança a bordo e salvatagem conforme NR-30?"
+      ]
+    },
+    {
+      "code": "NR-31",
+      "title": "Segurança e Saúde no Trabalho na Agricultura, Pecuária, Silvicultura, Exploração Florestal e Aquicultura",
+      "category": "setorial",
+      "vigencia_status": "vigente",
+      "screening_question": "Há atividades rurais (agricultura, pecuária, silvicultura ou aquicultura)?",
+      "cnae_prefixes": ["01", "02", "03"],
+      "signals": {
+        "activities": ["agricultura", "pecuaria", "silvicultura", "aquicultura", "atividade rural", "colheita", "plantio", "pulverizacao", "manejo de gado"],
+        "equipment": ["trator", "colheitadeira", "pulverizador", "motosserra", "implemento agricola"],
+        "exposures": ["agrotoxico", "defensivo agricola", "animais peconhentos", "radiacao solar"],
+        "installations": ["fazenda", "lavoura", "silo agricola", "deposito de agrotoxicos", "alojamento rural"]
+      },
+      "exceptions": [
+        {"id": "NR31-RURAL", "condition": "rural_activity", "description": "Atividades rurais seguem o PGRTR (NR-31) como programa específico de gerenciamento de riscos rurais."}
+      ],
+      "required_documents": [
+        {"name": "PGRTR — Programa de Gerenciamento de Riscos no Trabalho Rural (NR-31)", "patterns": ["pgrtr", "nr-31", "trabalho rural"], "periodicity_days": 365},
+        {"name": "Controle de Agrotóxicos, Receituário Agronômico e Destinação de Embalagens", "patterns": ["agrotoxico", "defensivo agricola", "receituario agronomico", "triplice lavagem"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Capacitação em Aplicação Segura de Agrotóxicos e Operação de Máquinas Agrícolas (NR-31)", "periodicity_months": 24, "audience": "Trabalhadores rurais expostos a agrotóxicos ou operadores de máquinas agrícolas"}
+      ],
+      "inspection_items": [
+        "A propriedade possui PGRTR vigente, depósito sinalizado de agrotóxicos, abrigos de campo e máquinas agrícolas com proteções?"
+      ]
+    },
+    {
+      "code": "NR-32",
+      "title": "Segurança e Saúde no Trabalho em Serviços de Saúde",
+      "category": "setorial",
+      "vigencia_status": "vigente",
+      "screening_question": "Há atividades em hospitais, clínicas, laboratórios ou assistência à saúde?",
+      "cnae_prefixes": ["86", "87"],
+      "signals": {
+        "activities": ["servico de saude", "assistencia a saude", "coleta laboratorial", "enfermagem", "atendimento medico", "odontologia", "radiologia"],
+        "equipment": ["perfurocortante", "agulha", "autoclave", "raio-x", "tomografo", "centrifuga"],
+        "exposures": ["material biologico", "sangue", "fluido biologico", "radiacao ionizante", "quimioterapico"],
+        "installations": ["hospital", "clinica", "laboratorio", "posto de coleta", "ambulatorio", "uti"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "PGRSS, Plano de Prevenção de Riscos com Perfurocortantes e Programa de Imunização (NR-32)", "patterns": ["pgrss", "perfurocortante", "imunizacao", "vacinacao", "nr-32", "material biologico"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Capacitação em Biossegurança, Perfurocortantes e Resíduos de Saúde (NR-32)", "periodicity_months": 12, "audience": "Profissionais de saúde, coleta, laboratório e higienização"}
+      ],
+      "inspection_items": [
+        "Os coletores de perfurocortantes estão íntegros e abaixo do limite de preenchimento, e o cartão vacinal da equipe está controlado?",
+        "Há proibição de adornos e calçados abertos em áreas assistenciais e PGRSS vigente?"
+      ]
+    },
+    {
+      "code": "NR-33",
+      "title": "Segurança e Saúde nos Trabalhos em Espaços Confinados",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Existem tanques, silos, galerias, cisternas ou poços com entrada de trabalhadores?",
+      "cnae_prefixes": [],
+      "signals": {
+        "activities": ["espaco confinado", "entrada em tanque", "limpeza de silo", "pet", "permissao de entrada"],
+        "equipment": ["detector de gases", "insuflador", "tripe de resgate"],
+        "exposures": ["atmosfera perigosa", "deficiencia de oxigenio", "gases toxicos", "engolfamento"],
+        "installations": ["silo", "tanque fechado", "galeria subterranea", "cisterna", "poco de visita", "reator"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Cadastro de Espaços Confinados, PET (Permissão de Entrada e Trabalho) e Plano de Resgate (NR-33)", "patterns": ["espaco confinado", "pet", "permissao de entrada", "nr-33", "vigia", "supervisor de entrada"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Capacitação para Trabalhadores Autorizados, Vigias e Supervisores de Entrada (NR-33)", "periodicity_months": 12, "audience": "Trabalhadores autorizados, vigias e supervisores de espaço confinado"}
+      ],
+      "inspection_items": [
+        "Todos os espaços confinados estão cadastrados, sinalizados e bloqueados contra entrada não autorizada?",
+        "As entradas ocorrem somente com PET emitida, monitoramento contínuo de gases e equipe de resgate definida?"
+      ]
+    },
+    {
+      "code": "NR-34",
+      "title": "Condições e Meio Ambiente de Trabalho na Indústria da Construção, Reparação e Desmonte Naval",
+      "category": "setorial",
+      "vigencia_status": "vigente",
+      "screening_question": "Há atividades de construção, reparação ou desmonte naval em estaleiros?",
+      "cnae_prefixes": ["3011", "3012"],
+      "signals": {
+        "activities": ["construcao naval", "reparacao naval", "desmonte naval", "estaleiro"],
+        "equipment": [],
+        "exposures": ["trabalho a quente", "jateamento"],
+        "installations": ["estaleiro", "dique seco"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "APR, Permissão de Trabalho (PT) e Controles de Estaleiro (NR-34)", "patterns": ["estaleiro", "reparacao naval", "nr-34"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Capacitação Admissional e Específica da Indústria Naval (NR-34)", "periodicity_months": 12, "audience": "Trabalhadores em estaleiros"}
+      ],
+      "inspection_items": [
+        "Serviços a quente, pintura e movimentação no estaleiro possuem APR e PT válidas?"
+      ]
+    },
+    {
+      "code": "NR-35",
+      "title": "Trabalho em Altura",
+      "category": "atividade",
+      "vigencia_status": "vigente",
+      "screening_question": "Há atividades executadas acima de 2,00 m do nível inferior onde haja risco de queda?",
+      "cnae_prefixes": ["41", "42", "43", "35"],
+      "signals": {
+        "activities": ["trabalho em altura", "manutencao de telhado", "acesso por corda", "instalacao em altura"],
+        "equipment": ["cinto paraquedista", "talabarte", "linha de vida", "trava-quedas", "plataforma elevatoria", "pta", "escada de marinheiro"],
+        "exposures": ["risco de queda", "queda com diferenca de nivel"],
+        "installations": ["telhado", "cobertura", "fachada", "torre", "poste"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "APR, Permissão de Trabalho (PT), Procedimentos e Inspeção de SPIQ/Ancoragem (NR-35)", "patterns": ["trabalho em altura", "nr-35", "linha de vida", "ancoragem", "permissao de trabalho"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Capacitação Teórica e Prática para Trabalho em Altura (NR-35)", "periodicity_months": 24, "audience": "Trabalhadores que executam atividades acima de 2,0 m com risco de queda"}
+      ],
+      "inspection_items": [
+        "Pontos de ancoragem, linhas de vida e cintos paraquedistas possuem inspeção registrada e capacitação NR-35 válida?",
+        "Atividades não rotineiras em altura são precedidas de APR e Permissão de Trabalho?"
+      ]
+    },
+    {
+      "code": "NR-36",
+      "title": "Segurança e Saúde no Trabalho em Empresas de Abate e Processamento de Carnes e Derivados",
+      "category": "setorial",
+      "vigencia_status": "vigente",
+      "screening_question": "Há abate ou processamento industrial de carnes e derivados?",
+      "cnae_prefixes": ["1011", "1012", "1013"],
+      "signals": {
+        "activities": ["abate", "frigorifico", "desossa", "processamento de carnes"],
+        "equipment": ["serra de carcaça", "noria"],
+        "exposures": ["frio artificial", "amonia", "cortes", "repetitividade"],
+        "installations": ["frigorifico", "abatedouro", "camara fria"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Controle de Pausas Térmicas/Psicofisiológicas, Ergonomia e Segurança com Amônia (NR-36)", "patterns": ["frigorifico", "abatedouro", "nr-36", "amonia"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Capacitação em Segurança e Saúde em Frigoríficos (NR-36)", "periodicity_months": 24, "audience": "Trabalhadores de abate e processamento de carnes"}
+      ],
+      "inspection_items": [
+        "Estão implementadas pausas térmicas/ergonômicas, vestimentas térmicas e plano de emergência para amônia?"
+      ]
+    },
+    {
+      "code": "NR-37",
+      "title": "Segurança e Saúde em Plataformas de Petróleo",
+      "category": "setorial",
+      "vigencia_status": "vigente",
+      "screening_question": "Há operações em plataformas de petróleo offshore?",
+      "cnae_prefixes": ["0600", "0910"],
+      "signals": {
+        "activities": ["offshore", "plataforma de petroleo", "perfuracao maritima"],
+        "equipment": [],
+        "exposures": ["h2s", "explosao offshore"],
+        "installations": ["plataforma de petroleo", "fpso"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Documentação de Segurança em Plataformas de Petróleo (NR-37)", "patterns": ["plataforma de petroleo", "offshore", "nr-37"], "periodicity_days": 365}
+      ],
+      "trainings": [],
+      "inspection_items": [
+        "Os controles operacionais e de emergência offshore atendem à NR-37?"
+      ]
+    },
+    {
+      "code": "NR-38",
+      "title": "Segurança e Saúde no Trabalho nas Atividades de Limpeza Urbana e Manejo de Resíduos Sólidos",
+      "category": "setorial",
+      "vigencia_status": "vigente",
+      "screening_question": "Há coleta de resíduos sólidos urbanos, varrição, poda ou triagem de recicláveis?",
+      "cnae_prefixes": ["38", "39"],
+      "signals": {
+        "activities": ["limpeza urbana", "coleta de lixo", "coleta de residuos", "varricao", "poda de arvores", "triagem de reciclaveis"],
+        "equipment": ["caminhao compactador", "rocadeira"],
+        "exposures": ["atropelamento", "material perfurocortante", "agente biologico", "radiacao solar"],
+        "installations": ["aterro sanitario", "usina de triagem", "ponto de apoio"]
+      },
+      "exceptions": [],
+      "required_documents": [
+        {"name": "Procedimentos, Pontos de Apoio, Vacinação e Controles de Frota (NR-38)", "patterns": ["limpeza urbana", "coleta de residuos", "nr-38", "varricao"], "periodicity_days": 365}
+      ],
+      "trainings": [
+        {"name": "Capacitação em Segurança nas Atividades de Limpeza Urbana e Manejo de Resíduos (NR-38)", "periodicity_months": 12, "audience": "Coletores, motoristas, varredores e operadores de triagem"}
+      ],
+      "inspection_items": [
+        "Há pontos de apoio sanitário nas rotas, vestimentas de alta visibilidade, controle de caminhões compactadores e vacinação atualizada?"
+      ]
+    }
+  ]
+}

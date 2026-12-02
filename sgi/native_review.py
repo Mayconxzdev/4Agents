@@ -179,3 +179,62 @@ def verify_action_effectiveness(
         )
         event(db, cid, scope_id, 'verificar_eficacia', 'acao_corretiva', a.id, f'{a.verified_by or "-"}: {a.status} (eficaz={a.efficacy_verified})')
         db.commit()
+
+
+def nr_decisions(service, cid, *, scope_id=None):
+    from .enterprise_memory import scope_nodes
+    from .models import KnowledgeNode
+    with service.factory() as db:
+        rows = db.scalars(
+            scope_nodes(cid, scope_id)
+            .where(KnowledgeNode.identity.like('nr_decision:%'))
+            .order_by(KnowledgeNode.id.desc())
+        )
+        return [
+            {
+                'id': n.id,
+                'nr_code': n.identity.split(':', 1)[1],
+                'title': n.title,
+                'decision': (n.payload or {}).get('decision', ''),
+                'justification': (n.payload or {}).get('justification', ''),
+                'due_date': (n.payload or {}).get('due_date', ''),
+                'reviewer': (n.provenance or {}).get('actor', ''),
+                'stale': bool(n.stale),
+            }
+            for n in rows
+        ]
+
+
+def record_nr_decision(service, cid, nr_code, decision, justification, reviewer, *, due_date='', scope_id=None):
+    valid = (
+        'aplicável — confirmado',
+        'não aplicável — exceção validada',
+        'contradição esclarecida',
+        'pendente de vistoria',
+    )
+    code = (nr_code or '').strip().upper()
+    if not code:
+        raise ValueError('Informe o código da NR (ex.: NR-12, NR-32).')
+    if decision not in valid:
+        raise ValueError('Decisão profissional SST inválida.')
+    if not (reviewer or '').strip() or not (justification or '').strip():
+        raise ValueError('Informe o profissional habilitado responsável e a justificativa técnica.')
+    with service.factory() as db:
+        lock(db)
+        node = put(
+            db, cid, scope_id,
+            f'nr_decision:{code}',
+            'decisão',
+            f'Decisão profissional {code}',
+            {
+                'nr_code': code,
+                'decision': decision,
+                'justification': justification.strip(),
+                'due_date': (due_date or '').strip(),
+            },
+            {'origin': 'interna', 'actor': reviewer.strip()},
+            'verificado' if decision != 'pendente de vistoria' else 'pendente',
+        )
+        event(db, cid, scope_id, 'decisao_nr', 'nr', node.id, f'{code}: {decision} ({reviewer.strip()})')
+        db.commit()
+        return node.id

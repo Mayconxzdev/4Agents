@@ -200,6 +200,24 @@ TOOL_METADATA = {
         'consumes': ['pesquisa_empresa', 'diagnostico', 'normas_fontes', 'pesquisa', 'processos'],
         'query_focus': 'seguranca saude ocupacional nr maquinas eletricidade altura epi pgr pcmso',
     },
+    'gro_pgr': {
+        'agent': 'agente_02_sst',
+        'depends_on': ['nrs'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'nrs', 'processos'],
+        'query_focus': 'gro pgr inventario de riscos perigos exposicoes hierarquia de controles capacitacao sst',
+    },
+    'inspecao_sst': {
+        'agent': 'agente_02_sst',
+        'depends_on': ['nrs'],
+        'consumes': ['nrs', 'gro_pgr'],
+        'query_focus': 'inspecao sst checklist campo equipamentos protecoes sinalizacao condicoes reais',
+    },
+    'incidente_sst': {
+        'agent': 'agente_02_sst',
+        'depends_on': ['nrs'],
+        'consumes': ['nrs', 'gro_pgr'],
+        'query_focus': 'acidente incidente quase acidente arvore de causas cat contencao controles sst',
+    },
     'auditoria': {
         'agent': 'agente_01_iso',
         'depends_on': ['diagnostico', 'matriz', 'processos', 'sipoc_bpmn', 'riscos_fmea', 'analise', 'nrs'],
@@ -208,8 +226,8 @@ TOOL_METADATA = {
     },
     'nc_5w2h': {
         'agent': 'agente_01_iso',
-        'depends_on': ['auditoria', 'analise', 'matriz', 'nrs', 'bi_auto', 'indicadores'],
-        'consumes': ['diagnostico', 'processos', 'matriz', 'analise', 'auditoria', 'nrs', 'bi_auto', 'indicadores'],
+        'depends_on': ['auditoria', 'analise', 'matriz', 'nrs', 'gro_pgr', 'inspecao_sst', 'incidente_sst', 'bi_auto', 'indicadores'],
+        'consumes': ['diagnostico', 'processos', 'matriz', 'analise', 'auditoria', 'nrs', 'gro_pgr', 'inspecao_sst', 'incidente_sst', 'bi_auto', 'indicadores'],
         'query_focus': 'nao conformidade achados lacunas causa raiz acao corretiva prazo responsavel 5w2h',
     },
     'procedimento': {
@@ -226,8 +244,8 @@ TOOL_METADATA = {
     },
     'curso': {
         'agent': 'agente_04_ensino',
-        'depends_on': ['diagnostico', 'processos', 'matriz', 'analise', 'nrs', 'procedimento', 'nc_5w2h', 'formulario', 'bi_auto', 'indicadores'],
-        'consumes': ['pesquisa_empresa', 'diagnostico', 'processos', 'matriz', 'analise', 'nrs', 'procedimento', 'perfil_dados', 'bi_auto', 'indicadores', 'nc_5w2h', 'formulario'],
+        'depends_on': ['diagnostico', 'processos', 'matriz', 'analise', 'nrs', 'gro_pgr', 'procedimento', 'nc_5w2h', 'formulario', 'bi_auto', 'indicadores'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'processos', 'matriz', 'analise', 'nrs', 'gro_pgr', 'procedimento', 'perfil_dados', 'bi_auto', 'indicadores', 'nc_5w2h', 'formulario'],
         'query_focus': 'treinamento capacitacao objetivos modulos pratica avaliacao competencias',
     },
     'revisoes': {

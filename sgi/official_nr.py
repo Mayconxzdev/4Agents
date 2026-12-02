@@ -119,12 +119,31 @@ def extract_official_metadata(
         found_portarias.append((label, is_revoked))
 
     active = [p for p, rev in found_portarias if not rev]
+    revoked_portarias = [p for p, rev in found_portarias if rev]
     ordered = sorted(active or [p for p, _ in found_portarias], key=_portaria_sort_key, reverse=True)
     latest_portaria = ordered[0] if ordered else ''
+
+    # Detect explicit revocation or future effective date in official text
+    corpus_low = corpus.casefold()
+    vigencia_status = 'vigente'
+    if re.search(r'\bnorma\s+(?:regulamentadora\s+)?revogada\b|\brevogada\s+pela\s+portaria\b', corpus_low):
+        vigencia_status = 'revogada'
+    elif re.search(r'\bentra(?:rá)?\s+em\s+vigor\s+em\b|\bvigência\s+a\s+partir\s+de\b', corpus_low):
+        vigencia_status = 'vigencia_futura_ou_transicao'
+
+    effective_dates = sorted({
+        _normalize_iso_date(m.group(1))
+        for m in re.finditer(r'(?:vigor\s+em|vigência\s+a\s+partir\s+de)\s+(\d{2}/\d{2}/(?:19|20)\d{2})', corpus_low)
+        if _normalize_iso_date(m.group(1))
+    })
+
     return {
         'updated_at': updated_at,
         'latest_portaria': latest_portaria,
         'portarias': ordered[:20],
+        'revoked_portarias': revoked_portarias[:20],
+        'vigencia_status': vigencia_status,
+        'effective_dates': effective_dates,
         'version_label': format_official_version(latest_portaria, updated_at),
     }
 

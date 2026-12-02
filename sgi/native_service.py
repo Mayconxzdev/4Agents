@@ -573,7 +573,7 @@ class Service(MemoryService):
                         not valid_cnpj(getattr(branch,'identifier','')) else 'cadastro indicado para o escopo',
                         'authorized_urls':public_sources if discovery else []}
             previous_profile = latest_enterprise_profile(db,cid,scope_id)
-            keys=['mte_catalogo','mte_nr1','mte_nr12','mte_nr4','mte_nr33','mte_nr35'] if research and auto else (['mte_catalogo'] if research else [])
+            keys=['mte_catalogo'] if research else []
             intent=[];planning_notice=[]
             if ai and not providers:
                 planning_notice.append('Nenhum modelo autorizado disponível. O Portal usará os insumos e as ferramentas locais disponíveis.')

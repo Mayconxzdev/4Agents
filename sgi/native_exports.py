@@ -556,18 +556,18 @@ def export_desktop(db, job, company):
                     ),
                 )
             if r["tool"] == "nrs":
-                rows = [
-                    [x["code"], x["title"], x["state"], x["question"], x["declared"], "; ".join(x.get("documents_to_investigate", [])), x["source"], ""]
-                    for x in data["rows"]
-                ]
-                z.writestr(
-                    prefix + "/matriz-nrs.xlsx",
-                    sheet_file(
-                        "Investigação NR",
-                        ["NR", "Tema", "Triagem preliminar", "Pergunta", "Informação declarada", "Documentos candidatos", "Fonte", "Revisão profissional"],
-                        rows,
-                    ),
-                )
+                from . import sst_exports as sexp
+                z.writestr(prefix + "/matriz-nrs.xlsx", sexp.nrs_matrix_xlsx(data, company_name=company.name))
+            if r["tool"] == "gro_pgr":
+                from . import sst_exports as sexp
+                z.writestr(prefix + "/inventario-gro-pgr.xlsx", sexp.gro_pgr_xlsx(data, company_name=company.name))
+                z.writestr(prefix + "/relatorio-gro-pgr.docx", sexp.gro_pgr_docx(data, company_name=company.name, doc_code=f"SGI-PGR-{job.id:03d}"))
+            if r["tool"] == "inspecao_sst":
+                from . import sst_exports as sexp
+                z.writestr(prefix + "/roteiro-inspecao-sst.xlsx", sexp.inspecao_sst_xlsx(data, company_name=company.name))
+            if r["tool"] == "incidente_sst":
+                from . import sst_exports as sexp
+                z.writestr(prefix + "/investigacao-incidente-sst.docx", sexp.incidente_sst_docx(data, company_name=company.name, doc_code=f"SGI-INC-{job.id:03d}"))
             if r["tool"] == "indicadores":
                 rows = [[x["period"], x["value"], x["rows"], x.get("numerator"), x.get("denominator")] for x in data["measurements"]]
                 z.writestr(

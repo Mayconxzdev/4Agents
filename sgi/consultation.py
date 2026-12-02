@@ -39,6 +39,9 @@ TOOLS = {
     'capa_8d': 'Investigação de causas (5 Porquês, Ishikawa 6M) e CAPA 8D',
     'riscos_fmea': 'Matriz de riscos, oportunidades e FMEA (AIAG-VDA)',
     'spc_msa': 'Análise estatística SPC (CEP) e MSA (Gauge R&R)',
+    'gro_pgr': 'Inventário preliminar de riscos (GRO/PGR), controles e capacitação SST',
+    'inspecao_sst': 'Roteiro e checklist contextualizado de inspeção SST',
+    'incidente_sst': 'Investigação de incidentes/acidentes de trabalho e medidas de controle',
     'sintese_executiva': 'Síntese executiva consolidada dos agentes',
 }
 AI_TOOLS = {'procedimento', 'formulario', 'curso', 'analise', 'processos', 'nc_5w2h'}
@@ -57,6 +60,7 @@ class IntentPlan(Strict):
         'bi_auto', 'indicadores', 'matriz', 'processos', 'analise', 'nrs',
         'auditoria', 'nc_5w2h', 'procedimento', 'formulario', 'curso',
         'implantacao_sgi', 'sipoc_bpmn', 'capa_8d', 'riscos_fmea', 'spc_msa',
+        'gro_pgr', 'inspecao_sst', 'incidente_sst',
         'sintese_executiva',
     ]] = Field(default_factory=list, max_length=16)
     course_hours: float | None = Field(default=None, gt=0, le=40)
@@ -73,7 +77,8 @@ class Plan(Strict):
     tools: list[Literal[
         'diagnostico', 'nrs', 'auditoria', 'nc_5w2h', 'procedimento', 'indicadores',
         'formulario', 'curso', 'revisoes', 'matriz', 'analise', 'processos', 'pesquisa',
-        'implantacao_sgi', 'sipoc_bpmn', 'capa_8d', 'riscos_fmea', 'spc_msa', 'sintese_executiva',
+        'implantacao_sgi', 'sipoc_bpmn', 'capa_8d', 'riscos_fmea', 'spc_msa',
+        'gro_pgr', 'inspecao_sst', 'incidente_sst', 'sintese_executiva',
     ]] = Field(min_length=1, max_length=16)
 
 
@@ -522,6 +527,9 @@ _AGENT_BY_TOOL = {
     'pesquisa': 'Agente 02 (SST/NRs)',
     'normas_fontes': 'Agente 02 (SST/NRs)',
     'nrs': 'Agente 02 (SST/NRs)',
+    'gro_pgr': 'Agente 02 (SST/NRs)',
+    'inspecao_sst': 'Agente 02 (SST/NRs)',
+    'incidente_sst': 'Agente 02 (SST/NRs)',
     'perfil_dados': 'Agente 03 (Dados/BI/Formulários)',
     'bi_auto': 'Agente 03 (Dados/BI/Formulários)',
     'indicadores': 'Agente 03 (Dados/BI/Formulários)',
@@ -746,6 +754,28 @@ def _compact_step_result(tool_name: str, result_entry: dict) -> dict | None:
             'spc_summary': [{'label': s.get('label'), 'stable': s.get('stable'), 'cpk': (s.get('capability') or {}).get('cpk')} for s in (data.get('spc') or [])[:6]],
             'msa_summary': [{'label': m.get('label'), 'pct_grr': m.get('pct_grr'), 'ndc': m.get('ndc'), 'status': m.get('status')} for m in (data.get('msa') or [])[:4]],
         }
+    if tool_name == 'gro_pgr':
+        return {
+            'establishment': data.get('establishment', ''),
+            'summary': data.get('summary') or {},
+            'top_risks': [
+                {'nr': r.get('nr_code'), 'group': r.get('hazard_group'), 'level': r.get('risk_level'), 'state': r.get('epistemic_state')}
+                for r in (data.get('risk_inventory') or [])[:8]
+            ],
+            'trainings': [t.get('training') for t in (data.get('training_needs') or [])[:8]],
+        }
+    if tool_name == 'inspecao_sst':
+        return {
+            'establishment': data.get('establishment', ''),
+            'total_items': data.get('total_items', 0),
+        }
+    if tool_name == 'incidente_sst':
+        return {
+            'incidents': [
+                {'id': x.get('incident_id'), 'title': x.get('title'), 'status': x.get('efficacy_status')}
+                for x in (data.get('investigations') or [])[:6]
+            ],
+        }
     return None
 
 
@@ -786,7 +816,7 @@ def build_job_context(job, tool: str) -> dict:
                 authorized_parts.append(f"{row.get('reference', '')} {row.get('edition', '')} {row.get('code', '')}")
         elif src_tool == 'nrs':
             for row in (entry.get('data') or {}).get('rows') or []:
-                if row.get('declared') == 'sim' or row.get('profile_clues') or row.get('hint_clues') or row.get('candidate_source_ids'):
+                if row.get('candidate') or row.get('declared') == 'sim' or row.get('profile_clues') or row.get('hint_clues') or row.get('candidate_source_ids'):
                     authorized_parts.append(str(row.get('code', '')))
         elif src_tool in ('normas_fontes', 'pesquisa'):
             for cap in (entry.get('data') or {}).get('captures') or []:
@@ -1260,13 +1290,50 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         return {**base, 'data': data, 'sources': lineage, 'context_used': [],
                 'review_state': 'aguardando revisão', 'quality_warnings': []}
 
+    scope_info = None
+    if getattr(job, 'scope_id', None):
+        from .models import EnterpriseScope
+        sc = db.get(EnterpriseScope, job.scope_id)
+        if sc and sc.company_id == company.id:
+            scope_info = {
+                'id': sc.id,
+                'name': sc.name,
+                'identifier': sc.identifier,
+                'description': getattr(sc, 'notes', '') or '',
+            }
+    goal_ctx = dict(((opts.get('goal_spec') or {}).get('context') or {}))
+    if any(k in goal_ctx for k in ('establishment_name', 'establishment_cnae', 'establishment_headcount', 'establishment_porte', 'establishment_description')):
+        scope_info = {
+            **(scope_info or {}),
+            **({} if not goal_ctx.get('establishment_name') else {'name': goal_ctx['establishment_name']}),
+            **({} if not goal_ctx.get('establishment_cnae') else {'cnae_principal': goal_ctx['establishment_cnae']}),
+            **({} if goal_ctx.get('establishment_headcount') is None else {'headcount': goal_ctx['establishment_headcount']}),
+            **({} if not goal_ctx.get('establishment_porte') else {'porte': goal_ctx['establishment_porte']}),
+            **({} if not goal_ctx.get('establishment_description') else {'description': goal_ctx['establishment_description']}),
+        }
+
     if tool == 'normas_fontes':
         from .official_nr import investigate
-        rows = nr_matrix(db, company, opts, sources, job_context=job_ctx)
-        preferred = ['NR-01', 'NR-06', 'NR-10', 'NR-11', 'NR-12', 'NR-17']
-        declared = [x['code'] for x in rows if x['declared'] == 'sim']
-        clues = [x['code'] for x in rows if x['profile_clues'] or x['hint_clues'] or x['candidate_source_ids']]
-        base['data'] = investigate(declared + clues + preferred)
+        from .nr_rule_packs import evaluate_establishment_nrs
+        doc_inputs = [{'id': s.get('id'), 'title': s.get('title', ''), 'text': s.get('text', '')} for s in sources]
+        if not excluded_methods:
+            for d in docs:
+                if d.extracted_text:
+                    doc_inputs.append({'id': None, 'title': d.title, 'text': d.extracted_text})
+        eval_res = evaluate_establishment_nrs(
+            company, doc_inputs, facts=opts.get('facts') or {},
+            scope_info=scope_info, data_dir=folder,
+        )
+        # Dynamic selection strictly driven by context/rules — zero hardcoded preferential NR list
+        dynamic_codes = [
+            r['code'] for r in eval_res['rows']
+            if r.get('candidate') and r.get('epistemic_state') in (
+                'condição confirmada', 'contradição detectada', 'requisito pertinente', 'norma candidata',
+            )
+        ]
+        if not dynamic_codes:
+            dynamic_codes = ['NR-01']
+        base['data'] = investigate(dynamic_codes[:16], cache_dir=folder / 'nr_cache' if folder else None)
 
     elif tool == 'pesquisa_empresa':
         if strategy in ('profile','profile_local'):
@@ -1428,43 +1495,116 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
             base['memory_used'] = [entry['id'] for entry in memory]
 
     elif tool == 'nrs':
-        from . import nr_investigation
-        nr_rows = nr_matrix(db, company, opts, sources, job_context=job_ctx)
+        from .nr_rule_packs import evaluate_establishment_nrs
+        from .enterprise_memory import put as mem_put, scope_nodes, invalidate as mem_invalidate
+        from .models import KnowledgeNode
+
+        official_meta: dict = {}
+        catalog_urls: dict = {}
+        captured_by_code: dict = {}
         for prev in job.results:
             if prev.get('tool') == 'normas_fontes':
-                catalog = prev['data']['catalog']
-                captured = {c['nr_code']: c for c in prev['data']['captures']}
-                resolve_rev = getattr(nr_investigation, 'resolve_rule_revision', None)
-                for row in nr_rows:
-                    if row['code'] in catalog:
-                        row['source'] = catalog[row['code']]['url']
-                    if row['code'] in captured:
-                        c = captured[row['code']]
-                        row['captured_at'] = c['retrieved_at']
-                        row['candidate_text_links'] = c['candidate_text_links']
-                        row['source_hash'] = c['sha256_html']
-                        if c.get('updated_at'):
-                            row['updated_at'] = c['updated_at']
-                        if c.get('latest_portaria'):
-                            row['latest_portaria'] = c['latest_portaria']
-                        if c.get('official_version'):
-                            row['official_version'] = c['official_version']
-                        if callable(resolve_rev):
-                            row['rule_revision'] = resolve_rev(row['code'], c)
-        payload_data = {
-            'rows': nr_rows,
-            'source': OFFICIAL,
-            'scope': 'Triagem de investigação; pistas textuais não confirmam atividades, aplicabilidade, vigência ou obrigatoriedade de documentos. Verificar também exceções e textos vigentes.',
-        }
-        gap_fn = getattr(nr_investigation, 'audit_nr_document_gaps', None)
-        if callable(gap_fn):
-            doc_inputs = ([] if excluded_methods else [(d.title, d.extracted_text or '') for d in docs]) + [
-                (str(s.get('title', '')), str(s.get('text', ''))) for s in sources if excluded_methods or not s.get('document_id')
-            ]
-            gaps = _call_defensive(gap_fn, nr_rows, doc_inputs)
-            if gaps is not None:
-                payload_data['document_gaps'] = gaps
-        base['data'] = payload_data
+                catalog_urls = prev['data'].get('catalog') or {}
+                for c in (prev['data'].get('captures') or []):
+                    code = str(c.get('nr_code') or '').upper()
+                    if not code:
+                        continue
+                    captured_by_code[code] = c
+                    if code not in official_meta or (not official_meta[code].get('official_version') and c.get('official_version')):
+                        official_meta[code] = {
+                            'url': (catalog_urls.get(code) or {}).get('url') or c.get('url', ''),
+                            'updated_at': c.get('updated_at', ''),
+                            'latest_portaria': c.get('latest_portaria', ''),
+                            'official_version': c.get('official_version', ''),
+                            'vigencia_status': c.get('vigencia_status', 'vigente'),
+                            'sha256_html': c.get('sha256_html', ''),
+                            'retrieved_at': c.get('retrieved_at', ''),
+                        }
+        if isinstance(opts.get('official_metadata'), dict):
+            official_meta.update(opts['official_metadata'])
+
+        # Load prior official NR snapshot from Evidence Graph to detect normative change impact
+        prev_snap_node = db.scalar(
+            scope_nodes(company.id, getattr(job, 'scope_id', None))
+            .where(KnowledgeNode.identity == 'nr_official_snapshot')
+        )
+        prev_official_meta = (prev_snap_node.payload or {}).get('official_metadata') if prev_snap_node and isinstance(prev_snap_node.payload, dict) else None
+        if isinstance(opts.get('previous_official_metadata'), dict):
+            prev_official_meta = opts['previous_official_metadata']
+
+        doc_inputs = [{'id': s.get('id'), 'title': s.get('title', ''), 'text': s.get('text', '')} for s in sources]
+        if not excluded_methods:
+            for d in docs:
+                if d.extracted_text:
+                    doc_inputs.append({'id': None, 'title': d.title, 'text': d.extracted_text})
+
+        eval_payload = evaluate_establishment_nrs(
+            company,
+            doc_inputs,
+            facts=opts.get('facts') or {},
+            scope_info=scope_info,
+            official_metadata=official_meta,
+            previous_official_metadata=prev_official_meta,
+            data_dir=folder,
+        )
+        for row in eval_payload['rows']:
+            code = row['code']
+            if code in catalog_urls:
+                row['source'] = catalog_urls[code]['url']
+            if code in captured_by_code:
+                c = captured_by_code[code]
+                row['captured_at'] = c.get('retrieved_at', '')
+                row['candidate_text_links'] = c.get('candidate_text_links', [])
+                row['source_hash'] = c.get('sha256_html', '')
+            if not opts.get('native_context'):
+                # Preserve legacy web-API state labels while exposing full `epistemic_state`
+                decl = row.get('declared', 'não informado')
+                if code in ('NR-01', 'NR-05', 'NR-06', 'NR-07', 'NR-09', 'NR-17', 'NR-23'):
+                    row['state'] = 'investigar contexto e condições'
+                elif decl == 'sim':
+                    row['state'] = 'priorizar investigação — atividade declarada'
+                elif decl == 'não':
+                    row['state'] = 'atividade negada; confirmar escopo e exceções'
+                else:
+                    row['state'] = 'informação insuficiente'
+
+        # Persist official snapshot in Evidence Graph and invalidate stale dependent nodes on normative change
+        if official_meta:
+            snap_node = mem_put(
+                db, company.id, getattr(job, 'scope_id', None),
+                'nr_official_snapshot', 'referência', 'Snapshot oficial das NRs (MTE)',
+                {'official_metadata': official_meta, 'rule_pack': eval_payload['rule_pack']},
+                {'origin': 'externa', 'source': OFFICIAL},
+                'verificado',
+            )
+            if eval_payload.get('normative_impact'):
+                mem_invalidate(db, snap_node)
+
+        base['data'] = eval_payload
+
+    elif tool in ('gro_pgr', 'inspecao_sst', 'incidente_sst'):
+        from . import sst_engineering as seng
+        try:
+            if tool == 'gro_pgr':
+                out_sst = seng.build_gro_pgr(
+                    docs, folder, sources, company,
+                    job_ctx=job_ctx, scope_info=scope_info, facts=opts.get('facts') or {},
+                    guided_answers=guided_answers, data_dir=folder,
+                )
+            elif tool == 'inspecao_sst':
+                out_sst = seng.build_inspecao_sst(
+                    docs, folder, sources, company,
+                    job_ctx=job_ctx, scope_info=scope_info, facts=opts.get('facts') or {},
+                    data_dir=folder,
+                )
+            else:
+                out_sst = seng.build_incidente_sst(
+                    docs, folder, sources, company,
+                    prompt=job.request_text, job_ctx=job_ctx, guided_answers=guided_answers,
+                )
+        except ValueError as exc:
+            raise InputRequired(str(exc)) from exc
+        base.update(out_sst)
 
     elif tool == 'auditoria':
         plan = AuditPlan(
@@ -1847,6 +1987,56 @@ def materialize_draft(db, company, job, result):
                 'source_ids': list(c8.get('source_ids') or []),
             })
         from .auditing import materialize_nc_5w2h
+        ids = materialize_nc_5w2h(
+            db, company,
+            {'findings': findings_payload, 'uncertainties': list(d.get('uncertainties') or [])},
+            result.get('sources') or [],
+            scope_id=getattr(job, 'scope_id', None),
+        )
+        return ids[0] if ids else None
+    elif tool in ('gro_pgr', 'incidente_sst'):
+        from .auditing import materialize_nc_5w2h
+        findings_payload = []
+        if tool == 'gro_pgr':
+            for item in (d.get('preliminary_adequacy_plan') or [])[:12]:
+                findings_payload.append({
+                    'title': f"[{item.get('nr_code', 'SST')}] {str(item.get('action', ''))[:140]}",
+                    'severity': 'alta' if item.get('priority') == 'alta' else 'média',
+                    'description': str(item.get('action', ''))[:1500],
+                    'evidence_summary': f"Plano preliminar de adequação GRO/PGR ({item.get('kind', '')})",
+                    'root_cause_hypothesis': 'Lacuna documental ou pendência normativa SST — validar em campo',
+                    'action_5w2h': {
+                        'what': str(item.get('action', ''))[:400],
+                        'why': f"Atendimento aos requisitos da {item.get('nr_code', 'NR')} / GRO",
+                        'where': str(d.get('establishment') or company.name)[:200],
+                        'when': f"{int(item.get('deadline_days') or 30)} dias",
+                        'who': str(item.get('owner') or 'Responsável SST')[:160],
+                        'how': 'Elaborar/evidenciar controle técnico e validar por profissional habilitado',
+                        'how_much': 'A estimar',
+                    },
+                    'source_ids': [],
+                })
+        else:
+            for inv in (d.get('investigations') or [])[:8]:
+                findings_payload.append({
+                    'title': f"[{inv.get('incident_id', 'INC')}] {str(inv.get('title', ''))[:140]}",
+                    'severity': 'alta',
+                    'description': str(inv.get('description', ''))[:1500],
+                    'evidence_summary': str(inv.get('immediate_containment', ''))[:800],
+                    'root_cause_hypothesis': '; '.join(inv.get('systemic_factors') or [])[:600],
+                    'action_5w2h': {
+                        'what': '; '.join(inv.get('corrective_controls') or ['Implantar controles preventivos SST'])[:400],
+                        'why': 'Eliminar causas de incidente ocupacional e prevenir recorrência',
+                        'where': str(company.name)[:200],
+                        'when': '30 dias',
+                        'who': 'SESMT / CIPA / Liderança da Área',
+                        'how': 'Aplicar hierarquia de controles e verificar eficácia em campo',
+                        'how_much': 'A estimar',
+                    },
+                    'source_ids': list(inv.get('source_ids') or []),
+                })
+        if not findings_payload:
+            raise ValueError('Nenhuma pendência ou ação corretiva SST encontrada para incorporar')
         ids = materialize_nc_5w2h(
             db, company,
             {'findings': findings_payload, 'uncertainties': list(d.get('uncertainties') or [])},

@@ -101,7 +101,7 @@ def _process_relationships(processes):
     return relationships
 
 
-def _check_references(data, rows_key, sources):
+def _check_references(data, rows_key, sources, *, authorized: str = ''):
     if rows_key:
         overview = {key: value for key, value in data.items() if key != rows_key}
         candidates = [(overview, sources)]
@@ -118,8 +118,8 @@ def _check_references(data, rows_key, sources):
     versioned = set()
     unversioned = set()
     for claim, relevant_sources in candidates:
-        versioned.update(check_reference_versions(claim, relevant_sources))
-        unversioned.update(check_unversioned_references(claim, relevant_sources))
+        versioned.update(check_reference_versions(claim, relevant_sources, authorized))
+        unversioned.update(check_unversioned_references(claim, relevant_sources, authorized))
     warnings = []
     if versioned:
         warnings.append('Referências com edição ausente nas fontes vinculadas: ' + ', '.join(sorted(versioned)))
@@ -128,7 +128,7 @@ def _check_references(data, rows_key, sources):
     return warnings
 
 
-def compose_work(tool, payload, sources, company):
+def compose_work(tool, payload, sources, company, *, authorized: str = ''):
     """Validate, compose and preserve the origin of a user-supplied draft."""
     if tool not in _SCHEMAS:
         raise ValueError('Composição estruturada indisponível para esta etapa.')
@@ -137,7 +137,7 @@ def compose_work(tool, payload, sources, company):
 
     try:
         data = _parse_input(tool, payload)
-        warnings = _check_references(data, _EVIDENCE_ROWS.get(tool), sources)
+        warnings = _check_references(data, _EVIDENCE_ROWS.get(tool), sources, authorized=authorized)
         if tool == 'formulario':
             validate_schema(data['fields'])
         if tool == 'processos':
@@ -920,7 +920,7 @@ def derive_work(
         raise MissingStructuredInput(f'{tool}: {_MISSING_GUIDANCE.get(tool, "insumo insuficiente")}')
 
     # Validate through the exact same strict Pydantic contracts used by `compose_work`
-    result = compose_work(tool, payload, sources, company)
+    result = compose_work(tool, payload, sources, company, authorized=(job_ctx or {}).get('authorized_hints', ''))
     if tool == 'processos' and extra_relationships:
         existing_pairs = {(r['from_process'], r['to_process']) for r in result['data'].get('relationships', [])}
         for rel in extra_relationships:

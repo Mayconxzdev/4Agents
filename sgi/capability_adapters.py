@@ -51,6 +51,7 @@ def builtin_registry(approvals=()):
         'formulario': 'fields', 'curso': 'modules', 'revisoes': 'diff',
         'implantacao_sgi': 'schedule', 'sipoc_bpmn': 'sipoc', 'capa_8d': 'cases_8d',
         'riscos_fmea': 'fmea', 'spc_msa': 'company',
+        'gro_pgr': 'risk_inventory', 'inspecao_sst': 'checklist', 'incidente_sst': 'investigations',
     }
     web = {'pesquisa_empresa', 'pesquisa', 'normas_fontes'}
     composable = {'processos', 'formulario', 'procedimento', 'nc_5w2h', 'curso'}
@@ -113,6 +114,9 @@ _TERMS = {
     'capa_8d': ('8d', 'ishikawa', '5 porques', 'cinco porques', 'capa', 'causa raiz'),
     'riscos_fmea': ('fmea', 'matriz de risco', 'riscos e oportunidades', 'modo de falha'),
     'spc_msa': ('spc', 'cep', 'carta de controle', 'cpk', 'msa', 'gauge r&r', 'gage r&r', 'repetibilidade'),
+    'gro_pgr': ('gro', 'pgr', 'inventario de riscos', 'gerenciamento de riscos ocupacionais'),
+    'inspecao_sst': ('inspecao sst', 'checklist sst', 'roteiro de inspecao', 'vistoria sst'),
+    'incidente_sst': ('incidente', 'acidente de trabalho', 'quase acidente', 'arvore de causas', 'near miss'),
     'sintese_executiva': ('sintese', 'resumo executivo', 'relatorio executivo', 'consolidacao'),
 }
 _DEFAULT = {
