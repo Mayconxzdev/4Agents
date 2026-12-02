@@ -39,6 +39,15 @@ def _cnpjs(text):
     return {normalize_cnpj(value) for value in _CNPJ.findall(text) if valid_cnpj(value)}
 
 
+def _declared_cnpjs(excerpts):
+    for item in excerpts:
+        # Identify the register named by the document, not any unlabelled number in its text.
+        for match in re.finditer(r'\bcnpj\s*[:n.º°º \-]{0,14}([\dA-Z]{2}(?:\.[\dA-Z]{3}){2}/[\dA-Z]{4}-\d{2}|[\dA-Z]{12}\d{2})\b',
+                                 item['text'],re.I):
+            if valid_cnpj(match[1]):
+                yield normalize_cnpj(match[1]),item
+
+
 def directory_candidates(name, *, city='', uf='', client_factory=httpx.Client):
     hits = search_web(f'"{name}" {city} {uf} CNPJ', client_factory=client_factory)
     candidates = {}
@@ -204,7 +213,8 @@ def build_profile(identity, snapshot, documents, confirmed, request, *, scoped=F
     declared_scope = 'grupo não atribuído à unidade' if scoped else 'escopo empresarial declarado'
     local_scope = 'unidade selecionada' if scoped else 'contexto empresarial'
     stage_sources, claims, existing = {}, [], {}
-    captures = [*snapshot['captures'], *[_registry_capture(row) for row in snapshot['registries']]]
+    public_pages = [{**item} for item in snapshot['captures']]
+    captures = [*public_pages, *[_registry_capture(row) for row in snapshot['registries']]]
 
     def source_for(capture, locator, *, quote=None):
         skey = (capture['url'],capture['sha256_html'],locator,digest(quote or ''))
@@ -240,7 +250,7 @@ def build_profile(identity, snapshot, documents, confirmed, request, *, scoped=F
         claims.append(row)
 
     registries = snapshot['registries']
-    for row, capture in zip(registries,captures[len(snapshot['captures']):],strict=True):
+    for row, capture in zip(registries,captures[len(public_pages):],strict=True):
         for key,title in _FIELD_NAMES.items():
             if row.get(key):
                 add(title,row[key],'informação pública cadastral','estabelecimento cadastrado',
@@ -254,9 +264,22 @@ def build_profile(identity, snapshot, documents, confirmed, request, *, scoped=F
                         'classificação econômica declarada no cadastro',source_for(capture,key),row['cnpj'],
                         classification=CONCLA)
     focus = _identity_words(request)
-    for capture in snapshot['captures']:
+    source_conflicts = []
+    selected_code = normalize_cnpj(identity.get('cnpj') or '')
+    for capture in public_pages:
         kind = 'informação pública' if capture['kind']=='público autorizado' else 'declaração institucional'
         scope = 'fonte pública sem atribuição à unidade' if kind == 'informação pública' else declared_scope
+        labeled = dict(_declared_cnpjs(capture.get('excerpts',())))
+        if valid_cnpj(selected_code) and labeled and selected_code not in labeled:
+            capture['identity_mismatch']=True
+            kind,scope='informação pública','fonte com identidade divergente'
+            observations = [{'value':selected_code,'source':'identificação selecionada no Portal'}]
+            for code, item in labeled.items():
+                source = source_for(capture,item['locator'],quote=item['text'])
+                observations.append({'value':code,'source':capture['url'],'source_id':source['id']})
+                add('CNPJ publicado pela fonte',code,kind,scope,'identificador divergente do cadastro selecionado',source,code)
+            source_conflicts.append({'field':'CNPJ da fonte','observations':observations,'preferred':None,
+                                     'resolution':'confirmar a entidade e o alcance do documento antes de reutilizar a fonte'})
         candidates = sorted(capture.get('excerpts',()),
                             key=lambda item: len(focus & _identity_words(item['text'])),reverse=True)
         count = 0
@@ -291,7 +314,7 @@ def build_profile(identity, snapshot, documents, confirmed, request, *, scoped=F
         if entry['payload'].get('campo') and entry['payload'].get('valor'):
             decisions.setdefault(entry['payload']['campo'],(entry['payload']['valor'],entry['id']))
 
-    conflicts = []
+    conflicts = source_conflicts
     for field,label in (*_FIELD_NAMES.items(),('cnae_principal','CNAE principal')):
         distinct = {}
         for row in registries:
@@ -347,4 +370,7 @@ def _questions(identity,snapshot,claims,conflicts,request):
     if local_goal and any(not row['preferred'] and row['field'] in ('município','UF','endereço cadastral') for row in conflicts):
         questions.append({'key':'location','question':'Qual endereço corresponde à unidade atendida?',
                           'reason':'Os provedores divergem sobre a localização do estabelecimento.'})
-    return questions[:3]
+    if any(row['field']=='CNPJ da fonte' for row in conflicts):
+        questions.append({'key':'source_identity','question':'A fonte com outro CNPJ se aplica à empresa selecionada?',
+                          'reason':'O documento cita um identificador cadastral diferente; as observações ficaram separadas.'})
+    return questions[:4]

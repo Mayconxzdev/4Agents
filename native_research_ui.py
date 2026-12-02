@@ -28,7 +28,7 @@ def profile_dialog(win):
             lines.append(f"Divergência em {conflict['field']} · {conflict['resolution']}")
         summary.setPlainText('\n\n'.join(lines))
         layout.addWidget(summary,1)
-        conflicts = saved['payload'].get('conflicts',[])
+        conflicts = [item for item in saved['payload'].get('conflicts',[]) if item['field']!='CNPJ da fonte']
         if conflicts:
             def confirm():
                 field,ok=QInputDialog.getItem(dialog,'Divergência','Campo a confirmar',

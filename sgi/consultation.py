@@ -523,7 +523,7 @@ def _compact_step_result(tool_name: str, result_entry: dict) -> dict | None:
     if not isinstance(data, dict):
         return None
     if tool_name == 'pesquisa_empresa':
-        captures = data.get('captures') or []
+        captures = [item for item in data.get('captures',()) if not item.get('identity_mismatch')]
         profile = data.get('profile') or {}
         return {
             'captures': [
@@ -532,7 +532,8 @@ def _compact_step_result(tool_name: str, result_entry: dict) -> dict | None:
                 for c in captures[:4]
             ],
             'observações públicas': [{k:x[k] for k in ('topic','value','kind','scope')} for x in profile.get('claims',())
-                                     if x['kind'] in ('informação pública cadastral','declaração institucional','informação pública')][:10],
+                                     if x['kind'] in ('informação pública cadastral','declaração institucional','informação pública')
+                                     and x['scope']!='fonte com identidade divergente'][:10],
             'lacunas': profile.get('questions',[]),
             'limitations': (data.get('limitations') or [])[:4],
         }
@@ -1133,6 +1134,8 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
             if r.get('tool') not in ('pesquisa', 'pesquisa_empresa', 'normas_fontes'):
                 continue
             for i, capture in enumerate(r['data'].get('captures', ()), 1):
+                if capture.get('identity_mismatch'):
+                    continue
                 blocks = []
                 for n, line in enumerate(capture['text'].splitlines(), 1):
                     if len(line.strip()) >= 45:
@@ -1201,7 +1204,8 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
                       else {'registries':[],'captures':[],'issues':[],'candidates':[],'cache':'pesquisa local'})
             base['data'], base['sources'] = build_profile(identity,public,sources,scoped_context(db,job),job.request_text,
                                                          scoped=getattr(job,'scope_id',None) is not None)
-            if not any(claim['source_ids'] for claim in base['data']['profile']['claims']):
+            if not any(claim['source_ids'] and claim['scope']!='fonte com identidade divergente'
+                       for claim in base['data']['profile']['claims']):
                 base['review_state'] = 'pesquisa inconclusiva'
                 base['quality_warnings'] = ['Nenhuma afirmação encontrou sustentação. Confira os candidatos, as lacunas e as fontes indisponíveis.']
         else:

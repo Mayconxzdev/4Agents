@@ -210,7 +210,9 @@ def public_profile_summary(node):
 
 
 def _public_claim(row):
-    return row['kind'] in ('informação pública cadastral','informação pública','declaração institucional')
+    return row['kind'] in ('informação pública cadastral','informação pública','declaração institucional') and (
+        row['scope'] != 'fonte com identidade divergente'
+    )
 
 
 def _objects(value):

@@ -26,7 +26,7 @@ def assess(profile, expected):
                 'divergente' if target and values else 'ausente' if target else 'sem referência'}
 
     claims = profile.get('claims',[])
-    codes = [one['cnpj'] for one in claims if one.get('cnpj')]
+    codes = [one['cnpj'] for one in claims if one.get('cnpj') and one['kind']=='informação pública cadastral']
     locality = [one['value'] for one in claims if one['topic']=='município']
     descriptions = normalize(' '.join(one['value'] for one in claims if one['kind']=='declaração institucional'))
     return {'cnpj':evaluate('cnpj',codes),'municipio':evaluate('city',locality),

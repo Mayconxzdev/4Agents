@@ -253,3 +253,22 @@ def test_claims_from_the_same_public_page_keep_their_exact_excerpts():
     by_id={source['id']:source['text'] for source in sources}
     assert len(by_id)==2
     assert all(by_id[row['source_ids'][0]]==row['value'] for row in profile['profile']['claims'])
+
+
+def test_public_document_citing_another_company_is_not_attributed_to_the_selected_one():
+    from sgi.enterprise_research import build_profile,capture_record
+
+    capture=capture_record('https://catalogo.example/ficha.pdf','Catálogo externo',[
+        {'locator':'página 1','section':'Rodapé','text':'CNPJ: 19.131.243/0001-97'},
+        {'locator':'página 2','section':'Serviços','text':'Serviços de testes de equipamentos em campo.'},
+    ],'0'*64,'institucional')
+    profile,sources=build_profile({'name':'Empresa selecionada','cnpj':'11222333000181'},
+         {'captures':[capture],'registries':[],'issues':[],'candidates':[]},[],[],
+         'Avalie atividades e processos do estabelecimento selecionado.',scoped=True)
+    result=profile['profile']
+    divergence=next(row for row in result['conflicts'] if row['field']=='CNPJ da fonte')
+    assert divergence['preferred'] is None
+    assert {item['value'] for item in divergence['observations']}=={'11222333000181','19131243000197'}
+    assert any(row['key']=='source_identity' for row in result['questions'])
+    assert any(row['kind']=='informação pública' and row['scope']=='fonte com identidade divergente' for row in result['claims'])
+    assert not any(row['kind']=='declaração institucional' for row in result['claims'])
