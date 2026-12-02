@@ -43,6 +43,8 @@ $env:QT_QPA_PLATFORM = 'windows'
 python -m pytest -q tests/test_enterprise_memory.py
 ```
 
+A suíte completa registrou **204 testes aprovados** e dois avisos de depreciação do Starlette e do Qt. O conjunto focado executado com Qt nativo no Windows registrou **6 testes aprovados**, incluindo o percurso pela janela.
+
 Uma base v4 foi criada pela revisão `0d414c1` e aberta na v5. A migração manteve o ID e SHA-256 do documento, o ID, o cursor e o JSON do trabalho e passou em `PRAGMA foreign_key_check`.
 
 Em um ensaio separado, o processo que executava a fila foi encerrado durante a segunda etapa. Ao reabrir a base, o trabalho estava pausado no cursor 1. A retomada preservou o ID do trabalho e do primeiro artefato, gravou o segundo resultado uma única vez e manteve a relação entre eles. O histórico registrou a recuperação e um evento de execução para cada etapa concluída.
