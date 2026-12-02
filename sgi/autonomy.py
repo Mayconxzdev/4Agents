@@ -202,8 +202,8 @@ TOOL_METADATA = {
     },
     'auditoria': {
         'agent': 'agente_01_iso',
-        'depends_on': ['diagnostico', 'matriz', 'processos', 'analise', 'nrs'],
-        'consumes': ['pesquisa_empresa', 'diagnostico', 'matriz', 'processos', 'analise', 'nrs'],
+        'depends_on': ['diagnostico', 'matriz', 'processos', 'sipoc_bpmn', 'riscos_fmea', 'analise', 'nrs'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'matriz', 'processos', 'sipoc_bpmn', 'riscos_fmea', 'analise', 'nrs'],
         'query_focus': 'auditoria checklist criterios evidencias registros verificacao conformidade',
     },
     'nc_5w2h': {
@@ -235,6 +235,36 @@ TOOL_METADATA = {
         'depends_on': [],
         'consumes': [],
         'query_focus': 'revisao alteracoes versao documento controle documental',
+    },
+    'implantacao_sgi': {
+        'agent': 'agente_01_iso',
+        'depends_on': ['diagnostico', 'matriz', 'processos'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'matriz', 'processos'],
+        'query_focus': 'implantacao cronograma pdca plano de melhoria metas fases responsaveis',
+    },
+    'sipoc_bpmn': {
+        'agent': 'agente_01_iso',
+        'depends_on': ['diagnostico', 'processos'],
+        'consumes': ['pesquisa_empresa', 'diagnostico', 'processos'],
+        'query_focus': 'sipoc bpmn fluxograma fornecedores entradas saidas clientes interdependencias',
+    },
+    'capa_8d': {
+        'agent': 'agente_01_iso',
+        'depends_on': ['auditoria', 'nc_5w2h'],
+        'consumes': ['diagnostico', 'processos', 'auditoria', 'nc_5w2h'],
+        'query_focus': '8d capa ishikawa 5 porques causa raiz contencao acao corretiva eficacia',
+    },
+    'riscos_fmea': {
+        'agent': 'agente_01_iso',
+        'depends_on': ['diagnostico', 'processos', 'nc_5w2h'],
+        'consumes': ['diagnostico', 'processos', 'auditoria', 'nc_5w2h'],
+        'query_focus': 'fmea riscos oportunidades severidade ocorrencia deteccao modo de falha controles',
+    },
+    'spc_msa': {
+        'agent': 'agente_01_iso',
+        'depends_on': ['perfil_dados'],
+        'consumes': ['perfil_dados'],
+        'query_focus': 'spc cep carta de controle cpk capabilidade msa gauge r&r repetibilidade medicao',
     },
     'sintese_executiva': {
         'agent': 'coordenador',

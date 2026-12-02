@@ -598,4 +598,40 @@ def export_desktop(db, job, company):
                     prefix + "/formulario-preenchivel.docx",
                     form_doc(data, company_name=company.name, doc_code=f"SGI-FRM-{job.id:03d}", revision="01"),
                 )
+            if r["tool"] == "implantacao_sgi":
+                from . import quality_exports as qexp
+                z.writestr(prefix + "/cronograma-implantacao.xlsx", qexp.implementation_plan_xlsx(data, company_name=company.name))
+                z.writestr(prefix + "/plano-implantacao.docx", qexp.implementation_plan_docx(data, company_name=company.name, doc_code=f"SGI-IMP-{job.id:03d}"))
+            if r["tool"] == "sipoc_bpmn":
+                from . import quality_exports as qexp, quality_visuals as qvis
+                flow_png = qvis.render_process_flowchart_png(data.get("sipoc") or [], data.get("relationships") or [], company_name=company.name)
+                z.writestr(prefix + "/sipoc-processos.xlsx", qexp.sipoc_xlsx(data, company_name=company.name))
+                z.writestr(prefix + "/fluxograma-processos.png", flow_png)
+                if data.get("mermaid"):
+                    z.writestr(prefix + "/fluxograma-processos.mmd", str(data["mermaid"]).encode("utf-8"))
+                if data.get("bpmn_xml"):
+                    z.writestr(prefix + "/processos.bpmn", str(data["bpmn_xml"]).encode("utf-8"))
+                z.writestr(prefix + "/mapa-sipoc-bpmn.docx", qexp.sipoc_bpmn_docx(data, company_name=company.name, flowchart_png=flow_png, doc_code=f"SGI-MAP-{job.id:03d}"))
+            if r["tool"] == "capa_8d":
+                from . import quality_exports as qexp, quality_visuals as qvis
+                first_title = (data.get("cases_8d") or [{}])[0].get("finding_title", "Não conformidades analisadas")
+                ishi_png = qvis.render_ishikawa_png(first_title, data.get("ishikawa_6m") or {}, company_name=company.name)
+                z.writestr(prefix + "/ishikawa-6m.png", ishi_png)
+                z.writestr(prefix + "/capa-eficacia.xlsx", qexp.capa_8d_xlsx(data, company_name=company.name))
+                z.writestr(prefix + "/capa-8d-ishikawa.docx", qexp.capa_8d_docx(data, company_name=company.name, ishikawa_png=ishi_png, doc_code=f"SGI-CAPA-{job.id:03d}"))
+            if r["tool"] == "riscos_fmea":
+                from . import quality_exports as qexp, quality_visuals as qvis
+                fmea_png = qvis.render_fmea_summary_png(data.get("fmea") or [], company_name=company.name)
+                z.writestr(prefix + "/fmea-prioridades.png", fmea_png)
+                z.writestr(prefix + "/matriz-riscos-fmea.xlsx", qexp.fmea_xlsx(data, company_name=company.name))
+                z.writestr(prefix + "/relatorio-fmea.docx", qexp.fmea_docx(data, company_name=company.name, fmea_png=fmea_png, doc_code=f"SGI-FMEA-{job.id:03d}"))
+            if r["tool"] == "spc_msa":
+                from . import quality_exports as qexp, quality_visuals as qvis
+                spc_pngs: list[tuple[str, bytes]] = []
+                for idx_s, spc in enumerate(data.get("spc") or [], 1):
+                    png = qvis.render_spc_chart_png(spc, company_name=company.name)
+                    z.writestr(prefix + f"/carta-spc-{idx_s:02d}.png", png)
+                    spc_pngs.append((str(spc.get("label") or f"Série {idx_s}"), png))
+                z.writestr(prefix + "/analise-spc-msa.xlsx", qexp.spc_msa_xlsx(data, company_name=company.name))
+                z.writestr(prefix + "/relatorio-spc-msa.docx", qexp.spc_msa_docx(data, company_name=company.name, spc_pngs=spc_pngs, doc_code=f"SGI-SPC-{job.id:03d}"))
     return out.getvalue()

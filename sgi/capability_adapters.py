@@ -49,6 +49,8 @@ def builtin_registry(approvals=()):
         'indicadores': 'measurements', 'matriz': 'rows', 'processos': 'processes', 'analise': 'items',
         'nrs': 'rows', 'auditoria': 'plan_id', 'nc_5w2h': 'findings', 'procedimento': 'sections',
         'formulario': 'fields', 'curso': 'modules', 'revisoes': 'diff',
+        'implantacao_sgi': 'schedule', 'sipoc_bpmn': 'sipoc', 'capa_8d': 'cases_8d',
+        'riscos_fmea': 'fmea', 'spc_msa': 'company',
     }
     web = {'pesquisa_empresa', 'pesquisa', 'normas_fontes'}
     composable = {'processos', 'formulario', 'procedimento', 'nc_5w2h', 'curso'}
@@ -56,6 +58,8 @@ def builtin_registry(approvals=()):
         'pesquisa_empresa': 'website', 'pesquisa': 'public_sources', 'normas_fontes': 'public_sources',
         'matriz': 'criteria', 'analise': 'criteria', 'indicadores': 'metric',
         'perfil_dados': 'spreadsheets', 'bi_auto': 'spreadsheets', 'revisoes': 'documents',
+        'sipoc_bpmn': 'derivable_context', 'capa_8d': 'derivable_context',
+        'riscos_fmea': 'derivable_context', 'spc_msa': 'spreadsheets',
     }
 
     def bind(mode):
@@ -98,12 +102,17 @@ def builtin_registry(approvals=()):
 
 _TERMS = {
     'pesquisa_empresa': ('pesquisa empresarial', 'perfil empresarial', 'perfil da empresa'),
-    'diagnostico': ('diagnostico', 'qualidade'), 'matriz': ('iso', 'criterios'), 'processos': ('processo', 'sipoc', 'bpmn', 'fluxograma'),
+    'diagnostico': ('diagnostico', 'qualidade'), 'matriz': ('iso', 'criterios'), 'processos': ('processo', 'mapeamento'),
     'auditoria': ('auditoria', 'auditar'), 'nrs': ('nr', 'nrs', 'seguranca', 'sst', 'ocupacional'),
     'bi_auto': ('indicador', 'planilha', 'dashboard', 'estatistica'),
     'curso': ('curso', 'treinamento', 'apostila', 'slides'), 'formulario': ('formulario', 'ficha'),
     'procedimento': ('procedimento', 'instrucao', 'pop'),
     'nc_5w2h': ('5w2h', 'nao conformidade', 'acao corretiva', 'plano de acao'),
+    'implantacao_sgi': ('implantacao', 'cronograma', 'roadmap', 'plano de melhoria', 'pdca'),
+    'sipoc_bpmn': ('sipoc', 'bpmn', 'fluxograma', 'interdependencia'),
+    'capa_8d': ('8d', 'ishikawa', '5 porques', 'cinco porques', 'capa', 'causa raiz'),
+    'riscos_fmea': ('fmea', 'matriz de risco', 'riscos e oportunidades', 'modo de falha'),
+    'spc_msa': ('spc', 'cep', 'carta de controle', 'cpk', 'msa', 'gauge r&r', 'gage r&r', 'repetibilidade'),
     'sintese_executiva': ('sintese', 'resumo executivo', 'relatorio executivo', 'consolidacao'),
 }
 _DEFAULT = {
@@ -124,19 +133,19 @@ def normalize_request(objective, request, options, registry, *, auto, form, proc
             if any(re.search(r'(?<!\w)' + re.escape(alias) + r'\w*', message) for alias in aliases):
                 targets.append(target)
         targets.extend(intent)
-    if options['metric'].get('document_id'):
+    if (options.get('metric') or {}).get('document_id'):
         targets = [t for t in targets if t != 'bi_auto']
         targets.append('indicadores')
     if form:
         targets.append('formulario')
     if procedure:
         targets.append('procedimento')
-    targets.extend(options['structured_inputs'])
-    if objective == 'qualidade' and options['criterion_ids']:
+    targets.extend(options.get('structured_inputs') or ())
+    if objective == 'qualidade' and options.get('criterion_ids'):
         targets.append('matriz')
-    if options.get('company_discovery') or options['website']:
+    if options.get('company_discovery') or options.get('website'):
         targets.insert(0, 'pesquisa_empresa')
-    if options['research_keys']:
+    if options.get('research_keys'):
         targets.insert(0, 'normas_fontes' if auto and 'nrs' in targets else 'pesquisa')
     return list(dict.fromkeys(targets))
 

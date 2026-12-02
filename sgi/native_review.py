@@ -1,6 +1,6 @@
 """Review operations for the native desktop. Explicit user decisions, versioned evidence."""
 from sqlalchemy import select
-from .models import Company,AuthorizedCriterion,CriterionAssessment,AuditPlan,AuditCheck,Document,Event,ConsultationJob,FormTemplate,FormSubmission
+from .models import Company,AuthorizedCriterion,CriterionAssessment,AuditPlan,AuditCheck,Document,Event,ConsultationJob,FormTemplate,FormSubmission,Finding,CorrectiveAction
 from .job_runner import lock,find_scoped
 from .enterprise_memory import connect, document_node, event, owned_node, put, same_scope
 from .consultation import materialize_draft
@@ -87,3 +87,95 @@ def submit_form(service,cid,fid,raw,*,scope_id=None):
             if template.stale:raise ValueError('O formulário depende de uma revisão desatualizada.')
             connect(db,entry,template,'derived')
         event(db,cid,scope_id,'preencher','formulario',f.id);db.commit()
+
+
+def corrective_actions(service, cid, *, scope_id=None):
+    with service.factory() as db:
+        findings_map = {
+            f.id: f
+            for f in db.scalars(
+                select(Finding).where(Finding.company_id == cid, Finding.scope_id == scope_id)
+            )
+        }
+        rows = db.scalars(
+            select(CorrectiveAction)
+            .where(CorrectiveAction.company_id == cid, CorrectiveAction.scope_id == scope_id)
+            .order_by(CorrectiveAction.id.desc())
+        )
+        out = []
+        for a in rows:
+            f = findings_map.get(a.finding_id)
+            out.append({
+                'id': a.id,
+                'finding_id': a.finding_id,
+                'finding_title': f.title if f else f'Achado #{a.finding_id}',
+                'finding_severity': f.severity if f else 'média',
+                'finding_status': f.status if f else 'aberto',
+                'title': a.title,
+                'owner': a.owner,
+                'due_date': a.due_date,
+                'status': a.status,
+                'evidence_note': a.evidence_note,
+                'efficacy_verified': bool(a.efficacy_verified),
+                'verification_note': a.verification_note,
+                'verified_by': a.verified_by,
+                'verified_at': a.verified_at.isoformat() if a.verified_at else '',
+            })
+        return out
+
+
+def verify_action_effectiveness(
+    service,
+    cid,
+    action_id,
+    status,
+    evidence_note,
+    efficacy_verified,
+    verification_note,
+    reviewer,
+    *,
+    scope_id=None,
+):
+    valid_statuses = ('planejada', 'em andamento', 'concluída', 'ineficaz', 'encerrada')
+    if status not in valid_statuses:
+        raise ValueError('Status de ação inválido.')
+    if efficacy_verified and (not (reviewer or '').strip() or not (verification_note or '').strip()):
+        raise ValueError('Informe o responsável e a evidência objetiva antes de confirmar a eficácia.')
+    if status == 'encerrada' and not efficacy_verified:
+        raise ValueError('Uma ação só pode ser encerrada após verificação formal de eficácia.')
+    with service.factory() as db:
+        lock(db)
+        a = db.get(CorrectiveAction, action_id)
+        if not same_scope(a, cid, scope_id):
+            raise ValueError('Ação corretiva fora do escopo.')
+        from .models import utcnow
+        a.status = status
+        a.evidence_note = (evidence_note or '').strip()
+        a.efficacy_verified = bool(efficacy_verified)
+        a.verification_note = (verification_note or '').strip()
+        if efficacy_verified or (reviewer or '').strip():
+            a.verified_by = (reviewer or '').strip()
+            a.verified_at = utcnow()
+        f = db.get(Finding, a.finding_id)
+        if f and same_scope(f, cid, scope_id):
+            siblings = list(db.scalars(select(CorrectiveAction).where(CorrectiveAction.finding_id == f.id)))
+            if siblings and all(x.efficacy_verified for x in siblings):
+                f.status = 'encerrado'
+            else:
+                f.status = 'aberto'
+        put(
+            db, cid, scope_id,
+            f'capa_action:{a.id}',
+            'decisão',
+            a.title,
+            {
+                'status': a.status,
+                'efficacy_verified': a.efficacy_verified,
+                'verification_note': a.verification_note,
+                'finding_id': a.finding_id,
+            },
+            {'origin': 'interna', 'actor': a.verified_by or 'consultor'},
+            'verificado' if a.efficacy_verified else 'pendente',
+        )
+        event(db, cid, scope_id, 'verificar_eficacia', 'acao_corretiva', a.id, f'{a.verified_by or "-"}: {a.status} (eficaz={a.efficacy_verified})')
+        db.commit()

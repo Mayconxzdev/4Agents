@@ -34,6 +34,11 @@ TOOLS = {
     'formulario': 'Criar formulário preenchível',
     'curso': 'Desenvolver curso e materiais',
     'revisoes': 'Comparar duas revisões documentais',
+    'implantacao_sgi': 'Plano de implantação SGI, cronograma PDCA e melhoria',
+    'sipoc_bpmn': 'Mapa SIPOC, interdependências e fluxograma BPMN 2.0',
+    'capa_8d': 'Investigação de causas (5 Porquês, Ishikawa 6M) e CAPA 8D',
+    'riscos_fmea': 'Matriz de riscos, oportunidades e FMEA (AIAG-VDA)',
+    'spc_msa': 'Análise estatística SPC (CEP) e MSA (Gauge R&R)',
     'sintese_executiva': 'Síntese executiva consolidada dos agentes',
 }
 AI_TOOLS = {'procedimento', 'formulario', 'curso', 'analise', 'processos', 'nc_5w2h'}
@@ -50,7 +55,9 @@ class IntentPlan(Strict):
     tools: list[Literal[
         'pesquisa_empresa', 'pesquisa', 'normas_fontes', 'diagnostico', 'perfil_dados',
         'bi_auto', 'indicadores', 'matriz', 'processos', 'analise', 'nrs',
-        'auditoria', 'nc_5w2h', 'procedimento', 'formulario', 'curso', 'sintese_executiva',
+        'auditoria', 'nc_5w2h', 'procedimento', 'formulario', 'curso',
+        'implantacao_sgi', 'sipoc_bpmn', 'capa_8d', 'riscos_fmea', 'spc_msa',
+        'sintese_executiva',
     ]] = Field(default_factory=list, max_length=16)
     course_hours: float | None = Field(default=None, gt=0, le=40)
     nc_5w2h: bool = False
@@ -65,7 +72,8 @@ class CoordinatorPlan(IntentPlan):
 class Plan(Strict):
     tools: list[Literal[
         'diagnostico', 'nrs', 'auditoria', 'nc_5w2h', 'procedimento', 'indicadores',
-        'formulario', 'curso', 'revisoes', 'matriz', 'analise', 'processos', 'pesquisa', 'sintese_executiva',
+        'formulario', 'curso', 'revisoes', 'matriz', 'analise', 'processos', 'pesquisa',
+        'implantacao_sgi', 'sipoc_bpmn', 'capa_8d', 'riscos_fmea', 'spc_msa', 'sintese_executiva',
     ]] = Field(min_length=1, max_length=16)
 
 
@@ -506,6 +514,11 @@ _AGENT_BY_TOOL = {
     'nc_5w2h': 'Agente 01 (ISO/Qualidade/Auditoria)',
     'procedimento': 'Agente 01 (ISO/Qualidade/Auditoria)',
     'revisoes': 'Agente 01 (ISO/Qualidade/Auditoria)',
+    'implantacao_sgi': 'Agente 01 (ISO/Qualidade/Auditoria)',
+    'sipoc_bpmn': 'Agente 01 (ISO/Qualidade/Auditoria)',
+    'capa_8d': 'Agente 01 (ISO/Qualidade/Auditoria)',
+    'riscos_fmea': 'Agente 01 (ISO/Qualidade/Auditoria)',
+    'spc_msa': 'Agente 01 (ISO/Qualidade/Auditoria)',
     'pesquisa': 'Agente 02 (SST/NRs)',
     'normas_fontes': 'Agente 02 (SST/NRs)',
     'nrs': 'Agente 02 (SST/NRs)',
@@ -697,6 +710,41 @@ def _compact_step_result(tool_name: str, result_entry: dict) -> dict | None:
             'duration_hours': data.get('duration_hours'),
             'modules': [m.get('title', '') for m in (data.get('modules') or [])[:12]],
             'questions_count': len(data.get('questions') or []),
+        }
+    if tool_name == 'implantacao_sgi':
+        return {
+            'total_weeks': data.get('total_weeks'),
+            'phases': [s.get('phase', '') for s in (data.get('schedule') or [])[:8]],
+            'improvement_actions': (data.get('improvement_actions') or [])[:6],
+        }
+    if tool_name == 'sipoc_bpmn':
+        return {
+            'processes_count': len(data.get('sipoc') or []),
+            'relationships_count': len(data.get('relationships') or []),
+            'processes': [r.get('process', '') for r in (data.get('sipoc') or [])[:10]],
+        }
+    if tool_name == 'capa_8d':
+        return {
+            'cases_count': len(data.get('cases_8d') or []),
+            'cases': [
+                {'case_id': c.get('case_id'), 'finding': c.get('finding_title'), 'status': (c.get('d8_effectiveness_verification') or {}).get('status')}
+                for c in (data.get('cases_8d') or [])[:8]
+            ],
+        }
+    if tool_name == 'riscos_fmea':
+        return {
+            'summary': data.get('summary') or {},
+            'top_risks': [
+                {'process': r.get('process_step'), 'failure_mode': r.get('failure_mode'), 'ap': r.get('action_priority'), 'rpn': r.get('rpn')}
+                for r in (data.get('fmea') or [])[:6]
+            ],
+        }
+    if tool_name == 'spc_msa':
+        return {
+            'spc_count': len(data.get('spc') or []),
+            'msa_count': len(data.get('msa') or []),
+            'spc_summary': [{'label': s.get('label'), 'stable': s.get('stable'), 'cpk': (s.get('capability') or {}).get('cpk')} for s in (data.get('spc') or [])[:6]],
+            'msa_summary': [{'label': m.get('label'), 'pct_grr': m.get('pct_grr'), 'ndc': m.get('ndc'), 'status': m.get('status')} for m in (data.get('msa') or [])[:4]],
         }
     return None
 
@@ -1452,6 +1500,17 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
                     questions.append(f"Verificar lacuna do critério #{it.get('criterion_id')}: {str(it['next_action'])[:320]}")
             for nr_row in (handoff.get('nrs') or {}).get('flagged_nrs') or []:
                 questions.append(f"Confirmar aplicabilidade e evidências da {nr_row.get('code')} ({nr_row.get('title', '')[:120]}).")
+            upstream_data = job_ctx.get('upstream_data') or {}
+            for fmea_item in ((upstream_data.get('riscos_fmea') or {}).get('fmea') or [])[:6]:
+                if fmea_item.get('action_priority') in ('Alta', 'Média'):
+                    questions.append(
+                        f"Verificar controle do risco FMEA ({fmea_item.get('action_priority')}): "
+                        f"{fmea_item.get('process_step', '')} — {fmea_item.get('failure_mode', '')[:160]}"
+                    )
+            for sipoc_item in ((upstream_data.get('sipoc_bpmn') or {}).get('sipoc') or [])[:6]:
+                pname = sipoc_item.get('process', '')
+                if pname:
+                    questions.append(f"Conferir interface SIPOC (entradas/saídas e controles) do processo {pname}.")
         questions = list(dict.fromkeys(questions))
         for question in questions:
             db.add(AuditCheck(company_id=company.id, scope_id=getattr(job,'scope_id',None), plan_id=plan.id, question=question[:500], criterion='Critério a confirmar com auditor'))
@@ -1584,6 +1643,40 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
             'partial': len(changes) > 300 or any(d.extraction_status != 'extraído' for d in docs),
             'scope': 'Comparação do texto extraído; imagens e layout não comparados.',
         }
+
+    elif tool in ('implantacao_sgi', 'sipoc_bpmn', 'capa_8d', 'riscos_fmea', 'spc_msa'):
+        from . import quality_engineering as qeng
+        from .deterministic_work import MissingStructuredInput
+
+        try:
+            mem = scoped_context(db, job) if goal and goal.version == 2 else []
+            if tool == 'implantacao_sgi':
+                out_q = qeng.build_implementation_plan(
+                    docs, folder, sources, company,
+                    prompt=job.request_text, job_ctx=job_ctx, guided_answers=guided_answers,
+                )
+            elif tool == 'sipoc_bpmn':
+                out_q = qeng.build_sipoc_bpmn(
+                    docs, folder, sources, company,
+                    job_ctx=job_ctx, enterprise_memory=mem, guided_answers=guided_answers,
+                )
+            elif tool == 'capa_8d':
+                out_q = qeng.build_capa_8d(
+                    docs, folder, sources, company,
+                    job_ctx=job_ctx, enterprise_memory=mem, guided_answers=guided_answers,
+                )
+            elif tool == 'riscos_fmea':
+                out_q = qeng.build_risks_fmea(
+                    docs, folder, sources, company,
+                    job_ctx=job_ctx, enterprise_memory=mem, guided_answers=guided_answers,
+                )
+            else:
+                out_q = qeng.build_spc_msa(
+                    docs, folder, sources, company, guided_answers=guided_answers,
+                )
+        except (ValueError, MissingStructuredInput) as exc:
+            raise InputRequired(str(exc)) from exc
+        base.update(out_q)
 
     elif tool in AI_TOOLS:
         if not sources and tool != 'formulario':
@@ -1727,6 +1820,39 @@ def materialize_draft(db, company, job, result):
         from .auditing import materialize_nc_5w2h
         ids = materialize_nc_5w2h(db, company, verified.model_dump(), result.get('sources') or [],
                                  scope_id=getattr(job,'scope_id',None))
+        return ids[0] if ids else None
+    elif tool == 'capa_8d':
+        cases = d.get('cases_8d') or []
+        if not cases:
+            raise ValueError('Nenhum caso 8D encontrado para incorporar')
+        findings_payload = []
+        for c8 in cases:
+            act = c8.get('d6_implementation_5w2h') or {}
+            d4 = c8.get('d4_root_cause') or {}
+            findings_payload.append({
+                'title': str(c8.get('finding_title') or c8.get('case_id') or 'Não conformidade 8D')[:160],
+                'severity': c8.get('severity') if c8.get('severity') in ('baixa', 'média', 'alta') else 'média',
+                'description': str(c8.get('d2_problem') or c8.get('finding_title') or 'Registro 8D')[:1500],
+                'evidence_summary': str(c8.get('d3_containment') or 'Evidência registrada no relatório 8D')[:800],
+                'root_cause_hypothesis': f"6M: {d4.get('ishikawa_category', 'Método')} — confirmar causa raiz pela equipe"[:600],
+                'action_5w2h': {
+                    'what': str(act.get('what') or c8.get('d5_permanent_actions') or 'Executar ação corretiva 8D')[:400],
+                    'why': str(act.get('why') or 'Eliminar causa raiz e prevenir recorrência')[:400],
+                    'where': str(act.get('where') or 'Processo afetado')[:200],
+                    'when': str(act.get('when') or '30 dias')[:120],
+                    'who': str(act.get('who') or c8.get('d1_team') or 'Responsável da área')[:160],
+                    'how': str(act.get('how') or c8.get('d7_prevention') or 'Implantar ação e verificar eficácia')[:600],
+                    'how_much': str(act.get('how_much') or 'A estimar')[:160],
+                },
+                'source_ids': list(c8.get('source_ids') or []),
+            })
+        from .auditing import materialize_nc_5w2h
+        ids = materialize_nc_5w2h(
+            db, company,
+            {'findings': findings_payload, 'uncertainties': list(d.get('uncertainties') or [])},
+            result.get('sources') or [],
+            scope_id=getattr(job, 'scope_id', None),
+        )
         return ids[0] if ids else None
     else:
         raise ValueError('Tipo de rascunho não incorporável')

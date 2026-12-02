@@ -354,14 +354,40 @@ def review_page(win):
         l.addWidget(label(p['title'],'cardtitle',True))
         for c in p['checks'][:60]:l.addWidget(button(c['outcome']+' · '+c['question'][:85],lambda _,c=c:audit_dialog(win,c)))
     win.content.addWidget(w)
+    w,l=card();l.addWidget(label('Não conformidades, CAPA e verificação de eficácia','cardtitle'))
+    acts=review.corrective_actions(win.s,cid,scope_id=win.scope_id)
+    if not acts:
+        l.addWidget(label('Nenhuma ação corretiva incorporada neste escopo. Incorpore um plano 5W2H ou 8D a partir de um trabalho concluído.','sub',True))
+    for act in acts[:30]:
+        eff_tag='Eficaz' if act['efficacy_verified'] else 'Eficácia pendente'
+        l.addWidget(button(f"[{act['status']} · {eff_tag}] {act['finding_title'][:55]} — {act['title'][:55]}",lambda _,a=act:action_effectiveness_dialog(win,a)))
+    win.content.addWidget(w)
     w,l=card();l.addWidget(label('Formulários incorporados','cardtitle'))
     for t in review.forms(win.s,cid,scope_id=win.scope_id):l.addWidget(button(t['title'],lambda _,t=t:fill_form(win,t)))
     win.content.addWidget(w);win.content.addStretch()
 
+def action_effectiveness_dialog(win,action):
+    cid=win.cid;d,f,b=dialog(win,'Acompanhamento de ação corretiva e eficácia')
+    f.addRow('Não conformidade',QLabel(f"{action['finding_title']} ({action['finding_severity']})"))
+    f.addRow('Ação corretiva',QLabel(action['title']))
+    f.addRow('Responsável / Prazo',QLabel(f"{action['owner'] or '-'}  ·  {action['due_date'] or '-'}"))
+    status=QComboBox();status.addItems(['planejada','em andamento','concluída','ineficaz','encerrada']);status.setCurrentText(action['status'])
+    ev_note=QPlainTextEdit(action['evidence_note'] or '')
+    eff_chk=QCheckBox('Eficácia verificada com evidência objetiva')
+    eff_chk.setChecked(bool(action['efficacy_verified']))
+    ver_note=QPlainTextEdit(action['verification_note'] or '')
+    who=QLineEdit(action['verified_by'] or '')
+    for k,w in [('Status da ação',status),('Evidência de implantação',ev_note),('Verificação de eficácia',eff_chk),('Evidência / parecer de eficácia',ver_note),('Verificado por',who)]:
+        f.addRow(k,w)
+    b.accepted.connect(lambda:perform(win,d,lambda:review.verify_action_effectiveness(
+        win.s,cid,action['id'],status.currentText(),ev_note.toPlainText(),eff_chk.isChecked(),ver_note.toPlainText(),who.text(),scope_id=win.scope_id
+    ),win.review_page))
+    d.exec()
+
 def incorporate_dialog(win,cid,jid):
     j=next(x for x in win.s.jobs(cid,scope_id=win.scope_id) if x['id']==jid)
-    candidates=[(i,r) for i,r in enumerate(j['results']) if r.get('tool') in ('curso','formulario') and r.get('review_state')=='aguardando revisão']
-    if not candidates:QMessageBox.information(win,'Revisão','Não há curso ou formulário aguardando incorporação.');return
+    candidates=[(i,r) for i,r in enumerate(j['results']) if r.get('tool') in ('curso','formulario','nc_5w2h','capa_8d') and r.get('review_state')=='aguardando revisão']
+    if not candidates:QMessageBox.information(win,'Revisão','Não há curso, formulário, 5W2H ou 8D aguardando incorporação.');return
     d,f,b=dialog(win,'Incorporar rascunho revisado');choice=QComboBox()
     for i,r in candidates:choice.addItem(r['label'],i)
     who=QLineEdit();confirm=QCheckBox('Conferi o conteúdo e autorizo incorporar como rascunho')
