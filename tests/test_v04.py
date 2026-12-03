@@ -253,7 +253,12 @@ def test_official_capture_rejects_arbitrary_and_records_hash():
 
 
 def test_provider_fallback_and_drift(ctx,monkeypatch):
-    model_config(monkeypatch);c,_=ctx;a=company(c,'A');upload(c,a,'publico.txt',b'Documento de referencia autorizado para treinamento','público')
+    import os
+    model_config(monkeypatch)
+    cfg = json.loads(os.environ['SGI_PROVIDERS_JSON'])
+    cfg[1].update(base_url='https://openrouter.ai/api/v1', model='openrouter/free')
+    monkeypatch.setenv('SGI_PROVIDERS_JSON',json.dumps(cfg))
+    c,_=ctx;a=company(c,'A');upload(c,a,'publico.txt',b'Documento de referencia autorizado para treinamento','público')
     real=httpx.Client;calls=[]
     def handler(req):
         calls.append(req.url.host)
@@ -265,9 +270,9 @@ def test_provider_fallback_and_drift(ctx,monkeypatch):
     monkeypatch.setattr(mod,'call_model',wrapped)
     assert post(c,f'/empresas/{a}/politica-ia',{'allowed':'yes'}).status_code==303
     url=job(c,a,tools='curso',document_ids='1',providers=['local','nuvem'],source_ai_authorized='yes',allow_external='yes')
-    assert run(c,url,0).status_code==303;assert calls==['127.0.0.1','provider.example'];assert data(c,url)['resultados'][0]['model']['provider']=='nuvem'
+    assert run(c,url,0).status_code==303;assert calls==['127.0.0.1','openrouter.ai'];assert data(c,url)['resultados'][0]['model']['provider']=='nuvem'
     url=job(c,a,tools='curso',document_ids='1',providers=['local','nuvem'],source_ai_authorized='yes',allow_external='yes')
-    cfg=json.loads(__import__('os').environ['SGI_PROVIDERS_JSON']);cfg[1]['base_url']='https://changed.example/v1';monkeypatch.setenv('SGI_PROVIDERS_JSON',json.dumps(cfg))
+    cfg[1]['base_url']='https://changed.example/v1';monkeypatch.setenv('SGI_PROVIDERS_JSON',json.dumps(cfg))
     assert 'Configuração de provedor mudou' in run(c,url,0).text;assert len(calls)==2
 
 

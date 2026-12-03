@@ -100,6 +100,18 @@ def builtin_registry(approvals=(), *, ecosystem_store=None, data_dir=None):
     register('pesquisa_empresa', 'profile', quality=95, permissions=('public_web',),
              contract=('company_discovery', 'profile'))
     register('pesquisa_empresa', 'profile_local', quality=75, contract=('company_profile_local', 'profile'))
+    from .cloud_ocr import run_ocr
+    for mode, quality, requirements in (
+        ('cloud', 85, ('external_data',)), ('local', 75, ()),
+    ):
+        registry.register(CapabilitySpec(
+            key=f'portal.ocr_documental.{mode}', output='ocr_documental', quality=quality,
+            preconditions=(Condition(path='ocr_documents', operation='nonempty'),),
+            postconditions=(Condition(path='pages', operation='nonempty'),),
+            permissions=frozenset(requirements), label='OCR documental para revisão',
+            aliases=('ocr documental', 'reconhecer texto digitalizado'), domain='Dados e documentos',
+            focus='texto em documentos digitalizados',
+        ), (lambda invocation: run_ocr(invocation, remote=True)) if mode == 'cloud' else run_ocr)
     store_target = ecosystem_store
     if store_target is None and data_dir is not None:
         reg_file = Path(data_dir) / 'ecosystem_registry.json'
@@ -173,10 +185,14 @@ def normalize_request(objective, request, options, registry, *, auto, form, proc
 
 
 def planning_facts(goal, options, docs, hardware, *, external_allowed):
+    from .cloud_ocr import supported
+    from .goals import ExecutionProfile
     has_memory = bool(goal.context.get('enterprise_memory') or goal.context.get('guided_answers'))
     return {
         'context': goal.context,
         'documents': bool(docs),
+        'ocr_documents': (goal.execution_profile != ExecutionProfile.SYMBOLIC
+                          and bool(docs) and all(supported(doc.filename) for doc in docs)),
         'derivable_context': bool(docs or options.get('criterion_ids') or has_memory or options.get('facts')),
         'spreadsheets': any(Path(d.filename).suffix.lower() in ('.xlsx', '.csv') for d in docs),
         'criteria': bool(options.get('criterion_ids')),

@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ArtifactClass = Literal['executable_capability', 'ai_model', 'agent_instruction', 'dev_skill']
 PrivacyScope = Literal['local', 'external']
-CostTier = Literal['free', 'low', 'medium', 'high']
+CostTier = Literal['free', 'low', 'medium', 'high', 'unknown']
 SeverityLevel = Literal['low', 'medium', 'high', 'critical']
 
 EXECUTABLE_ARTIFACT_CLASSES: frozenset[str] = frozenset({'executable_capability', 'ai_model'})
@@ -29,6 +29,7 @@ KNOWN_ECOSYSTEMS: tuple[str, ...] = (
     'ollama',
     'openrouter',
     'huggingface',
+    'free_cloud_hub',
     'github',
     'mcp_registry',
     'agent_skills',
@@ -116,7 +117,7 @@ def classify_artifact(item: CandidateArtifact | dict[str, Any]) -> ArtifactClass
     ):
         return 'agent_instruction'
     if (
-        ecosystem in ('ollama', 'openrouter', 'huggingface')
+        ecosystem in ('ollama', 'openrouter', 'huggingface', 'free_cloud_hub')
         or fmt in ('gguf', 'safetensors', 'api_http', 'onnx_llm')
         or float(raw.get('param_billions') or 0.0) > 0.0
     ):
@@ -1579,16 +1580,19 @@ class OpenRouterAdapter(EcosystemAdapter):
                     resp.raise_for_status()
                     rows = resp.json().get('data') or []
                 items: list[CandidateArtifact] = []
+                from .cloud_hybrid import _openrouter_models
+                free = {model.id for model in _openrouter_models(rows)}
                 for row in rows:
                     mid = str(row.get('id') or '').strip()
                     if not mid:
                         continue
                     pricing = row.get('pricing') or {}
                     try:
-                        cost = round((float(pricing.get('prompt') or 0) + float(pricing.get('completion') or 0)) * 1000, 5)
-                    except (TypeError, ValueError):
-                        cost = 0.01
-                    tier: CostTier = 'free' if cost == 0 else ('low' if cost <= 0.005 else ('medium' if cost <= 0.03 else 'high'))
+                        cost = round((float(pricing['prompt']) + float(pricing['completion'])) * 1000, 5)
+                    except (KeyError, TypeError, ValueError):
+                        cost = 0.0
+                    tier: CostTier = ('free' if mid in free else 'unknown' if cost <= 0 else
+                                      'low' if cost <= 0.005 else 'medium' if cost <= 0.03 else 'high')
                     cand = CandidateArtifact(
                         id=f'openrouter:{mid}',
                         name=str(row.get('name') or mid)[:140],
@@ -1596,7 +1600,7 @@ class OpenRouterAdapter(EcosystemAdapter):
                         version='live',
                         origin_ecosystem='openrouter',
                         source_url=f'https://openrouter.ai/{mid}',
-                        license_spdx='MIT',
+                        license_spdx='NOASSERTION',
                         artifact_class='ai_model',
                         ram_gib=0.1,
                         vram_gib=0.0,
@@ -1604,9 +1608,8 @@ class OpenRouterAdapter(EcosystemAdapter):
                         privacy_scope='external',
                         cost_tier=tier,
                         cost_estimate=max(0.0, cost),
-                        maintenance_score=90.0,
-                        pt_br_support=0.93,
-                        param_billions=14.0,
+                        maintenance_score=0.0,
+                        pt_br_support=0.0,
                         runtime_format='api_http',
                         tags=('cloud', 'external', 'openrouter', 'live'),
                         description=str(row.get('description') or '')[:240],
@@ -2009,6 +2012,78 @@ class AgentSkillsAdapter(EcosystemAdapter):
         return found[:limit]
 
 
+class FreeCloudHubAdapter(EcosystemAdapter):
+    """Discover free-tier cloud providers & specialized multimodal services (OCR, vision, embeddings, STT/TTS)."""
+
+    ecosystem = 'free_cloud_hub'
+
+    def discover(
+        self,
+        query: str = '',
+        *,
+        allow_network: bool = False,
+        limit: int = 12,
+        client_factory: Callable[..., Any] = httpx.Client,
+    ) -> list[CandidateArtifact]:
+        from .cloud_hybrid import load_cloud_catalog, refresh_cloud_catalog
+
+        snap = (
+            refresh_cloud_catalog(None, allow_network=True, probe_configured=False, client_factory=client_factory)
+            if allow_network
+            else load_cloud_catalog(None)
+        )
+        out: list[CandidateArtifact] = []
+        cap_by_mod = {
+            'text': 'ia_texto_ptbr',
+            'vision': 'visao_documental_nuvem',
+            'ocr': 'ocr_nuvem_publico',
+            'embeddings': 'embeddings_nuvem_publico',
+            'rerank': 'reranking_ptbr',
+            'audio_stt': 'transcricao_audio_nuvem',
+            'audio_tts': 'sintese_voz_nuvem',
+            'image': 'geracao_imagem_nuvem',
+        }
+        for prov in snap.providers:
+            if prov.billing_tier == 'pago':
+                continue
+            models = list(prov.models) or []
+            if not models and prov.default_model:
+                from .cloud_hybrid import CloudModelRecord
+                models = [CloudModelRecord(id=prov.default_model, name=prov.name, provider_id=prov.id, modalities=prov.modalities)]
+            for mod_rec in models:
+                primary_mod = mod_rec.modalities[0] if mod_rec.modalities else 'text'
+                cap = cap_by_mod.get(primary_mod, 'ia_texto_ptbr')
+                explicit_free = (prov.id == 'openrouter' and prov.source_feed == 'openrouter_official'
+                                 and mod_rec.cost_in_per_1m == mod_rec.cost_out_per_1m == 0)
+                cost_est = max(mod_rec.cost_in_per_1m or 0.0, mod_rec.cost_out_per_1m or 0.0)
+                cand = CandidateArtifact(
+                    id=f'cloud:{prov.id}:{mod_rec.id}',
+                    name=f'{mod_rec.name or mod_rec.id} ({prov.name})',
+                    capability=cap,
+                    version='catalog',
+                    origin_ecosystem='free_cloud_hub',
+                    source_url=prov.docs_url or prov.signup_url or prov.base_url,
+                    license_spdx='NOASSERTION',
+                    artifact_class='ai_model',
+                    ram_gib=0.1,
+                    vram_gib=0.0,
+                    offline_capable=False,
+                    privacy_scope='external',
+                    cost_tier='free' if explicit_free else 'unknown',
+                    cost_estimate=cost_est,
+                    maintenance_score=0.0,
+                    pt_br_support=mod_rec.pt_br_score,
+                    runtime_format='api_http',
+                    tags=('cloud', 'external', prov.billing_tier, *mod_rec.modalities),
+                    description=prov.privacy.policy_summary or prov.rate_limits.notes,
+                )
+                if _matches_query(cand, query):
+                    out.append(cand)
+                    if len(out) >= limit:
+                        return out
+        return out
+
+
 class EcosystemDiscoveryAggregator:
     """Pluggable multi-ecosystem discovery aggregator (works offline & live)."""
 
@@ -2019,6 +2094,7 @@ class EcosystemDiscoveryAggregator:
             OllamaCatalogAdapter(),
             OpenRouterAdapter(),
             HuggingFaceAdapter(),
+            FreeCloudHubAdapter(),
             GitHubReleasesAdapter(),
             MCPRegistryAdapter(),
             AgentSkillsAdapter(),

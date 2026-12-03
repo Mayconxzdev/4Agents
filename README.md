@@ -2,6 +2,8 @@
 
 Aplicativo desktop Windows para consultorias de **Sistemas de Gestão Integrados (Qualidade e ISO)**, **Segurança do Trabalho (NRs 01–38)**, **GED, Formulários e Indicadores** e **Capacitação Profissional**, com funcionamento offline determinístico, isolamento rigoroso por empresa/estabelecimento e IA opcional local (**Ollama**) ou em nuvem.
 
+O código da `main` inclui a [Nuvem híbrida do Portal SGI](docs/NUVEM_HIBRIDA_SGI.md), com configuração, política de custo zero e evidências de homologação.
+
 ---
 
 ## Documentação Principal da Entrega 2.0.0

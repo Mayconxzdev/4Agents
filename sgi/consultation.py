@@ -254,8 +254,13 @@ def configured_providers(folder=None, *, explicit=None):
         providers = load(folder)
     else:
         providers = []
-    if not isinstance(providers, list) or len(providers) > 8:
+    if not isinstance(providers, list) or len(providers) > 24:
         raise ValueError('Configuração de provedores inválida')
+    if explicit is None and not raw and not os.environ.get('SGI_AI_BASE_URL') and os.environ.get('OPENROUTER_API_KEY'):
+        from .cloud_gate import OPENROUTER, official_origin
+        if not any(isinstance(p, dict) and official_origin(p.get('base_url', ''), OPENROUTER) for p in providers):
+            providers = [*providers, {'name': 'openrouter-env', 'base_url': OPENROUTER,
+                'model': 'openrouter/free', 'key_env': 'OPENROUTER_API_KEY', 'local': False}]
     checked = []
     for p in providers:
         if not isinstance(p, dict) or not all(isinstance(p.get(k), str) and p[k] for k in ('name', 'base_url', 'model', 'key_env')) or type(p.get('local')) is not bool:
@@ -306,7 +311,14 @@ def plan_with_ai(
             configured = providers if providers is not None else configured_providers(folder)
         except ValueError:
             return None
-        local_only = base_opts.get('local_only', True)
+        local_only = base_opts.get('local_only')
+        if local_only is None:
+            can_cloud = bool(
+                base_opts.get('allow_external')
+                and getattr(company, 'external_ai_allowed', False)
+                and all(getattr(d, 'confidentiality', 'local') == 'público' for d in (docs or []))
+            )
+            local_only = not can_cloud
         usable = [p for p in configured if (p.get('local') or not local_only)]
         if not usable:
             return None
@@ -315,6 +327,7 @@ def plan_with_ai(
             'provider_snapshot': {p['name']: provider_signature(p) for p in usable},
             '_data_dir': folder,
             'local_only': local_only,
+            'allow_external': bool(base_opts.get('allow_external') and not local_only),
             'source_ai_authorized': True,
             'task_profile': 'planning',
         }
@@ -381,7 +394,7 @@ def call_model(schema, prompt, sources, options, company, *, client_factory=http
         schema,
         prompt,
         sources,
-        options,
+        {**options, 'prefer_cloud': bool(options.get('native_context') and options.get('allow_external'))},
         company,
         providers,
         profile=profile,
@@ -405,6 +418,34 @@ def resolve_docs(db, company_id, ids, folder, *, current=True, scope_id=None):
             raise ValueError('Integridade documental não confirmada')
         docs.append(doc)
     return docs
+
+
+def public_job_authorization(db, company, job, docs):
+    """Check current Windows-base consent before each remote dispatch."""
+    from sqlalchemy.orm import Session
+    from .models import Company, ConsultationJob
+
+    company_id, scope, job_id, token = company.id, job.scope_id, job.id, job.run_token
+    revisions = {doc.id: doc.sha256 for doc in docs}
+
+    def check():
+        with Session(db.get_bind()) as fresh:
+            owner = fresh.get(Company, company_id)
+            saved = fresh.get(ConsultationJob, job_id)
+            if (not owner or not owner.external_ai_allowed or not saved or saved.company_id != company_id
+                    or saved.scope_id != scope or saved.run_token != token or not saved.options.get('allow_external')
+                    or set(saved.options.get('document_ids', ())) != revisions.keys()):
+                return False
+            if not revisions:
+                return True
+            rows = fresh.scalars(select(Document).where(
+                Document.company_id == company_id, Document.scope_id == scope,
+                Document.id.in_(revisions), Document.is_current.is_(True),
+                Document.confidentiality == 'público',
+            ))
+            return {doc.id: doc.sha256 for doc in rows} == revisions
+
+    return check
 
 
 _STOPWORDS = {'para', 'com', 'uma', 'dos', 'das', 'que', 'por', 'sobre', 'este', 'esta', 'como', 'mais', 'pelo', 'pela'}
@@ -1045,7 +1086,8 @@ def _run_with_quality_gate(schema, prompt, sources, opts, company, *, authorized
     )
     # Keep warm local Ollama model on corrective retry instead of cold-swapping to secondary models.
     use_other_provider = bool(opts.get('native_context') and not meta.get('local'))
-    retry_options = {**opts, 'retry_after_provider': meta.get('provider')} if use_other_provider else opts
+    retry_options = {**opts, 'retry_after_provider': meta.get('provider'),
+                     'retry_after_model': meta.get('model')} if use_other_provider else opts
     retry_result, retry_meta = runner(schema, retry_prompt, sources, retry_options, company)
     if post_validate is not None:
         post_validate(retry_result)
@@ -1225,11 +1267,17 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
     sources = select_sources(db, docs, job.request_text, semantic_model, query_focus=query_focus,
                              excluded_methods=excluded_methods, required_ids=required_ids)
     memory = []
-    if goal and goal.version == 2 and (tool == 'diagnostico' or (tool in AI_TOOLS and opts.get('source_ai_authorized'))):
+    if goal and goal.version == 2 and (opts.get('allow_external') or tool == 'diagnostico'
+                                      or (tool in AI_TOOLS and opts.get('source_ai_authorized'))):
         memory = scoped_context(db, job)
+    if opts.get('allow_external') and (
+        memory or opts.get('facts') or (goal and goal.context.get('guided_answers'))
+        or tool in ('analise', 'sintese_executiva')
+    ):
+        opts.update(allow_external=False, local_only=True)
+    if opts.get('allow_external') and goal and goal.version == 2:
+        opts['_confirm_public'] = public_job_authorization(db, company, job, docs)
     if tool in AI_TOOLS and opts.get('source_ai_authorized'):
-        if memory:
-            opts.update(allow_external=False, local_only=True)
         for entry in memory[:4]:
             sources.insert(0, {'id': -(900000000000 + entry['id']), 'knowledge_id': entry['id'],
                               'document_id': None, 'title': entry['title'], 'edition': str(entry['revision']),
@@ -1881,6 +1929,8 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         }
 
     elif tool == 'nc_5w2h':
+        if not sources and opts.get('allow_external'):
+            opts.update(allow_external=False, local_only=True)
         if not sources and not job_ctx['handoff']:
             raise ValueError('Selecione fontes autorizadas ou execute auditoria/análise antes de gerar NCs 5W2H')
         instructions = (
@@ -1889,12 +1939,12 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
             'Não invente normas, edições/anos (ex.: ISO 9001:2015), portarias ou não conformidades que não estejam literalmente nas fontes recebidas; marque hipóteses e incertezas explicitamente.'
         )
         context_parts = []
-        if opts.get('native_context'):
+        if opts.get('native_context') and not opts.get('allow_external'):
             context_parts.append(
                 'Contexto informado/cadastral (não comprova atividades reais): '
                 + json.dumps({'empresa': company.name, 'atividade': company.sector, 'trabalhadores': company.headcount, 'contexto': company.description[:2500]}, ensure_ascii=False)
             )
-        if job_ctx['summary_text']:
+        if job_ctx['summary_text'] and not opts.get('allow_external'):
             context_parts.append('Contexto cooperativo de etapas anteriores (JobContext): ' + job_ctx['summary_text'])
         full_prompt = job.request_text + '\n' + instructions + (('\n' + '\n'.join(context_parts)) if context_parts else '')
         result, metadata, warnings, review_state, qg_meta = _run_with_quality_gate(
@@ -2046,12 +2096,12 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
             'processos': 'Para um diagnóstico empresarial amplo, mapeie 3 a 6 processos distintos quando houver base; não confunda temas com processos. Detalhe entradas, saídas, responsáveis hipotéticos, riscos e indicadores sugeridos. Declare as operações anunciadas no site como autodeclarações, nunca como processos internos verificados. Não invente certificados, edições/anos de normas (ex.: ISO 9001:2015) ausentes das fontes, equipamentos instalados ou resultados. Marque informações desconhecidas e hipóteses.',
         }[tool]
         context_parts = []
-        if opts.get('native_context'):
+        if opts.get('native_context') and not opts.get('allow_external'):
             context_parts.append(
                 'Contexto informado/cadastral (não comprova atividades reais): '
                 + json.dumps({'empresa': company.name, 'atividade': company.sector, 'trabalhadores': company.headcount, 'contexto': company.description[:3500]}, ensure_ascii=False)
             )
-        if job_ctx['summary_text']:
+        if job_ctx['summary_text'] and not opts.get('allow_external'):
             context_parts.append('Contexto cooperativo de etapas anteriores (JobContext): ' + job_ctx['summary_text'])
         context = ('\n' + '\n'.join(context_parts)) if context_parts else ''
 

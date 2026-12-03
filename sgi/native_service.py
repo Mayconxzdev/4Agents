@@ -40,27 +40,38 @@ from . import adaptive_ai as _adaptive
 from .adaptive_ai import KNOWN_CLOUD_PROVIDERS, configure_cloud, list_cloud_models, test_provider_connection
 
 CLOUD_DISPLAY_NAMES = {
-    'gemini': 'Gemini',
+    'gemini': 'Google Gemini (Free)',
+    'groq': 'Groq Cloud (Free)',
+    'openrouter': 'OpenRouter (:free)',
+    'cloudflare': 'Cloudflare Workers AI',
+    'huggingface': 'Hugging Face Inference',
+    'nvidia': 'NVIDIA NIM (Trial)',
+    'sambanova': 'SambaNova Cloud',
+    'cohere': 'Cohere (Trial)',
+    'cerebras': 'Cerebras',
+    'mistral': 'Mistral AI',
+    'chutes': 'Chutes AI',
+    'together': 'Together AI',
+    'deepseek': 'DeepSeek',
     'openai': 'OpenAI',
     'anthropic': 'Anthropic',
-    'groq': 'Groq',
-    'openrouter': 'OpenRouter',
-    'deepseek': 'DeepSeek',
-    'mistral': 'Mistral',
     'xai': 'xAI',
-    'cerebras': 'Cerebras',
-    'together': 'Together AI',
 }
 DEFAULT_CLOUD_PRESETS = [
-    {'id': 'gemini', 'name': 'Gemini', 'base_url': 'https://generativelanguage.googleapis.com/v1beta/openai', 'api_style': 'compatible'},
+    {'id': 'gemini', 'name': 'Google Gemini (Free)', 'base_url': 'https://generativelanguage.googleapis.com/v1beta/openai', 'api_style': 'compatible'},
+    {'id': 'groq', 'name': 'Groq Cloud (Free)', 'base_url': 'https://api.groq.com/openai/v1', 'api_style': 'compatible'},
+    {'id': 'openrouter', 'name': 'OpenRouter (:free)', 'base_url': 'https://openrouter.ai/api/v1', 'api_style': 'compatible'},
+    {'id': 'huggingface', 'name': 'Hugging Face Inference', 'base_url': 'https://router.huggingface.co/v1', 'api_style': 'compatible'},
+    {'id': 'nvidia', 'name': 'NVIDIA NIM (Trial)', 'base_url': 'https://integrate.api.nvidia.com/v1', 'api_style': 'compatible'},
+    {'id': 'sambanova', 'name': 'SambaNova Cloud', 'base_url': 'https://api.sambanova.ai/v1', 'api_style': 'compatible'},
+    {'id': 'cohere', 'name': 'Cohere (Trial)', 'base_url': 'https://api.cohere.ai/compatibility/v1', 'api_style': 'compatible'},
+    {'id': 'cerebras', 'name': 'Cerebras', 'base_url': 'https://api.cerebras.ai/v1', 'api_style': 'compatible'},
+    {'id': 'mistral', 'name': 'Mistral AI', 'base_url': 'https://api.mistral.ai/v1', 'api_style': 'compatible'},
+    {'id': 'chutes', 'name': 'Chutes AI', 'base_url': 'https://llm.chutes.ai/v1', 'api_style': 'compatible'},
     {'id': 'openai', 'name': 'OpenAI', 'base_url': 'https://api.openai.com/v1', 'api_style': 'openai-responses'},
     {'id': 'anthropic', 'name': 'Anthropic', 'base_url': 'https://api.anthropic.com/v1', 'api_style': 'anthropic'},
-    {'id': 'groq', 'name': 'Groq', 'base_url': 'https://api.groq.com/openai/v1', 'api_style': 'compatible'},
-    {'id': 'openrouter', 'name': 'OpenRouter', 'base_url': 'https://openrouter.ai/api/v1', 'api_style': 'compatible'},
     {'id': 'deepseek', 'name': 'DeepSeek', 'base_url': 'https://api.deepseek.com/v1', 'api_style': 'compatible'},
-    {'id': 'mistral', 'name': 'Mistral', 'base_url': 'https://api.mistral.ai/v1', 'api_style': 'compatible'},
     {'id': 'xai', 'name': 'xAI', 'base_url': 'https://api.x.ai/v1', 'api_style': 'compatible'},
-    {'id': 'cerebras', 'name': 'Cerebras', 'base_url': 'https://api.cerebras.ai/v1', 'api_style': 'compatible'},
     {'id': 'together', 'name': 'Together AI', 'base_url': 'https://api.together.xyz/v1', 'api_style': 'compatible'},
 ]
 
@@ -455,9 +466,13 @@ class Service(MemoryService):
             raise ValueError('Busca ao vivo no catálogo Ollama indisponível.')
         return fn(query=query, sort=sort)
     def configured_ai_summary(self):
-        providers=configured_providers(self.folder)
-        local=[p['model'] for p in providers if p.get('local')]
-        cloud=[f"{p['name']}: {p['model']}" for p in providers if not p.get('local')]
+        from .cloud_gate import chat_eligible
+        from .cloud_ocr import configured as has_cloud_ocr
+        from .provider_settings import get_secret
+        providers = configured_providers(self.folder)
+        local = [p['model'] for p in providers if p.get('local')]
+        cloud = [f"{p['name']}: {p['model']}" for p in providers if not p.get('local')
+                 and chat_eligible(p) and get_secret(self.folder, p['key_env'], False)]
         mode_info = self.local_mode()
         return {
             'local':local,
@@ -465,10 +480,32 @@ class Service(MemoryService):
             'providers':providers,
             'has_local':bool(local),
             'has_cloud':bool(cloud),
+            'has_cloud_ocr':has_cloud_ocr(self.folder),
             'has_any':bool(local or cloud),
             'local_mode': mode_info.get('mode', 'auto'),
             'preferred_model': mode_info.get('preferred_model', ''),
         }
+    def cloud_catalog(self, *, refresh=False):
+        from .cloud_hybrid import load_cloud_catalog, refresh_cloud_catalog
+        snap = refresh_cloud_catalog(self.folder) if refresh else load_cloud_catalog(self.folder)
+        return snap.model_dump(mode='json')
+    def guided_cloud_catalog(self):
+        from .cloud_hybrid import guided_free_cloud_catalog
+        return guided_free_cloud_catalog(self.folder)
+    def save_free_cloud_bundle(self, credentials, *, model_overrides=None, validate_live=False):
+        from .cloud_hybrid import configure_free_cloud_bundle
+        return configure_free_cloud_bundle(
+            self.folder,
+            credentials,
+            model_overrides=model_overrides,
+            validate_live=validate_live,
+        )
+    def cloud_diagnostics(self, *, live=False):
+        from .cloud_hybrid import cloud_availability_diagnostics
+        return cloud_availability_diagnostics(self.folder, live=live)
+    def benchmark_cloud(self, providers=None):
+        from .cloud_hybrid import benchmark_cloud_agents
+        return benchmark_cloud_agents(self.folder, providers=providers)
     def cloud_providers(self):
         presets = getattr(_adaptive, 'CLOUD_PRESETS', None)
         out = []
@@ -526,13 +563,11 @@ class Service(MemoryService):
     def _cloud_credentials(self, base, key, name=None):
         from .provider_settings import get_secret
         norm = (base or '').strip().rstrip('/')
-        saved = None
-        if name:
-            saved = next((p for p in configured_providers(self.folder)
-                          if not p.get('local') and p.get('name') == name), None)
-        if saved is None and norm:
-            saved = next((p for p in configured_providers(self.folder)
-                          if not p.get('local') and p['base_url'].rstrip('/') == norm), None)
+        candidates = [p for p in configured_providers(self.folder)
+                      if p['base_url'].rstrip('/') == norm]
+        saved = next((p for p in candidates if p['name'] == name), None)
+        if saved is None and not name:
+            saved = next(iter(candidates), None)
         resolved_key = (key or '').strip() or (get_secret(self.folder, saved['key_env'], False) if saved else '')
         resolved_name = (name or '').strip() or (saved['name'] if saved else None)
         return resolved_key, resolved_name
@@ -581,6 +616,7 @@ class Service(MemoryService):
         style = self._infer_api_style(base, api_style)
         res=test_provider_connection(base,model,key,api_style=style)
         return {
+            **res,
             'ok':True,
             'base_url':base,
             'model':res.get('model') or model,
@@ -617,9 +653,11 @@ class Service(MemoryService):
             raise ValueError('Use somente as seções processos, formulario, nc_5w2h e procedimento nos insumos estruturados.')
         if structured_inputs and cloud:
             raise ValueError('Os insumos estruturados ficam no computador. Selecione um modo local para usá-los.')
-        config={p['name']:p for p in configured_providers(self.folder) if p['local'] or cloud} if ai else {}
+        from .cloud_gate import chat_eligible
+        config = {p['name']: p for p in configured_providers(self.folder)
+                  if p['local'] or (cloud and chat_eligible(p))} if ai else {}
         providers=list(config)
-        if ai and not providers and not explicit_profile:raise ValueError('IA local não configurada. Abra Configurações.')
+        if ai and not providers and not explicit_profile and not cloud:raise ValueError('IA local não configurada. Abra Configurações.')
         with self.factory() as db:
             company=db.get(Company,cid)
             if not company:raise ValueError('Empresa inexistente')
@@ -673,7 +711,7 @@ class Service(MemoryService):
             if cloud and ai:
                 if criteria:raise ValueError('Critérios autorizados só podem ser processados localmente; selecione o perfil local.')
                 company.external_ai_allowed=True
-            options={'native_context':True,'objective':objective,'document_ids':ids,'providers':providers,'provider_snapshot':{n:provider_signature(config[n]) for n in providers},'source_ai_authorized':bool(providers),'allow_external':bool(cloud and ai),'facts':{k:v for k,v in (facts or {}).items() if v in ('sim','não')},'metric':metric,'criterion_ids':criteria,'research_keys':keys,'website':website,'research_as_source':bool(keys or website),'planning_notes':planning_notice,'structured_inputs':structured_inputs or {}}
+            options={'native_context':True,'objective':objective,'document_ids':ids,'scope_id':scope_id,'max_cost_usd':0.0,'providers':providers,'provider_snapshot':{n:provider_signature(config[n]) for n in providers},'source_ai_authorized':bool(providers),'allow_external':bool(cloud and ai),'facts':{k:v for k,v in (facts or {}).items() if v in ('sim','não')},'metric':metric,'criterion_ids':criteria,'research_keys':keys,'website':website,'research_as_source':bool(keys or website),'planning_notes':planning_notice,'structured_inputs':structured_inputs or {}}
             options.update(company_identity=identity,company_discovery=discovery,refresh_research=bool(refresh_research),
                            research_as_source=bool(keys or website or discovery))
             targets = deliverables if deliverables is not None else normalize_request(
@@ -1130,7 +1168,8 @@ class Service(MemoryService):
         facts=None,
         allow_blocking_questions=True,
     ):
-        plan = self.plan_cooperative_work(cid, request_text, doc_ids=doc_ids, scope_id=scope_id, ai=ai, trigger=trigger)
+        effective_ai = bool(ai or (ExecutionProfile(execution_profile).allows_generation if execution_profile is not None else False))
+        plan = self.plan_cooperative_work(cid, request_text, doc_ids=doc_ids, scope_id=scope_id, ai=effective_ai, trigger=trigger)
         if allow_blocking_questions and plan.get('indispensable_questions') and not plan.get('deliverables'):
             return {'job_id': None, 'needs_input': True, 'plan': plan}
         goal_ctx = {'cooperative_plan': plan}

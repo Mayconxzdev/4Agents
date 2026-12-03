@@ -553,6 +553,8 @@ def verify_candidate_compatibility(
 
     # 9. Cost policy
     checks['cost'] = True
+    if candidate.privacy_scope == 'external' and candidate.cost_tier == 'unknown':
+        _fail('cost_unknown', 'A fonte ainda não comprova o custo desta rota externa.', 'cost')
     if candidate.cost_estimate > pol.max_cost_estimate:
         _fail(
             'cost_exceeds_cap',
@@ -1316,6 +1318,7 @@ _PROVISION_PERMISSION_BY_ECOSYSTEM: dict[str, str] = {
     'winget': 'install_winget',
     'ollama': 'pull_ollama_model',
     'openrouter': 'configure_external_connector',
+    'free_cloud_hub': 'configure_external_connector',
     'huggingface': 'download_model_weights',
     'github': 'install_github_release',
     'mcp_registry': 'configure_mcp_server',

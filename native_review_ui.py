@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QFormLayout,
     QLineEdit,
+    QInputDialog,
     QPlainTextEdit,
     QComboBox,
     QCheckBox,
@@ -1007,15 +1008,55 @@ def ai_setup_wizard(win, initial_tab: int = 0):
     ct.setSpacing(10)
     cloud_scroll.setWidget(cloud_tab)
 
-    note = QLabel('A chave fica no cofre do Windows. O Portal só envia documentos públicos à nuvem com autorização no trabalho.')
+    note = QLabel(
+        'A chave fica protegida no Cofre do Windows. Custo máximo padrão travado em R$ 0,00 (sem cobrança automática). '
+        'Autorize o pedido e os documentos públicos a cada trabalho. O Portal escolhe a rota disponível.'
+    )
     note.setWordWrap(True)
     ct.addWidget(note)
+
+    # Guided Free Cloud Ecosystem Catalog Panel
+    hub_box = QGroupBox('Ecossistema gratuito em nuvem (franquia recorrente vs créditos temporários)')
+    hbl = QVBoxLayout(hub_box)
+    hbl.setSpacing(6)
+    free_hub_status = QLabel('Carregando catálogo gratuito...')
+    free_hub_status.setObjectName('sub')
+    free_hub_status.setWordWrap(True)
+    hbl.addWidget(free_hub_status)
+
+    free_hub_table = QTableWidget(0, 5)
+    free_hub_table.setHorizontalHeaderLabels(['Provedor', 'Regime', 'Modalidades', 'Cota / Observação', 'Uso'])
+    free_hub_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+    free_hub_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+    free_hub_table.setSelectionMode(QAbstractItemView.SingleSelection)
+    free_hub_table.verticalHeader().setVisible(False)
+    free_hub_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+    free_hub_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
+    free_hub_table.setMinimumHeight(115)
+    free_hub_table.setMaximumHeight(165)
+    hbl.addWidget(free_hub_table)
+
+    hub_btns = QHBoxLayout()
+    refresh_hub_btn = QPushButton('Atualizar catálogo gratuito')
+    signup_hub_btn = QPushButton('Abrir site oficial')
+    ocr_hub_btn = QPushButton('Configurar OCR gratuito')
+    diag_hub_btn = QPushButton('Diagnóstico de disponibilidade')
+    hub_btns.addWidget(refresh_hub_btn)
+    hub_btns.addWidget(signup_hub_btn)
+    hub_btns.addWidget(diag_hub_btn)
+    hub_btns.addWidget(ocr_hub_btn)
+    hub_btns.addStretch()
+    hbl.addLayout(hub_btns)
+    ct.addWidget(hub_box)
 
     form = QFormLayout()
     base = QComboBox()
     for provider in win.s.cloud_providers():
         base.addItem(provider['name'], provider['base_url'])
     base.addItem('Outro compatível (URL personalizada / LM Studio / vLLM)', '__custom__')
+    from sgi.cloud_gate import OPENROUTER
+    if initial_tab == 1 and base.findData(OPENROUTER) >= 0:
+        base.setCurrentIndex(base.findData(OPENROUTER))
 
     custom_url_label = QLabel('URL da API (OpenAI-compatible)')
     cloud_custom_url = QLineEdit()
@@ -1130,7 +1171,7 @@ def ai_setup_wizard(win, initial_tab: int = 0):
         update_custom_visibility()
         saved = saved_model()
         model.clear()
-        model.setEditText(saved['model'] if saved else '')
+        model.setEditText(saved['model'] if saved else ('openrouter/free' if base.currentData() == OPENROUTER else ''))
         secret.clear()
         if is_custom_selected():
             secret.setPlaceholderText('Chave de API (opcional para LM Studio / vLLM local)')
@@ -1212,15 +1253,145 @@ def ai_setup_wizard(win, initial_tab: int = 0):
                 refresh_status()
                 summary = win.s.configured_ai_summary()
                 win.ai_ready(summary.get('local', win.ai_models))
-                status.setText(f'{name} validado e salvo.')
+                if result.get('mode') == 'metadata' and not result.get('eligible_zero_cost'):
+                    status.setText('Credencial salva para o catálogo. Execução bloqueada pelo teto de custo.')
+                else:
+                    status.setText(f'{name} validado e salvo.')
             else:
-                status.setText(f"{name} respondeu ao teste em {result['latency_ms']} ms.")
+                status.setText(result.get('reply') or f"{name} respondeu em {result['latency_ms']} ms.")
 
         def failed(message):
             cloud_busy(False)
             if not closed:
                 status.setText(message)
         win.async_run(lambda: win.s.test_cloud_connection(url, name, key), ready, 'Testando modelo...', failed)
+
+    def _populate_free_hub(cards):
+        free_hub_table.setRowCount(0)
+        recurring_ready = 0
+        for row_idx, c in enumerate(cards or []):
+            free_hub_table.insertRow(row_idx)
+            it0 = QTableWidgetItem(str(c.get('name') or ''))
+            it0.setData(Qt.UserRole, c)
+            free_hub_table.setItem(row_idx, 0, it0)
+            tier = {'franquia_recorrente':'Recorrente', 'creditos_temporarios':'Crédito de teste',
+                    'pago':'Pago'}.get(c.get('billing_tier'), '')
+            data = [tier, ', '.join(c.get('modalities') or []), str(c.get('rate_summary') or '')]
+            for column, value in enumerate(data, start=1):
+                cell = QTableWidgetItem(value)
+                cell.setToolTip(str(c.get('billing_label') or value) if column == 1 else value)
+                free_hub_table.setItem(row_idx, column, cell)
+            key_lbl = 'Catálogo'
+            if c.get('runtime_supported'):
+                key_lbl = 'Configurado' if c.get('has_credential') else 'Configurar'
+            free_hub_table.setItem(row_idx, 4, QTableWidgetItem(key_lbl))
+            if c.get('runtime_supported') and c.get('has_credential') and c.get('billing_tier') == 'franquia_recorrente':
+                recurring_ready += 1
+        free_hub_status.setText(
+            f"{len(cards or [])} provedores catalogados · {recurring_ready} chave(s) de execução registrada(s). "
+            "Clique em uma linha para selecionar o provedor ou abrir o portal oficial de chaves gratuitas."
+        )
+
+    def _reload_free_hub(live=False):
+        if not hasattr(win.s, 'guided_cloud_catalog'):
+            return
+        if not live:
+            try:
+                _populate_free_hub(win.s.guided_cloud_catalog())
+            except Exception as exc:
+                free_hub_status.setText(str(exc))
+            return
+        refresh_hub_btn.setEnabled(False)
+        free_hub_status.setText('Atualizando catálogo ao vivo dos provedores gratuitos...')
+
+        def _done(_snap):
+            if not closed:
+                refresh_hub_btn.setEnabled(True)
+                _populate_free_hub(win.s.guided_cloud_catalog())
+
+        def _fail(msg):
+            if not closed:
+                refresh_hub_btn.setEnabled(True)
+                free_hub_status.setText(f'Catálogo em cache mantido: {msg}')
+
+        win.async_run(lambda: win.s.cloud_catalog(refresh=True), _done, 'Atualizando catálogo gratuito...', _fail)
+
+    def _on_hub_row_clicked(row_idx, _col):
+        it = free_hub_table.item(row_idx, 0)
+        if not it:
+            return
+        card = it.data(Qt.UserRole) or {}
+        if card.get('id') == 'ocr_space':
+            status.setText('Abra o site oficial para criar sua chave e use Configurar OCR gratuito.')
+            return
+        url = str(card.get('base_url') or '').rstrip('/')
+        idx = base.findData(url)
+        if idx >= 0:
+            base.setCurrentIndex(idx)
+            if card.get('default_model') and not model.currentText().strip():
+                model.setEditText(str(card['default_model']))
+        elif url:
+            cust_idx = base.findData('__custom__')
+            if cust_idx >= 0:
+                base.setCurrentIndex(cust_idx)
+                cloud_custom_url.setText(url)
+                cloud_custom_name.setText(str(card.get('id') or ''))
+                if card.get('default_model'):
+                    model.setEditText(str(card['default_model']))
+
+    def _save_ocr_key():
+        key, accepted = QInputDialog.getText(d, 'OCR.space Free', 'Chave própria do plano gratuito',
+                                              echo=QLineEdit.Password)
+        if not accepted:
+            return
+        key = key.strip()
+        if not key:
+            status.setText('Informe uma chave própria do OCR.space Free.')
+            return
+        result = win.s.save_free_cloud_bundle({'ocr_space': key})
+        if result.get('errors'):
+            status.setText(result['errors']['ocr_space'])
+            return
+        secret.clear()
+        _reload_free_hub()
+        status.setText('Chave salva. O OCR será verificado em um trabalho com documento público.')
+
+    def _open_selected_signup():
+        row = free_hub_table.currentRow()
+        card = (free_hub_table.item(row, 0).data(Qt.UserRole) or {}) if row >= 0 else {}
+        url = str(card.get('signup_url') or 'https://openrouter.ai/keys')
+        QDesktopServices.openUrl(QUrl(url))
+
+    def _run_cloud_diag():
+        if not hasattr(win.s, 'cloud_diagnostics'):
+            return
+        diag_hub_btn.setEnabled(False)
+        free_hub_status.setText('Verificando disponibilidade e cotas gratuitas...')
+
+        def _done(rep):
+            if closed:
+                return
+            diag_hub_btn.setEnabled(True)
+            _populate_free_hub(win.s.guided_cloud_catalog())
+            status.setText(
+                f"Diagnóstico nuvem: {rep.get('ready_cloud_providers', 0)} provedor(es) pronto(s) "
+                f"({rep.get('recurring_free_ready', 0)} recorrente(s)) · Teto R$ {rep.get('default_max_cost_usd', 0.0):.2f} · "
+                + ('Pronto para rodar sem Ollama local.' if rep.get('works_without_local_ollama') else 'Configure 1 chave gratuita ou trabalhe offline.')
+            )
+
+        def _fail(msg):
+            if not closed:
+                diag_hub_btn.setEnabled(True)
+                status.setText(msg)
+
+        win.async_run(lambda: win.s.cloud_diagnostics(live=True), _done, 'Diagnosticando nuvem gratuita...', _fail)
+
+    free_hub_table.cellClicked.connect(_on_hub_row_clicked)
+    refresh_hub_btn.clicked.connect(lambda: _reload_free_hub(live=True))
+    signup_hub_btn.clicked.connect(_open_selected_signup)
+    ocr_hub_btn.clicked.connect(_save_ocr_key)
+    diag_hub_btn.clicked.connect(_run_cloud_diag)
+    _reload_free_hub(live=False)
 
     base.currentIndexChanged.connect(lambda _: sync_model())
     secret.editingFinished.connect(maybe_auto_fetch_catalog)
@@ -1231,6 +1402,9 @@ def ai_setup_wizard(win, initial_tab: int = 0):
     save_btn.clicked.connect(lambda: check_cloud(commit=True))
     tabs.addTab(cloud_scroll, 'IA em Nuvem')
     tabs.setCurrentIndex(initial_tab if initial_tab in (0, 1) else 0)
+
+    d.free_hub_table = free_hub_table
+    d.free_hub_status = free_hub_status
 
     d.tabs = tabs
     d.hardware_label = hardware_label

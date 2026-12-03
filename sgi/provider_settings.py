@@ -6,6 +6,8 @@ from __future__ import annotations
 from pathlib import Path
 import hashlib,json,os,re,sys,tempfile
 
+OCR_FREE_VAULT_NAME = 'portal:ocr-space:free'
+
 
 def load(folder):
     path=Path(folder)/'providers.json'
@@ -40,10 +42,13 @@ def store_secret(folder,name,key):
 
 def get_secret(folder,key_ref,local):
     if key_ref.startswith('vault:'):
-        if folder is None:return ''
-        try:return windows_vault().get_password(vault_service(folder),key_ref[6:]) or ''
-        except Exception:return ''
-    return os.environ.get(key_ref,'local' if local else '')
+        if folder is None:
+            return ''
+        try:
+            return windows_vault().get_password(vault_service(folder), key_ref[6:]) or ''
+        except Exception:
+            return ''
+    return os.environ.get(key_ref, 'local' if local else '')
 
 
 def delete_secret(folder,name):

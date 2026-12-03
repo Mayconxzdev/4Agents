@@ -194,7 +194,7 @@ def scoped_context(db, job):
             and not node.stale and node.revision == item['revision']]
 
 
-_PARTS = frozenset(('modules', 'questions', 'fields', 'sections', 'measurements', 'series', 'rows', 'findings', 'claims'))
+_PARTS = frozenset(('modules', 'questions', 'fields', 'sections', 'measurements', 'series', 'rows', 'findings', 'claims', 'pages'))
 
 
 def latest_enterprise_profile(db, cid, scope_id, *, include_stale=False):
@@ -259,7 +259,7 @@ def record_result(db, job, result):
                     if type(sid) is int and sid in sources:
                         link(node, sources[sid])
             if type(entry.get('document_id')) is int:
-                locator = {k: entry[k] for k in ('sheet', 'row', 'cell', 'column', 'coordinates') if k in entry}
+                locator = {k: entry[k] for k in ('page', 'sheet', 'row', 'cell', 'column', 'coordinates') if k in entry}
                 link(node, {'document_id': entry['document_id'], 'sha256': entry.get('sha256')})
                 if locator:
                     doc = db.get(Document, entry['document_id'])

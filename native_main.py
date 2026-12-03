@@ -434,7 +434,7 @@ class Window(QMainWindow):
         current_company=next((c for c in self.s.companies() if c['id']==cid),None) or {}
         ai_summary=self.s.configured_ai_summary()
         has_local_ai=ai_summary['has_local'] or bool(self.ai_models)
-        has_cloud_ai=ai_summary['has_cloud']
+        has_cloud_ai=ai_summary['has_cloud'] or ai_summary.get('has_cloud_ocr', False)
 
         # Company context strip
         ctx_bits=[x for x in (current_company.get('name'),current_company.get('cnae_principal'),current_company.get('website')) if x]
@@ -474,7 +474,7 @@ class Window(QMainWindow):
             (ExecutionProfile.SPECIALIZED, 'Local, sem IA generativa'),
             (ExecutionProfile.SYMBOLIC, 'Offline, sem IA nem OCR'),
             (ExecutionProfile.LOCAL_AI, 'Com IA local'),
-            (ExecutionProfile.EXTERNAL_AI, 'Com IA externa autorizada'),
+            (ExecutionProfile.EXTERNAL_AI, 'Com IA em nuvem gratuita autorizada (R$ 0)'),
         ):
             if profile == ExecutionProfile.LOCAL_AI and not has_local_ai:
                 continue
@@ -513,7 +513,7 @@ class Window(QMainWindow):
         self.website=QLineEdit(company_site);self.website.setPlaceholderText('https://site-da-empresa.com.br/ (opcional)')
         self.auto_plan=QCheckBox('Planejar automaticamente todas as etapas pertinentes (multiagente)');self.auto_plan.setChecked(True)
         self.cloud=QCheckBox('Autorizar envio à IA externa')
-        self.cloud_scope=label('O provedor pode receber o pedido, o contexto da empresa e os materiais públicos. O uso pode ter custo.','sub',True)
+        self.cloud_scope=label('O pedido digitado e materiais marcados como [público] podem ser enviados ao provedor. Use apenas informações públicas no pedido. Teto de R$ 0,00.','sub',True)
         self.procedure=QCheckBox('Incluir procedimento personalizado')
         self.form=QCheckBox('Criar formulário preenchível')
 
@@ -1005,7 +1005,16 @@ class Window(QMainWindow):
             local_txt=f'{local_txt} ({mode_label})'
         cloud_txt=', '.join(summary['cloud']) or 'Não configurado (opcional)'
         l.addWidget(label('IA local (privada): '+local_txt,'sub',True))
-        l.addWidget(label('IA em nuvem (somente com autorização): '+cloud_txt,'sub',True))
+        l.addWidget(label('IA em nuvem gratuita (teto R$ 0,00 · apenas [público]): '+cloud_txt,'sub',True))
+        if hasattr(self.s,'cloud_diagnostics'):
+            try:
+                cd=self.s.cloud_diagnostics(live=False)
+                l.addWidget(label(
+                    f"Nuvem Híbrida: {cd.get('ready_cloud_providers',0)} provedor(es) pronto(s) "
+                    f"({cd.get('recurring_free_ready',0)} recorrente(s)) · Funciona mesmo sem Ollama local.",
+                    'sub',True))
+            except Exception:
+                pass
         row=QHBoxLayout()
         row.addWidget(button('Assistente de IA',lambda:self.open_ai_wizard(0),True))
         row.addWidget(button('Detectar IA instalada',lambda:self.async_run(self.s.discover_ai,lambda x:(self.ai_ready(x),None if self.active_page=='Configurações' else self.settings()),'Detectando IA...')))

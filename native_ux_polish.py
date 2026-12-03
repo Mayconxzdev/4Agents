@@ -224,6 +224,24 @@ def global_search_dialog(win, initial_query: str = ''):
 def simplified_diagnostics_dialog(win):
     """Plain-language hardware & readiness diagnostic dialog with zero terminal commands."""
     diag = win.s.hardware_diagnostics()
+    checks = list(diag.get('checks') or [])
+    if hasattr(win.s, 'cloud_diagnostics'):
+        try:
+            cd = win.s.cloud_diagnostics(live=False)
+            ready_n = int(cd.get('ready_cloud_providers') or 0)
+            rec_n = int(cd.get('recurring_free_ready') or 0)
+            checks.append({
+                'item': 'Nuvem Híbrida Gratuita (teto R$ 0,00)',
+                'ok': ready_n > 0,
+                'detail': (
+                    f'{ready_n} provedor(es) pronto(s) ({rec_n} recorrente(s)) — opera sem Ollama local'
+                    if ready_n > 0
+                    else 'Opcional: configure uma chave gratuita em Configurações -> IA em Nuvem'
+                ),
+            })
+        except Exception:
+            pass
+    diag = {**diag, 'checks': checks}
     d = QDialog(win)
     d.setWindowTitle('Diagnóstico do Computador — Portal SGI')
     d.resize(780, 560)

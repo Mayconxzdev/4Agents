@@ -199,9 +199,9 @@ def test_compatible_sse_streaming_response_format_and_400_fallback():
         )
 
     provider = {
-        "name": "openai",
-        "base_url": "https://api.openai.com/v1",
-        "model": "gpt-4o-mini",
+        "name": "openrouter",
+        "base_url": "https://openrouter.ai/api/v1",
+        "model": "example/gpt-mini:free",
         "key_env": "TEST_OPENAI_KEY",
         "local": False,
         "api_style": "compatible",
@@ -399,17 +399,17 @@ def test_configure_cloud_multiple_providers_and_test_connection(tmp_path, monkey
     assert [p["name"] for p in loaded] == ["gemini", "groq", "openrouter-pro"]
     assert all("k-" not in json.dumps(p) for p in loaded)
 
-    # Test connection success (compatible)
+    # Setup only uses authenticated metadata because a connectivity test must not generate charges.
+    def account_catalog(request):
+        assert request.method == 'GET'
+        assert request.url.path == '/openai/v1/models'
+        return httpx.Response(200, json={'data': [{'id': 'llama-3.3-70b-versatile'}]})
+
     ok_res = test_provider_connection(
-        "https://api.groq.com/openai/v1",
-        "llama-3.3-70b-versatile",
-        "k-groq",
-        client_factory=lambda **kw: httpx.Client(
-            transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"choices": [{"message": {"content": '{"ok":true}'}}]})),
-            **kw,
-        ),
+        'https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile', 'k-groq',
+        client_factory=lambda **kw: httpx.Client(transport=httpx.MockTransport(account_catalog), **kw),
     )
-    assert ok_res["ok"] is True and ok_res["reply"] == "OK"
+    assert ok_res['ok'] and ok_res['mode'] == 'metadata' and not ok_res['eligible_zero_cost']
 
     # Test connection failure (401)
     with pytest.raises(ValueError, match="401"):

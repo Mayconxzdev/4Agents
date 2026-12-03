@@ -415,7 +415,7 @@ def _check_policy_and_hardware(
             reasons.append('uso de IA não autorizado para as fontes (source_ai_authorized=False)')
 
     # Cost cap
-    max_cost = pol['max_cost']
+    max_cost = 0.0 if is_external and pol['max_cost'] is None else pol['max_cost']
     if max_cost is not None:
         if rec['cost_estimate'] > max_cost:
             reasons.append(

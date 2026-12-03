@@ -65,10 +65,17 @@ def test_openai_generation_supports_responses_only_models(monkeypatch):
         return httpx.Response(200, text=body, headers={'content-type': 'text/event-stream'})
 
     factory = lambda **kwargs: httpx.Client(transport=httpx.MockTransport(responses), **kwargs)
-    result, meta = ai_router.route_call(Draft, 'Produza a síntese.', [], {'allow_external': True},
-        SimpleNamespace(external_ai_allowed=True), [provider], client_factory=factory, max_retries=0)
-    assert result == {'summary': 'Resultado validado'}
-    assert meta['model'] == 'new-responses-model'
+    with pytest.raises(ValueError, match='custo zero'):
+        ai_router.route_call(Draft, 'Produza a síntese.', [], {'allow_external': True},
+            SimpleNamespace(external_ai_allowed=True), [provider], client_factory=factory, max_retries=0)
+
+    # Preserve transport compatibility tests without enabling a paid Portal route.
+    with factory() as client:
+        raw = ai_router._stream_openai_responses(
+            client, provider, 'test-key', [{'role':'user','content':'Exemplo'}], Draft,
+            ai_router.TaskProfile(kind='analysis'), None, None, 'auto',
+        )
+    assert ai_router._validate_output(Draft, raw, []) == {'summary': 'Resultado validado'}
 
 
 def test_discovery_replaces_translator_with_future_local_models(tmp_path, monkeypatch):
@@ -439,7 +446,7 @@ def test_custom_openai_compatible_anthropic_catalog_and_remove_provider(tmp_path
                 ],
                 'has_more': False,
             })
-        assert request.url.host == 'custom-ai.example.com'
+        assert request.url.host == '127.0.0.1'
         assert request.url.path == '/v1/models'
         return httpx.Response(200, json={
             'data': [
@@ -453,7 +460,9 @@ def test_custom_openai_compatible_anthropic_catalog_and_remove_provider(tmp_path
     ant_models = adaptive_ai.list_cloud_models('https://api.anthropic.com/v1', 'sk-ant', client_factory=factory)
     assert [m['id'] for m in ant_models] == ['claude-sonnet-4-6', 'claude-3-5-haiku']
 
-    cust_models = adaptive_ai.list_cloud_models('https://custom-ai.example.com/v1', 'k-cust', client_factory=factory)
+    with pytest.raises(ValueError, match='origem'):
+        adaptive_ai.list_cloud_models('https://custom-ai.example.com/v1', 'k-cust', client_factory=factory)
+    cust_models = adaptive_ai.list_cloud_models('http://127.0.0.1:1234/v1', '', client_factory=factory)
     assert [m['id'] for m in cust_models] == ['future-chat-v5', 'legacy-chat']
 
 
@@ -481,6 +490,9 @@ def test_anthropic_sse_streaming_and_test_connection(monkeypatch):
                 yield c.encode('utf-8')
 
     def handler(request):
+        if request.method == 'GET':
+            assert request.url.path == '/v1/models'
+            return httpx.Response(200, json={'data':[{'id':'claude-sonnet-4-6'}]})
         assert request.url.path == '/v1/messages'
         assert request.headers['x-api-key'] == 'sk-ant-test'
         assert request.headers['anthropic-version'] == '2023-06-01'
@@ -504,18 +516,16 @@ def test_anthropic_sse_streaming_and_test_connection(monkeypatch):
         return httpx.Response(200, headers={'content-type': 'text/event-stream'}, stream=SSEStream(events))
 
     factory = lambda **kwargs: httpx.Client(transport=httpx.MockTransport(handler), **kwargs)
-    result, meta = ai_router.route_call(
-        Draft,
-        'Teste Anthropic.',
-        [],
-        {'allow_external': True},
-        SimpleNamespace(external_ai_allowed=True),
-        [provider],
-        client_factory=factory,
-        max_retries=0,
-    )
-    assert result == {'summary': 'Anthropic SSE OK'}
-    assert meta['model'] == 'claude-sonnet-4-6'
+    with pytest.raises(ValueError, match='custo zero'):
+        ai_router.route_call(Draft, 'Teste Anthropic.', [], {'allow_external': True},
+            SimpleNamespace(external_ai_allowed=True), [provider], client_factory=factory, max_retries=0)
+    with factory() as client:
+        raw = ai_router._stream_anthropic(
+            client, provider, 'sk-ant-test',
+            [{'role':'system','content':'Exemplo'}, {'role':'user','content':'Teste'}],
+            Draft, ai_router.TaskProfile(kind='analysis'), None, None,
+        )
+    assert ai_router._validate_output(Draft, raw, []) == {'summary':'Anthropic SSE OK'}
 
     probe = adaptive_ai.test_provider_connection(
         'https://api.anthropic.com/v1',
@@ -523,7 +533,7 @@ def test_anthropic_sse_streaming_and_test_connection(monkeypatch):
         'sk-ant-test',
         client_factory=factory,
     )
-    assert probe['ok'] is True and probe['reply'] == 'OK'
+    assert probe['ok'] and probe['mode'] == 'metadata' and not probe['eligible_zero_cost']
 
 
 def test_semantic_prefix_only_for_nomic_models():

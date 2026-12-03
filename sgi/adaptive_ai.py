@@ -92,6 +92,36 @@ CLOUD_PRESETS = [
         'base_url': 'https://api.together.xyz/v1',
         'api_style': 'compatible',
     },
+    {
+        'id': 'huggingface',
+        'name': 'Hugging Face Inference',
+        'base_url': 'https://router.huggingface.co/v1',
+        'api_style': 'compatible',
+    },
+    {
+        'id': 'nvidia',
+        'name': 'NVIDIA NIM (Trial)',
+        'base_url': 'https://integrate.api.nvidia.com/v1',
+        'api_style': 'compatible',
+    },
+    {
+        'id': 'sambanova',
+        'name': 'SambaNova Cloud',
+        'base_url': 'https://api.sambanova.ai/v1',
+        'api_style': 'compatible',
+    },
+    {
+        'id': 'cohere',
+        'name': 'Cohere (Trial Free)',
+        'base_url': 'https://api.cohere.ai/compatibility/v1',
+        'api_style': 'compatible',
+    },
+    {
+        'id': 'chutes',
+        'name': 'Chutes AI (Serverless)',
+        'base_url': 'https://llm.chutes.ai/v1',
+        'api_style': 'compatible',
+    },
 ]
 KNOWN_CLOUD_PROVIDERS = {preset['base_url']: preset['id'] for preset in CLOUD_PRESETS}
 OLLAMA_URL = 'http://127.0.0.1:11434'
@@ -818,6 +848,10 @@ def list_cloud_models(base, key='', *, client_factory=httpx.Client):
         else:
             provider = 'compatible'
 
+    from .cloud_hybrid import catalog_origin
+    if not loop and not catalog_origin(base):
+        raise ValueError('Consulta de modelos indisponível para uma origem não qualificada.')
+
     key = (key or '').strip()
     if len(key) > 4096:
         raise ValueError('Chave de API inválida.')
@@ -881,6 +915,12 @@ def list_cloud_models(base, key='', *, client_factory=httpx.Client):
                 response.raise_for_status()
                 payload = response.json()
                 rows = payload.get('data', []) if isinstance(payload, dict) else (payload if isinstance(payload, list) else [])
+                if provider == 'openrouter':
+                    from .cloud_hybrid import _openrouter_models
+                    free_ids = {model.id for model in _openrouter_models(rows)}
+                    rows = [row for row in rows if isinstance(row, dict) and row.get('id') in free_ids]
+                    if 'openrouter/free' not in free_ids:
+                        rows.append({'id': 'openrouter/free', 'name': 'Roteamento gratuito automático'})
                 for item in rows:
                     if not isinstance(item, dict):
                         continue
@@ -984,7 +1024,7 @@ class ConnectionProbe(BaseModel):
 
 
 def test_provider_connection(base_url, model, api_key='', *, api_style=None, client_factory=httpx.Client):
-    """Use the same generation protocol as a job with a harmless structured prompt."""
+    """Test local inference or authenticated remote metadata without paid inference."""
     base, loop, u = _validate_base_url(base_url)
     model = (model or '').strip()
     style = _infer_api_style(base, api_style)
@@ -1001,6 +1041,36 @@ def test_provider_connection(base_url, model, api_key='', *, api_style=None, cli
         raise ValueError('Identificador de modelo inválido.')
     if not loop and not (api_key or '').strip():
         raise ValueError('Informe a chave de API do provedor.')
+
+    if not loop:
+        from .cloud_gate import OPENROUTER, chat_eligible, official_origin
+        from .cloud_hybrid import catalog_origin
+        if not catalog_origin(base):
+            raise ValueError('Origem externa sem qualificação para teste com credencial.')
+        started = time.monotonic()
+        if official_origin(base, OPENROUTER):
+            try:
+                with client_factory(timeout=12, follow_redirects=False, trust_env=False) as client:
+                    response = client.get(OPENROUTER + '/key', headers={'Authorization': 'Bearer ' + api_key.strip()})
+                    response.raise_for_status()
+                    if not isinstance(response.json().get('data'), dict):
+                        raise ValueError('O serviço devolveu metadados de conta inválidos.')
+            except httpx.HTTPStatusError as exc:
+                raise ValueError(f'OpenRouter retornou HTTP {exc.response.status_code} ao verificar a chave.') from exc
+            except httpx.HTTPError as exc:
+                raise ValueError('Conexão com os metadados do OpenRouter indisponível.') from exc
+            if not chat_eligible({'base_url': base, 'model': model, 'api_style': style}):
+                raise ValueError('O modelo selecionado não oferece garantia oficial de custo zero.')
+            if model != 'openrouter/free':
+                if not any(row['id'] == model for row in list_cloud_models(base, api_key, client_factory=client_factory)):
+                    raise ValueError('O modelo selecionado não consta no catálogo atual.')
+        else:
+            models = list_cloud_models(base, api_key, client_factory=client_factory)
+            if not any(row['id'] == model for row in models):
+                raise ValueError('O modelo selecionado não consta no catálogo acessível.')
+        return {'ok': True, 'model': model, 'latency_ms': int((time.monotonic()-started)*1000),
+                'reply': 'Catálogo e credencial verificados. Geração ainda não testada.',
+                'mode': 'metadata', 'eligible_zero_cost': official_origin(base, OPENROUTER)}
 
     from .ai_router import TaskProfile, _invoke_with_retries, _validate_output
 
