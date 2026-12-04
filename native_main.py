@@ -8,6 +8,7 @@ from sgi.company_lookup import search,lookup,normalize_cnpj,valid_cnpj
 from sgi.consultation import TOOLS
 from sgi.documents import ALLOWED_EXTENSIONS
 from sgi.goals import ExecutionProfile
+from sgi.desktop_ui import NAVIGATION_ITEMS, APP_NAME as DESIGN_APP_NAME, APP_VERSION as DESIGN_APP_VERSION
 from PySide6.QtCore import Qt, QObject, Signal, QRunnable, QThreadPool, QTimer, QProcess
 from PySide6.QtGui import QFont, QDesktopServices, QColor, QPainter, QPen, QBrush, QKeySequence, QShortcut
 from PySide6.QtCore import QUrl
@@ -138,8 +139,18 @@ class Window(QMainWindow):
         side=QFrame();side.setObjectName('side');side.setFixedWidth(210);sl=QVBoxLayout(side);sl.setContentsMargins(14,25,14,20);sl.setSpacing(10)
         sl.addWidget(label('PORTAL SGI','brand'));sl.addWidget(label('Estúdio de consultoria',wrap=True));sl.addSpacing(22)
         self.nav=[]
-        for title,func in [('Visão geral',self.home),('Rotina e Automação',self.routine_page),('Empresas',self.companies),('Novo trabalho',self.work),('Histórico de trabalhos',self.history),('Revisão e acervo',self.review_page),('Configurações',self.settings)]:
-            b=button(title,func);b.setObjectName('nav');sl.addWidget(b);self.nav.append(b)
+        _NAV_MAP = {
+            'visao_geral': self.home,
+            'novo_trabalho': self.work,
+            'empresas': self.companies,
+            'acervo': self.review_page,
+            'trabalhos': self.history,
+            'agenda': self.routine_page,
+            'configuracoes': self.settings,
+        }
+        for item in NAVIGATION_ITEMS:
+            func = _NAV_MAP.get(item['id'], self.home)
+            b=button(item['label'],func);b.setObjectName('nav');sl.addWidget(b);self.nav.append(b)
         sl.addStretch();sl.addWidget(label('●  Ambiente local'));sl.addWidget(label('Dados neste computador',wrap=True));outer.addWidget(side)
         body=QWidget();bl=QVBoxLayout(body);bl.setContentsMargins(30,23,30,18);bl.setSpacing(15)
         top=QHBoxLayout()
@@ -210,8 +221,19 @@ class Window(QMainWindow):
         return b
     def page_start(self,title,subtitle):
         self.current_job=None;self.scroll.verticalScrollBar().setValue(0);clear(self.content)
-        active={'O que vamos fazer hoje?':'Visão geral','Rotina e Automação':'Rotina e Automação','Empresas':'Empresas','Novo trabalho':'Novo trabalho','Trabalhos realizados':'Histórico de trabalhos','Seu trabalho':'Histórico de trabalhos','Configurações':'Configurações','Revisão e acervo':'Revisão e acervo'}.get(title,'')
-        self.active_page=active
+        _ACTIVE_MAP = {
+            'O que vamos fazer hoje?': 'Visão geral',
+            'Novo trabalho': 'Novo trabalho',
+            'Empresas e unidades': 'Empresas e unidades',
+            'Acervo': 'Acervo',
+            'Trabalhos': 'Trabalhos',
+            'Agenda': 'Agenda',
+            'Configurações': 'Configurações',
+            'Revisão e acervo': 'Acervo',
+            'Histórico de trabalhos': 'Trabalhos',
+            'Rotina e Automação': 'Agenda',
+        }
+        self.active_page = _ACTIVE_MAP.get(title, title)
         for b in self.nav:
             b.setProperty('active',b.text()==active);b.style().unpolish(b);b.style().polish(b)
         self.content.addWidget(label(title,'heading'));self.content.addWidget(label(subtitle,'sub',True))

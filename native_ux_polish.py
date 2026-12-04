@@ -27,6 +27,32 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+# Import design tokens from the v2.1.0 redesign (sgi/desktop_ui.py)
+# These are the canonical design tokens for Portal SGI Professional 2.1.0
+_DESIGN_TOKENS_COLORS = {
+    'background': '#FAFAFA',
+    'surface': '#FFFFFF',
+    'primary': '#0F4C5C',
+    'primary_dark': '#0A313D',
+    'accent': '#1B7F79',
+    'text_primary': '#1A1A1A',
+    'text_secondary': '#5A5A5A',
+    'border': '#E0E0E0',
+    'error': '#B3261E',
+    'warning': '#C77D0F',
+    'success': '#2E7D32',
+    'info': '#0F4C5C',
+}
+_DESIGN_TOKENS_TYPOGRAPHY = {
+    'font_family': 'Segoe UI, system-ui, -apple-system, sans-serif',
+    'size_base': 14,
+    'size_small': 12,
+    'size_large': 18,
+    'weight_normal': 400,
+    'weight_medium': 500,
+    'weight_semibold': 600,
+}
+
 
 def build_stylesheet(*, font_scale: float = 1.0, high_contrast: bool = False) -> str:
     """Return a WCAG 2.2 AA (or AAA High-Contrast) Qt stylesheet with scaled typography and focus rings."""
@@ -38,39 +64,29 @@ def build_stylesheet(*, font_scale: float = 1.0, high_contrast: bool = False) ->
     num_px = int(round(21 * sc))
     sub_px = int(round(12.8 * sc))
 
-    if high_contrast:
-        canvas_bg = '#FFFFFF'
-        side_bg = '#0B1720'
-        card_bg = '#FFFFFF'
-        card_border = '#1E2D3B'
-        text_main = '#0B1218'
-        text_muted = '#1F3140'
-        primary = '#004B4E'
-        primary_hover = '#00373A'
-        focus_ring = '#B45309'
-        hero_bg = '#E8F3F4'
-        hero_border = '#004B4E'
-        btn_border = '#1E2D3B'
-        table_alt = '#F0F4F7'
-        header_bg = '#DCE7EC'
-    else:
-        canvas_bg = '#F4F7F9'
-        side_bg = '#102634'
-        card_bg = '#FFFFFF'
-        card_border = '#D6E0E6'
-        text_main = '#1B2D3D'
-        text_muted = '#475B69'  # >= 6.5:1 contrast on white (WCAG AA+)
-        primary = '#006366'     # >= 6.9:1 contrast with white text
-        primary_hover = '#004E51'
-        focus_ring = '#007C80'
-        hero_bg = '#E7F3F3'
-        hero_border = '#B8D8D9'
-        btn_border = '#C6D4DC'
-        table_alt = '#F6F9FA'
-        header_bg = '#E8EFF3'
+    # Redesign v2.1.0 canonical colors (from sgi/desktop_ui.py)
+    C = _DESIGN_TOKENS_COLORS
+    primary = C['primary']
+    primary_hover = C['primary_dark']
+    focus_ring = C['accent']
+    text_main = C['text_primary']
+    text_muted = C['text_secondary']
+    canvas_bg = C['background']
+    card_bg = C['surface']
+    card_border = C['border']
+    side_bg = '#0A313D'
+    hero_bg = '#E7F3F3'
+    hero_border = C['primary']
+    btn_border = C['border']
+    table_alt = '#F6F9FA'
+    header_bg = '#E8EFF3'
+    error = C['error']
+    warning = C['warning']
+    success = C['success']
+    info = C['info']
 
     return f"""
-* {{font-family:'Segoe UI Variable Text','Segoe UI',sans-serif; font-size:{base_px}px; color:{text_main};}}
+* {{font-family:'{_DESIGN_TOKENS_TYPOGRAPHY['font_family']}'; font-size:{base_px}px; color:{text_main};}}
 QMainWindow,QWidget#canvas {{background:{canvas_bg};}}
 QFrame#side {{background:{side_bg}; border:0;}}
 QFrame#side QLabel {{color:#EAF4F6;}}
@@ -96,8 +112,9 @@ QLabel#sub {{color:{text_muted};font-size:{sub_px}px;}}
 QLabel#cardtitle {{font-size:{cardtitle_px}px;font-weight:650;color:#143242;}}
 QLabel#number {{font-size:{num_px}px;font-weight:700;color:{primary};}}
 QLabel#tilebadge {{background:#DFF0EF;color:{primary};border-radius:8px;font-size:{cardtitle_px}px;font-weight:700;padding:7px 9px;}}
-QLabel#warningbox {{background:#FFF7E6;border:1px solid #D99B26;border-radius:8px;padding:10px 12px;color:#5C3A00;}}
+QLabel#warningbox {{background:#FFF7E6;border:1px solid {warning};border-radius:8px;padding:10px 12px;color:#5C3A00;}}
 QLabel#statuspill {{background:#E4F3EC;color:#155732;border:1px solid #A9D6BE;border-radius:12px;padding:4px 10px;font-weight:600;}}
+QLabel#errorpill {{background:#FDECEA;border:1px solid {error};border-radius:8px;padding:10px 12px;color:#5C1A15;}}
 QFrame#hero {{background:{hero_bg};border:1px solid {hero_border};border-radius:12px;}}
 QFrame#banner {{background:#EDF5F9;border:1px solid #C2DAE6;border-radius:10px;}}
 QFrame#card {{background:{card_bg};border:1px solid {card_border};border-radius:12px;}}
@@ -105,7 +122,7 @@ QLineEdit,QPlainTextEdit,QComboBox,QSpinBox {{background:#FFFFFF;border:1px soli
 QLineEdit:focus,QPlainTextEdit:focus,QComboBox:focus,QSpinBox:focus {{border:2px solid {focus_ring};}}
 QListWidget,QTableWidget {{background:#FFFFFF;border:1px solid {card_border};border-radius:8px;alternate-background-color:{table_alt};}}
 QListWidget:focus,QTableWidget:focus {{border:2px solid {focus_ring};}}
-QListWidget#dropzone {{border:2px dashed #8EB2BC;border-radius:10px;background:#FAFCFD;}}
+QListWidget#dropzone {{border:2px dashed {primary};border-radius:10px;background:#FAFCFD;}}
 QListWidget#dropzone[dragActive="true"] {{border:2px dashed {primary};background:#E1F1F1;}}
 QListWidget::item {{padding:7px;}}
 QListWidget::item:selected,QTableWidget::item:selected {{background:#D6EEEE;color:#0F323E;}}
