@@ -1,2 +1,0 @@
-Público-alvo: Técnicos de coleta, recepcionistas e biomédicos.
-- [ ] Verificar estoque de coletores perfurocortantes no início do plantão.

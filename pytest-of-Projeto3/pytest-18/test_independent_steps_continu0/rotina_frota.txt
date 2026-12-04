@@ -1,5 +1,0 @@
-1. Inspeção de Frota
-Responsável: Supervisor de Frota
-Entrada: Veículo retornado de viagem
-Saída: Checklist de inspeção preenchido
-- [ ] Verificar calibragem dos pneus e sistema de freios.

@@ -1,2 +1,0 @@
-[portal_sgi.capabilities]
-qualified = sgi_example:register
