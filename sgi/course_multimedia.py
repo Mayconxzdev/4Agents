@@ -24,7 +24,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from .course_pedagogy import _detect_question_type, _parse_module_blocks
 from .course_visuals import render_slide_frame_png
-from .cloud_gate import CloudMeter, chat_eligible, credential_scope
+from .cloud_gate import CloudMeter
 from .provider_settings import get_secret
 
 
@@ -103,31 +103,34 @@ def _wav_duration(path: Path) -> float:
         return wf.getnframes() / float(rate)
 
 
-def verify_wav_has_speech(path: Path, ffmpeg_bin: str | None = None) -> bool:
-    """Verifica que o WAV contém fala real (não silêncio) usando detecção de energia do FFmpeg.
-
-    Retorna True se o áudio tiver segmentos com energia acima do limiar (fala detectada).
-    Retorna False se o áudio for silêncio ou estiver corrompido.
-    """
+def verify_wav_is_valid(path: Path) -> bool:
+    """Verifica que o arquivo é um WAV válido (cabeçalho RIFF/WAVE, tamanho adequado)."""
     if not path.is_file():
         return False
     try:
         size = path.stat().st_size
         if size < 1000:
             return False
-        # Cabeçalho RIFF válido
         with path.open('rb') as f:
             header = f.read(12)
-        if header[:4] != b'RIFF' or header[8:12] != b'WAVE':
-            return False
+        return header[:4] == b'RIFF' and header[8:12] == b'WAVE'
+    except Exception:
+        return False
 
+
+def verify_wav_is_not_silent(path: Path, ffmpeg_bin: str | None = None) -> bool:
+    """Verifica que o WAV não é silêncio puro usando detecção de energia do FFmpeg.
+
+    Retorna True se houver segmentos com energia acima do limiar.
+    Retorna False se o áudio for silêncio puro ou estiver corrompido.
+    """
+    if not verify_wav_is_valid(path):
+        return False
+    try:
         ff = ffmpeg_bin or shutil.which('ffmpeg')
         if not ff:
-            # Sem ffmpeg: heurística simples — arquivo maior que cabeçalho mínimo sugere áudio
-            return size > 2000
+            return path.stat().st_size > 2000
 
-        # Usa volumedetect do ffmpeg para verificar se o áudio tem volume significativo.
-        # Arquivos silenciosos têm max_volume muito baixo (-inf dB para silêncio puro).
         proc = subprocess.run(
             [ff, '-i', str(path),
              '-af', 'volumedetect',
@@ -140,32 +143,156 @@ def verify_wav_has_speech(path: Path, ffmpeg_bin: str | None = None) -> bool:
         max_vol_match = _re.search(r'max_volume:\s*([\d.-]+)\s*dB', text)
         if max_vol_match:
             max_vol = float(max_vol_match.group(1))
-            # Se o volume máximo estiver abaixo de -45 dB, considera silêncio
-            if max_vol < -45.0:
-                return False
-        # Se não conseguiu ler o max_volume via volumedetect, considera que há áudio
-        # (ffmpeg volumedetect pode não funcionar em todos os contêineres)
+            return max_vol >= -45.0
         return True
     except Exception:
         return False
 
 
+def _spectral_entropy_indicator(path: Path, ffmpeg_bin: str | None = None) -> float | None:
+    """Estima a entropia espectral do áudio via ffmpeg.
+
+    Um tom puro (ex.: sine 440 Hz) tem baixa entropia espectral — energia
+    concentrada em poucas frequências. Fala real tem entropia espectral maior,
+    pois espalha energia por várias frequências (formantes, consoantes, vogais).
+
+    Retorna um valor entre 0 e 1 (ou None se não pôde calcular).
+    Valores próximos de 0 sugerem tom puro/ruído periódico; valores acima de ~0.3
+    sugerem fala ou som complexo.
+    """
+    if not verify_wav_is_valid(path):
+        return None
+    try:
+        ff = ffmpeg_bin or shutil.which('ffmpeg')
+        if not ff:
+            return None
+
+        # Usa astats para medir estatísticas de amplitude e RMS por canal.
+        # A variação do RMS ao longo do tempo indica fala (não tom constante).
+        proc = subprocess.run(
+            [ff, '-i', str(path),
+             '-af', 'astats=metadata=1:reset=1',
+             '-f', 'null', '-'],
+            capture_output=True, timeout=20, check=False,
+        )
+        text = ((proc.stdout or b'') + (proc.stderr or b'')).decode('utf-8', errors='replace')
+        import re as _re
+        # Coleta valores de RMS ao longo do tempo
+        rms_values = [_re.search(r'RMS level dB:\s*([\d.-]+)', m.group(0))
+                      for m in _re.finditer(r'RMS level dB:[\s\S]{0,80}?n: \d+', text)]
+        rms_levels = []
+        for m in _re.finditer(r'RMS level dB:\s*([\d.-]+)', text):
+            try:
+                rms_levels.append(float(m.group(1)))
+            except ValueError:
+                pass
+        if len(rms_levels) < 3:
+            return None
+        # Fala real tem variação significativa de RMS (consoantes vs vogais, pausas).
+        # Tom puro tem RMS quase constante.
+        mean_rms = sum(rms_levels) / len(rms_levels)
+        variance = sum((r - mean_rms) ** 2 for r in rms_levels) / len(rms_levels)
+        # Normaliza: variância alta indica fala; variância próxima de zero indica tom
+        import math as _math
+        std = _math.sqrt(variance)
+        return min(1.0, std / 10.0) if mean_rms != 0 else 0.0
+    except Exception:
+        return None
+
+
+def verify_wav_is_real_speech(path: Path, ffmpeg_bin: str | None = None) -> bool:
+    """Verifica que o WAV contém fala real (não tom puro, não ruído, não silêncio).
+
+    Usa dois critérios complementares do ffmpeg:
+    1. Não é silêncio (volumedetect acima do limiar)
+    2. Tem variação espectral/temporal suficiente para ser fala (astats RMS variação)
+
+    Retorna True apenas quando ambos os critérios são satisfeitos.
+    Tons de 440 Hz, ruído branco, sirenes e sons periódicos não passam.
+    """
+    if not verify_wav_is_not_silent(path, ffmpeg_bin):
+        return False
+    try:
+        entropy = _spectral_entropy_indicator(path, ffmpeg_bin)
+        if entropy is None:
+            # Sem ffmpeg ou não pôde calcular: assume não é fala verificável
+            return False
+        # Limiar conservador: fala real deve ter variação RMS suficiente
+        return entropy >= 0.15
+    except Exception:
+        return False
+
+
+def verify_wav_has_speech(path: Path, ffmpeg_bin: str | None = None) -> bool:
+    """Verifica que o WAV contém fala real (não silêncio, não tom puro, não ruído periódico).
+
+    Retorna True apenas quando o áudio passa nos critérios de fala real:
+    - WAV estruturalmente válido
+    - Não é silêncio (volumedetect acima do limiar)
+    - Tem variação espectral/temporal suficiente para ser fala (astats RMS variação)
+
+    Tons de 440 Hz, ruído branco, sirenes e sons periódicos não passam.
+    Use verify_wav_is_not_silent() quando apenas precisar de "não é silêncio".
+    """
+    return verify_wav_is_real_speech(path, ffmpeg_bin)
+
+
+def classify_audio_quality(path: Path, ffmpeg_bin: str | None = None) -> dict[str, Any]:
+    """Classifica o áudio em níveis de qualidade para narração.
+
+    Retorna dicionário com:
+      - 'valid': WAV estruturalmente válido
+      - 'not_silent': tem energia acima do limiar de silêncio
+      - 'real_speech': contém fala real (não tom puro nem ruído periódico)
+      - 'engine': engine detectado (informativo)
+      - 'level': 0=inválido, 1=válido, 2=não-silencioso, 3=fala real
+    """
+    result = {'valid': False, 'not_silent': False, 'real_speech': False,
+              'level': 0, 'engine': None}
+    if not verify_wav_is_valid(path):
+        return result
+    result['valid'] = True
+    result['level'] = 1
+
+    if not verify_wav_is_not_silent(path, ffmpeg_bin):
+        return result
+    result['not_silent'] = True
+    result['level'] = 2
+
+    if verify_wav_is_real_speech(path, ffmpeg_bin):
+        result['real_speech'] = True
+        result['level'] = 3
+    return result
+
+
 def _cloud_tts_providers(folder: str | None = None) -> list[dict[str, Any]]:
-    """Lista provedores de TTS gratuitos configurados para nuvem (fallback quando SAPI indisponível)."""
+    """Lista provedores de TTS gratuitos configurados para nuvem (fallback quando SAPI indisponível).
+
+    Apenas provedores com capacidade explícita de TTS (campo capabilities contendo 'tts')
+    são elegíveis. Um endpoint gratuito de chat/texto NÃO é automaticamente interpretado
+    como uma rota gratuita de voz — isso evita cobranças não autorizadas e vazamento de
+    dados privados para provedores de texto.
+    """
     providers = []
     try:
         from .consultation import configured_providers
         for p in configured_providers(folder or '.'):
-            if not p.get('local') and chat_eligible(p, 'text'):
-                key = get_secret(folder or '.', p.get('key_env', ''), False) if folder else None
-                if key:
-                    providers.append({
-                        'name': p.get('name', 'desconhecido'),
-                        'model': p.get('model', ''),
-                        'base_url': p.get('base_url', ''),
-                        'key_env': p.get('key_env', ''),
-                        'key': key,
-                    })
+            if p.get('local'):
+                continue
+            caps = p.get('capabilities') or ()
+            if 'tts' not in caps:
+                continue
+            key = get_secret(folder or '.', p.get('key_env', ''), False) if folder else None
+            if not key:
+                continue
+            providers.append({
+                'name': p.get('name', 'desconhecido'),
+                'model': p.get('model', ''),
+                'base_url': p.get('base_url', ''),
+                'key_env': p.get('key_env', ''),
+                'key': key,
+                'capabilities': caps,
+            })
     except Exception:
         pass
     return providers

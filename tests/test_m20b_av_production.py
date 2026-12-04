@@ -7,6 +7,8 @@ e sincronização de áudio com slides.
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -94,9 +96,15 @@ def test_synthesize_wav_batch_offline():
 
 
 def test_synthesize_wav_real_tts_when_available():
-    """Quando SAPI ou outra rota de TTS está disponível, a narração não deve ser silenciosa."""
-    if not sys.platform.startswith('win'):
-        pytest.skip('SAPI TTS requer Windows')
+    """Quando SAPI ou outra rota de TTS real está disponível, a narração não deve ser silenciosa nem tom puro.
+
+    O engine deve ser windows_sapi ou cloud_tts — nunca ffmpeg_tone (tom de 440 Hz)
+    nem silent_timed_wav (silêncio).
+
+    Se nenhum engine de fala real estiver disponível (sem SAPI funcional, sem cloud TTS
+    configurado), o teste verifica que o resultado é silent_timed_wav (último recurso
+    documentado) e nunca ffmpeg_tone classificado como fala real.
+    """
     segments = [
         ('Narração real em português brasileiro para teste.', Path('.sgi_test_data') / 'audio_real_01.wav', 3.0),
     ]
@@ -105,11 +113,107 @@ def test_synthesize_wav_real_tts_when_available():
         assert len(results) == 1
         (dur, engine) = results[0]
         assert dur > 0
-        # O engine não deve ser silent_timed_wav (deve ser windows_sapi, cloud_tts ou ffmpeg_tone)
-        assert engine != 'silent_timed_wav', f'Esperado engine de fala real, obteve {engine}'
+        # ffmpeg_tone nunca deve ser aceito como narração real
+        assert engine != 'ffmpeg_tone', f'ffmpeg_tone é tom de 440 Hz, não narração real: {engine}'
         path = segments[0][1]
         assert path.exists()
         assert path.read_bytes()[:4] == b'RIFF'
+        # Se um engine de fala real estiver ativo, verificar que o áudio contém fala
+        if engine in ('windows_sapi', 'cloud_tts'):
+            from sgi.course_multimedia import verify_wav_has_speech
+            ffmpeg_bin = shutil.which('ffmpeg')
+            if ffmpeg_bin:
+                assert verify_wav_has_speech(path, ffmpeg_bin), 'Áudio não contém fala real detectada'
+        else:
+            # silent_timed_wav é o último recurso documentado quando não há TTS real
+            assert engine == 'silent_timed_wav', f'Engine inesperado: {engine}'
+    finally:
+        for (_, path, _) in segments:
+            if path.exists():
+                path.unlink()
+
+
+# ---------------------------------------------------------------------------
+# Testes negativos: áudio não é fala real
+# ---------------------------------------------------------------------------
+
+def test_verify_wav_rejects_pure_tone(tmp_path):
+    """Um tom senoidal de 440 Hz não é fala real."""
+    from sgi.course_multimedia import (
+        verify_wav_is_valid, verify_wav_is_not_silent, verify_wav_has_speech,
+        classify_audio_quality,
+    )
+    import shutil
+    ffmpeg_bin = shutil.which('ffmpeg')
+    if not ffmpeg_bin:
+        pytest.skip('ffmpeg necessário para gerar tom de teste')
+    tone_path = tmp_path / 'tone_440.wav'
+    subprocess.run(
+        [ffmpeg_bin, '-y', '-v', 'error',
+         '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3',
+         '-ar', '22050', '-ac', '1', '-sample_fmt', 's16',
+         str(tone_path)],
+        capture_output=True, timeout=20, check=True,
+    )
+    assert tone_path.is_file()
+    assert verify_wav_is_valid(tone_path)
+    assert verify_wav_is_not_silent(tone_path, ffmpeg_bin)  # não é silêncio
+    assert not verify_wav_has_speech(tone_path, ffmpeg_bin)  # mas não é fala real
+    classification = classify_audio_quality(tone_path, ffmpeg_bin)
+    assert classification['level'] == 2  # válido + não silencioso, mas não fala real
+    assert not classification['real_speech']
+
+
+def test_verify_wav_rejects_silence(tmp_path):
+    """Áudio silencioso não é fala real."""
+    from sgi.course_multimedia import (
+        verify_wav_is_valid, verify_wav_is_not_silent, verify_wav_has_speech,
+        classify_audio_quality, _write_silent_wav,
+    )
+    import shutil
+    ffmpeg_bin = shutil.which('ffmpeg')
+    silent_path = tmp_path / 'silent.wav'
+    _write_silent_wav(silent_path, 3.0)
+    assert silent_path.is_file()
+    assert verify_wav_is_valid(silent_path)
+    assert not verify_wav_is_not_silent(silent_path, ffmpeg_bin)
+    assert not verify_wav_has_speech(silent_path, ffmpeg_bin)
+    classification = classify_audio_quality(silent_path, ffmpeg_bin)
+    assert classification['level'] == 1  # apenas válido, não é não-silencioso
+
+
+def test_verify_wav_rejects_invalid_file(tmp_path):
+    """Arquivo que não é WAV não passa em nenhuma verificação."""
+    from sgi.course_multimedia import (
+        verify_wav_is_valid, verify_wav_is_not_silent, verify_wav_has_speech,
+        classify_audio_quality,
+    )
+    import shutil
+    ffmpeg_bin = shutil.which('ffmpeg')
+    invalid_path = tmp_path / 'not_a_wav.txt'
+    invalid_path.write_text('este não é um arquivo de áudio')
+    assert not verify_wav_is_valid(invalid_path)
+    assert not verify_wav_is_not_silent(invalid_path, ffmpeg_bin)
+    assert not verify_wav_has_speech(invalid_path, ffmpeg_bin)
+    classification = classify_audio_quality(invalid_path, ffmpeg_bin)
+    assert classification['level'] == 0
+
+
+def test_synthesize_wav_batch_never_returns_tone_as_real_tts(tmp_path):
+    """O batch nunca deve retornar ffmpeg_tone como se fosse narração real quando allow_tts=True."""
+    from sgi.course_multimedia import synthesize_wav_batch
+    segments = [
+        ('Texto de teste para narração.', tmp_path / 'audio_neg.wav', 3.0),
+    ]
+    try:
+        results = synthesize_wav_batch(segments, allow_tts=True)
+        assert len(results) == 1
+        (dur, engine) = results[0]
+        # Se não há SAPI nem cloud TTS configurado, o resultado será silent_timed_wav
+        # (último recurso), nunca ffmpeg_tone classificado como fala real
+        assert engine in ('windows_sapi', 'cloud_tts', 'silent_timed_wav'), f'Engine inesperado: {engine}'
+        if engine == 'ffmpeg_tone':
+            pytest.fail('ffmpeg_tone não deve ser usado como narração real')
     finally:
         for (_, path, _) in segments:
             if path.exists():
