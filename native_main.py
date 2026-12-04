@@ -235,7 +235,7 @@ class Window(QMainWindow):
         }
         self.active_page = _ACTIVE_MAP.get(title, title)
         for b in self.nav:
-            b.setProperty('active',b.text()==active);b.style().unpolish(b);b.style().polish(b)
+            b.setProperty('active',b.text()==self.active_page);b.style().unpolish(b);b.style().polish(b)
         self.content.addWidget(label(title,'heading'));self.content.addWidget(label(subtitle,'sub',True))
     def reload_companies(self,selected=None):
         previous=self.cid
