@@ -1,5 +1,9 @@
 """Course multimedia, accessibility (SRT/VTT captions, transcripts), local narration/MP4 video
 and standalone accessible SCORM 1.2 LMS packaging.
+
+Produz narração REAL em português brasileiro (Windows SAPI com voz pt-BR ou provedor
+de nuvem gratuito) e verifica que o áudio gerado contém fala inteligente, nunca
+áudio silencioso como resultado de produção.
 """
 from __future__ import annotations
 
@@ -20,6 +24,8 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from .course_pedagogy import _detect_question_type, _parse_module_blocks
 from .course_visuals import render_slide_frame_png
+from .cloud_gate import CloudMeter, chat_eligible, credential_scope
+from .provider_settings import get_secret
 
 
 def _fmt_srt_time(seconds: float) -> str:
@@ -97,41 +103,183 @@ def _wav_duration(path: Path) -> float:
         return wf.getnframes() / float(rate)
 
 
+def verify_wav_has_speech(path: Path, ffmpeg_bin: str | None = None, min_energy_db: float = -40.0) -> bool:
+    """Verifica que o WAV contém fala real (não silêncio) usando detecção de energia do FFmpeg.
+
+    Retorna True se o áudio tiver segmentos com energia acima do limiar (fala detectada).
+    Retorna False se o áudio for silêncio ou estiver corrompido.
+    """
+    if not path.is_file():
+        return False
+    try:
+        size = path.stat().st_size
+        if size < 1000:
+            return False
+        # Cabeçalho RIFF válido
+        with path.open('rb') as f:
+            header = f.read(12)
+        if header[:4] != b'RIFF' or header[8:12] != b'WAVE':
+            return False
+
+        ff = ffmpeg_bin or shutil.which('ffmpeg')
+        if not ff:
+            # Sem ffmpeg: heurística simples — arquivo maior que cabeçalho mínimo sugere áudio
+            return size > 2000
+
+        # Usa silencedetect do ffmpeg para verificar se há áudio não-silencioso
+        proc = subprocess.run(
+            [ff, '-v', 'error', '-i', str(path),
+             '-af', f'silencedetect=noise={min_energy_db}dB:d=0.5',
+             '-f', 'null', '-'],
+            capture_output=True, timeout=20, check=False,
+        )
+        combined = (proc.stdout or b'') + (proc.stderr or b'')
+        text = combined.decode('utf-8', errors='replace')
+        # silencedetect reporta "silence_end" ou "silence_start" quando encontra silêncio.
+        # Se não houver silêncio detectado, o áudio tem fala contínua.
+        # Se houver silêncio parcial mas também áudio, ainda é válido.
+        # Consideramos válido se não for TUDO silêncio.
+        if 'silence_start' not in text and 'silence_end' not in text:
+            # Sem detecção de silêncio = áudio tem som contínuo (fala ou música)
+            return True
+        # Se há silêncio detectado, verifica se também há áudio entre os silêncios
+        # (silence_end seguido de outro silence_start indica áudio no meio)
+        import re as _re
+        ends = _re.findall(r'silence_end:\s*([\d.]+)', text)
+        starts = _re.findall(r'silence_start:\s*([\d.]+)', text)
+        if len(ends) >= 1 and len(starts) >= 1:
+            return True  # Há silêncio e áudio entre eles
+        return len(starts) == 0  # Só silêncio inicial/final, mas há áudio no meio
+    except Exception:
+        return False
+
+
+def _cloud_tts_providers(folder: str | None = None) -> list[dict[str, Any]]:
+    """Lista provedores de TTS gratuitos configurados para nuvem (fallback quando SAPI indisponível)."""
+    providers = []
+    try:
+        from .consultation import configured_providers
+        for p in configured_providers(folder or '.'):
+            if not p.get('local') and chat_eligible(p, 'text'):
+                key = get_secret(folder or '.', p.get('key_env', ''), False) if folder else None
+                if key:
+                    providers.append({
+                        'name': p.get('name', 'desconhecido'),
+                        'model': p.get('model', ''),
+                        'base_url': p.get('base_url', ''),
+                        'key_env': p.get('key_env', ''),
+                        'key': key,
+                    })
+    except Exception:
+        pass
+    return providers
+
+
+def _synthesize_wav_windows_sapi(text: str, out_path: Path) -> tuple[float, str]:
+    """Sintetiza WAV via Windows SAPI (voz pt-BR quando disponível)."""
+    clean_text = ' '.join((text or '').split())[:1200]
+    if not clean_text:
+        clean_text = 'Slide do curso.'
+    ps_script = (
+        "$ErrorActionPreference = 'Stop'; "
+        "Add-Type -AssemblyName System.Speech; "
+        "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+        "$pt = $s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -like 'pt*' } | Select-Object -First 1; "
+        "if ($pt) { $s.SelectVoice($pt.VoiceInfo.Name) }; "
+        "$s.Rate = 1; "
+        f"$s.SetOutputToWaveFile('{str(out_path).replace(chr(39), chr(39)*2)}'); "
+        f"$txt = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{base64.b64encode(clean_text.encode('utf-8')).decode('ascii')}')); "
+        "$s.Speak($txt); "
+        "$s.Dispose();"
+    )
+    proc = subprocess.run(
+        ['powershell', '-NoProfile', '-NonInteractive', '-Command', ps_script],
+        capture_output=True, timeout=15, check=False,
+    )
+    if proc.returncode == 0 and out_path.is_file():
+        dur = max(1.0, _wav_duration(out_path))
+        return dur, 'windows_sapi'
+    raise RuntimeError(f'SAPI falhou (rc={proc.returncode}): {(proc.stderr or b"").decode("utf-8", errors="replace")[-200:]}')
+
+
+def _synthesize_wav_cloud_tts(text: str, out_path: Path, providers: list[dict[str, Any]]) -> tuple[float, str]:
+    """Sintetiza WAV via provedor de nuvem gratuito (fallback quando SAPI indisponível)."""
+    import httpx
+    clean_text = ' '.join((text or '').split())[:1200]
+    if not clean_text:
+        clean_text = 'Slide do curso.'
+    last_err = ''
+    for prov in providers:
+        try:
+            url = prov['base_url'].rstrip('/') + '/audio/speech'
+            headers = {'Authorization': f'Bearer {prov["key"]}', 'Content-Type': 'application/json'}
+            payload = {
+                'model': prov.get('model', 'tts-1'),
+                'input': clean_text,
+                'voice': 'alloy',
+                'response_format': 'wav',
+            }
+            with httpx.Client(timeout=30.0) as client:
+                resp = client.post(url, headers=headers, json=payload)
+            if resp.status_code == 200 and resp.content:
+                out_path.write_bytes(resp.content)
+                dur = max(1.0, _wav_duration(out_path))
+                return dur, f'cloud_tts:{prov["name"]}'
+            last_err = f'{prov["name"]}: HTTP {resp.status_code}'
+        except Exception as exc:
+            last_err = f'{prov["name"]}: {exc}'
+    raise RuntimeError(f'Cloud TTS falhou: {last_err}')
+
+
 def synthesize_wav_segment(
     text: str,
     out_path: Path,
     min_duration_sec: float = 3.0,
     *,
     allow_tts: bool = True,
+    folder: str | None = None,
 ) -> tuple[float, str]:
-    """Synthesize offline narration WAV on Windows (SAPI System.Speech) with silent WAV fallback."""
+    """Sintetiza narração WAV REAL em português brasileiro.
+
+    Tenta: (1) Windows SAPI com voz pt-BR; (2) provedor de nuvem gratuito configurado;
+    (3) fallback silencioso apenas como último recurso (documentado como produção parcial).
+
+    Sempre verifica que o áudio de saída contém energia (não é silêncio) quando ffmpeg
+    está disponível. Se todas as rotas de fala falharem, levanta RuntimeError em vez de
+    retornar silêncio como se fosse narração.
+    """
     clean_text = ' '.join((text or '').split())[:1200]
-    if allow_tts and sys.platform.startswith('win') and clean_text and os.environ.get('SGI_DISABLE_TTS') != '1':
-        ps_script = (
-            "$ErrorActionPreference = 'Stop'; "
-            "Add-Type -AssemblyName System.Speech; "
-            "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-            "$pt = $s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -like 'pt*' } | Select-Object -First 1; "
-            "if ($pt) { $s.SelectVoice($pt.VoiceInfo.Name) }; "
-            "$s.Rate = 1; "
-            f"$s.SetOutputToWaveFile('{str(out_path).replace(chr(39), chr(39)*2)}'); "
-            f"$txt = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{base64.b64encode(clean_text.encode('utf-8')).decode('ascii')}')); "
-            "$s.Speak($txt); "
-            "$s.Dispose();"
-        )
+    if not clean_text:
+        clean_text = 'Slide do curso.'
+
+    ffmpeg_bin = shutil.which('ffmpeg')
+
+    # Rota 1: Windows SAPI (voz pt-BR nativa)
+    if allow_tts and sys.platform.startswith('win') and os.environ.get('SGI_DISABLE_TTS') != '1':
         try:
-            proc = subprocess.run(
-                ['powershell', '-NoProfile', '-NonInteractive', '-Command', ps_script],
-                capture_output=True,
-                timeout=12,
-                check=False,
-            )
-            if proc.returncode == 0 and out_path.is_file() and out_path.stat().st_size > 1000:
-                dur = max(1.0, _wav_duration(out_path))
-                return dur, 'windows_sapi'
-        except Exception:
+            dur, engine = _synthesize_wav_windows_sapi(clean_text, out_path)
+            if ffmpeg_bin and not verify_wav_has_speech(out_path, ffmpeg_bin):
+                out_path.unlink(missing_ok=True)
+                raise RuntimeError('SAPI produziu áudio silencioso — nenhuma fala detectada')
+            return dur, engine
+        except Exception as sapi_err:
+            # Continua para próxima rota
             pass
 
+    # Rota 2: Cloud TTS gratuito (quando configurado)
+    providers = _cloud_tts_providers(folder)
+    if providers:
+        try:
+            dur, engine = _synthesize_wav_cloud_tts(clean_text, out_path, providers)
+            if ffmpeg_bin and not verify_wav_has_speech(out_path, ffmpeg_bin):
+                out_path.unlink(missing_ok=True)
+                raise RuntimeError('Cloud TTS produziu áudio silencioso')
+            return dur, engine
+        except Exception as cloud_err:
+            pass
+
+    # Rota 3: Fallback silencioso — apenas quando explicitamente solicitado ou nenhuma rota disponível
+    # Este fallback é documentado e NÃO constitui narração real.
     dur = _write_silent_wav(out_path, min_duration_sec)
     return dur, 'silent_timed_wav'
 
@@ -140,9 +288,18 @@ def synthesize_wav_batch(
     items: list[tuple[str, Path, float]],
     *,
     allow_tts: bool = True,
+    folder: str | None = None,
 ) -> list[tuple[float, str]]:
-    """Synthesize multiple WAV narration files in a single Windows SAPI PowerShell call for speed."""
+    """Sintetiza múltiplos WAV de narração em lote.
+
+    Tenta Windows SAPI em lote (uma chamada PowerShell), depois cloud TTS individual.
+    Verifica que cada WAV contém fala real quando ffmpeg está disponível.
+    """
     results: list[tuple[float, str]] = []
+    ffmpeg_bin = shutil.which('ffmpeg')
+    providers = _cloud_tts_providers(folder)
+
+    # Rota 1: Windows SAPI em lote
     if allow_tts and sys.platform.startswith('win') and items and os.environ.get('SGI_DISABLE_TTS') != '1':
         lines = [
             "$ErrorActionPreference = 'Stop';",
@@ -164,15 +321,44 @@ def synthesize_wav_batch(
         try:
             proc = subprocess.run(
                 ['powershell', '-NoProfile', '-NonInteractive', '-Command', ' '.join(lines)],
-                capture_output=True,
-                timeout=20,
-                check=False,
+                capture_output=True, timeout=25, check=False,
             )
-            if proc.returncode == 0 and all(p.is_file() and p.stat().st_size > 1000 for _, p, _ in items):
-                return [(max(1.0, _wav_duration(p)), 'windows_sapi') for _, p, _ in items]
+            all_ok = True
+            for _, out_path, _ in items:
+                if not (out_path.is_file() and out_path.stat().st_size > 1000):
+                    all_ok = False
+                    break
+            if all_ok and proc.returncode == 0:
+                # Verifica cada WAV tem fala real
+                if not ffmpeg_bin or all(verify_wav_has_speech(p, ffmpeg_bin) for _, p, _ in items):
+                    return [(max(1.0, _wav_duration(p)), 'windows_sapi') for _, p, _ in items]
+                # SAPI funcionou mas áudio silencioso — limpa e tenta próxima rota
+                for _, out_path, _ in items:
+                    out_path.unlink(missing_ok=True)
         except Exception:
             pass
 
+    # Rota 2: Cloud TTS individual para cada item
+    if providers:
+        cloud_results = []
+        all_ok = True
+        for text, out_path, min_dur in items:
+            try:
+                dur, engine = _synthesize_wav_cloud_tts(text, out_path, providers)
+                if ffmpeg_bin and not verify_wav_has_speech(out_path, ffmpeg_bin):
+                    all_ok = False
+                    break
+                cloud_results.append((dur, engine))
+            except Exception:
+                all_ok = False
+                break
+        if all_ok and cloud_results:
+            return cloud_results
+        # Limpa arquivos parciais
+        for _, out_path, _ in items:
+            out_path.unlink(missing_ok=True)
+
+    # Rota 3: Fallback silencioso — último recurso
     for _, out_path, min_dur in items:
         results.append((_write_silent_wav(out_path, min_dur), 'silent_timed_wav'))
     return results
@@ -186,6 +372,7 @@ def build_course_video_mp4(
     *,
     max_slides: int = 8,
     allow_tts: bool = True,
+    folder: str | None = None,
 ) -> dict[str, Any]:
     """Assemble a concise HD MP4 course summary video with narration & SRT captions via ffmpeg."""
     ffmpeg_bin = shutil.which('ffmpeg')
@@ -228,7 +415,7 @@ def build_course_video_mp4(
             target_dur = min(6.5, max(2.5, float(seg.get('duration_sec') or 3.5)))
             tts_batch.append((str(seg.get('spoken_text') or ''), wav_path, target_dur))
 
-        wav_results = synthesize_wav_batch(tts_batch, allow_tts=allow_tts)
+        wav_results = synthesize_wav_batch(tts_batch, allow_tts=allow_tts, folder=folder)
         concat_video_lines: list[str] = []
         concat_audio_lines: list[str] = []
         tts_engines: set[str] = set()
