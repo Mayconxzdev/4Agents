@@ -263,7 +263,7 @@ def test_provider_fallback_and_drift(ctx,monkeypatch):
     def handler(req):
         calls.append(req.url.host)
         if req.url.host=='127.0.0.1':return httpx.Response(429,json={'error':'quota'})
-        return httpx.Response(200,json={'choices':[{'message':{'content':json.dumps(course_payload())}}]})
+        return httpx.Response(200,json={'choices':[{'message':{'content':json.dumps(course_payload())}}],'usage':{'cost':0}})
     import sgi.consultation as mod
     original=mod.call_model
     def wrapped(*args,**kwargs):return original(*args,**kwargs,client_factory=lambda **kw:real(transport=httpx.MockTransport(handler),**kw))

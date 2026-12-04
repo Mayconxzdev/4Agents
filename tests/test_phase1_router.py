@@ -192,7 +192,7 @@ def test_compatible_sse_streaming_response_format_and_400_fallback():
             stream=SSEStream(
                 [
                     'data: {"choices":[{"delta":{"content":"{\\"title\\":\\"Plano "}}]}\n\n',
-                    'data: {"choices":[{"delta":{"content":"SGI\\",\\"summary\\":\\"Resumo técnico válido para teste.\\"}"},"finish_reason":"stop"}]}\n\n',
+                    'data: {"choices":[{"delta":{"content":"SGI\\",\\"summary\\":\\"Resumo técnico válido para teste.\\"}"},"finish_reason":"stop"}],"usage":{"cost":0}}\n\n',
                     "data: [DONE]\n\n",
                 ]
             ),
