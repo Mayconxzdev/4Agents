@@ -9,8 +9,8 @@ Objetivo: auditar e validar as 14 missões (13A→23) nos 4 níveis de evidênci
 | Missão | Título | N1 | N2 | N3 | N4 | Status | Evidências |
 |--------|--------|----|----|----|----|--------|------------|
 | 13A | Cloud intelligence com inferência real | ✓ | ✓ | | | implementado (N1/N2) | `sgi/cloud_probe.py`, `sgi/cloud_gate.py`, `sgi/ai_router.py`, `tests/test_m13_cloud_probe.py` + 56 M13 testes |
-| 13B | Discovery lab, skills, expansão MCP | | | | | pendente | |
-| 14 | Infraestrutura remota para processamento pesado | | | | | pendente | |
+| 13B | Discovery lab, skills, expansão MCP | ✓ | ✓ | | | implementado (N1/N2) | `sgi/discovery_lab.py`, `sgi/mcp_guard.py`, `sgi/capability_adapters.py`, `tests/test_m13b_governance.py` (11) + `tests/test_m13b_mcp.py` (10) |
+| 14 | Infraestrutura remota para processamento pesado | ✓ | ✓ | | | implementado (N1/N2) | `sgi/worker_queue.py`, `sgi/worker_protocol.py`, `tests/test_m14_worker.py` (12 testes) |
 | 15 | Evidence Graph integrado ao fluxo principal | | | | | pendente | |
 | 16A | Estúdio editorial (documentos, PDF, PPTX) | | | | | pendente | |
 | 16B | Estúdio visual (apresentações, diagramas) | | | | | pendente | |
@@ -40,4 +40,4 @@ Legenda: ✓ = concluído com evidências | pendente = não iniciado ou incomple
 
 ## Commits pendentes para push
 
-463804e, 3d18bb3, 93bf7c8, 983826c, c0e6bdf, 34a8cef — autorizados para push em `origin main`
+463804e, 3d18bb3, 93bf7c8, 983826c, c0e6bdf, 34a8cef, c2ac0d9 — autorizados para push em `origin main`
