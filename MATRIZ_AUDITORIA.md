@@ -8,7 +8,7 @@ Objetivo: auditar e validar as 14 missões (13A→23) nos 4 níveis de evidênci
 
 | Missão | Título | N1 | N2 | N3 | N4 | Status | Evidências |
 |--------|--------|----|----|----|----|--------|------------|
-| 13A | Cloud intelligence com inferência real | | | | | pendente | |
+| 13A | Cloud intelligence com inferência real | ✓ | ✓ | | | implementado (N1/N2) | `sgi/cloud_probe.py`, `sgi/cloud_gate.py`, `sgi/ai_router.py`, `tests/test_m13_cloud_probe.py` + 56 M13 testes |
 | 13B | Discovery lab, skills, expansão MCP | | | | | pendente | |
 | 14 | Infraestrutura remota para processamento pesado | | | | | pendente | |
 | 15 | Evidence Graph integrado ao fluxo principal | | | | | pendente | |
@@ -18,9 +18,9 @@ Objetivo: auditar e validar as 14 missões (13A→23) nos 4 níveis de evidênci
 | 18 | Agente 02 — SST/NRs evolução | | | | | pendente | |
 | 19 | Agente 03 — GED/OCR/analytics evolução | | | | | pendente | |
 | 20A | Autoragem educacional evolução | | | | | pendente | |
-| 20B | Narração PT-BR real (substitui silent_timed_wav) | ✓ | ✓ | | | implementado | `sgi/course_multimedia.py` + `tests/test_m20b_av_production.py` |
+| 20B | Narração PT-BR real (substitui silent_timed_wav) | ✓ | ✓ | | | implementado (N1/N2) | `sgi/course_multimedia.py` + `tests/test_m20b_av_production.py` (6 testes) |
 | 21 | Automação e cooperação entre agentes | | | | | pendente | |
-| 22 | Redesign completo do Windows (iniciado) | ✓ | ✓ | | | parcial | `native_main.py`, `sgi/desktop_ui.py`, `native_ux_polish.py` |
+| 22 | Redesign completo do Windows (iniciado) | ✓ | ✓ | | | parcial (N1/N2) | `native_main.py`, `sgi/desktop_ui.py`, `native_ux_polish.py` |
 | 23 | Homologação, instalador, push final | | | | | pendente | |
 
 Legenda: ✓ = concluído com evidências | pendente = não iniciado ou incompleto
@@ -31,3 +31,13 @@ Legenda: ✓ = concluído com evidências | pendente = não iniciado ou incomple
 - **N2**: todos os testes de missão passam (pytest), 0 regressões no conjunto geral
 - **N3**: pelo menos 20 empresas inéditas validadas, fluxo ponta-a-ponta com Vesper/Vent Rio
 - **N4**: instalador Windows gerado, homologação assinada, push para `origin main`
+
+## Resultado da suíte completa (última execução)
+
+501 passed, 1 skipped, 2 failed (ambos pré-existentes, relacionados a credenciais OpenRouter não configuradas — não são regressões):
+- `test_phase1_router.py::test_compatible_sse_streaming_response_format_and_400_fallback` — `UnexpectedCloudCost` requer credenciais OpenRouter
+- `test_v04.py::test_provider_fallback_and_drift` — retorna 200 em vez de 303, requer credenciais OpenRouter
+
+## Commits pendentes para push
+
+463804e, 3d18bb3, 93bf7c8, 983826c, c0e6bdf, 34a8cef — autorizados para push em `origin main`
