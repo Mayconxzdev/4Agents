@@ -14,6 +14,10 @@ from PySide6.QtGui import QFont, QDesktopServices, QColor, QPainter, QPen, QBrus
 from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QSizePolicy,QVBoxLayout,QHBoxLayout,QGridLayout,QFrame,QLabel,QPushButton,QLineEdit,QPlainTextEdit,QComboBox,QListWidget,QListWidgetItem,QCheckBox,QFileDialog,QDialog,QDialogButtonBox,QFormLayout,QMessageBox,QScrollArea,QStackedWidget,QProgressBar,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QSpinBox,QInputDialog)
 from native_ux_polish import build_stylesheet
+from native_modern_ui import (
+    EmptyState, LoadingIndicator, ErrorState, ModernCard,
+    PrimaryButton, DocumentViewer, SuccessState, show_error_dialog,
+)
 
 STYLE = build_stylesheet(font_scale=1.0, high_contrast=False)
 OBJECTIVES={
@@ -288,21 +292,29 @@ class Window(QMainWindow):
         ),lambda jid:self.job(cid,jid) if (self.cid,self.scope_id)==(cid,scope) else None,'Preparando pesquisa empresarial...')
     def home(self):
         self.page_start('O que vamos fazer hoje?','Escolha uma empresa e descreva o que precisa resolver. O Portal coordena tudo localmente.')
-        hero,hl=card();hero.setObjectName('hero');hero_row=QHBoxLayout();textcol=QVBoxLayout()
         current=next((c for c in self.s.companies() if c['id']==self.cid),None)
-        textcol.addWidget(label(current['name'] if current else 'Seu primeiro atendimento','cardtitle',True))
-        subtitle_bits=[x for x in ((current or {}).get('sector',''),(current or {}).get('cnae_principal',''),(current or {}).get('website','')) if x]
-        textcol.addWidget(label(' · '.join(subtitle_bits) if current and subtitle_bits else ('Pronto para importar documentos e iniciar trabalhos.' if current else 'Cadastre sua primeira empresa pelo nome ou CNPJ — sem senha e sem configuração técnica.'), 'sub',True))
+        if not current:
+            # Estado vazio elegante quando não há empresa cadastrada
+            empty = EmptyState(
+                title='Bem-vindo ao Portal SGI Professional',
+                subtitle='Cadastre sua primeira empresa pelo nome ou CNPJ — sem senha e sem configuração técnica. Todos os documentos e análises ficam salvos com privacidade neste computador.',
+                action_label='Cadastrar primeira empresa',
+                action_callback=self.add_company,
+                icon_emoji='🏢',
+            )
+            self.content.addWidget(empty)
+            return
+        hero,hl=card();hero.setObjectName('hero');hero_row=QHBoxLayout();textcol=QVBoxLayout()
+        textcol.addWidget(label(current['name'],'cardtitle',True))
+        subtitle_bits=[x for x in (current.get('sector',''),current.get('cnae_principal',''),current.get('website','')) if x]
+        textcol.addWidget(label(' · '.join(subtitle_bits) if subtitle_bits else 'Pronto para importar documentos e iniciar trabalhos.', 'sub',True))
         hero_row.addLayout(textcol,1)
-        if current:
-            radar=self.s.routine_radar(self.cid,scope_id=self.scope_id)
-            alerts_n=int(radar.get('total_alerts') or 0)
-            if alerts_n>0:
-                hero_row.addWidget(button(f'Pendências ({alerts_n})',self.routine_page))
-            hero_row.addWidget(button('Perfil empresarial',self.open_enterprise_profile))
-        else:
-            hero_row.addWidget(button('Configuração inicial',self.open_first_run))
-        hero_row.addWidget(button('Trocar empresa' if current else 'Cadastrar empresa',self.companies if current else self.add_company,True));hl.addLayout(hero_row)
+        radar=self.s.routine_radar(self.cid,scope_id=self.scope_id)
+        alerts_n=int(radar.get('total_alerts') or 0)
+        if alerts_n>0:
+            hero_row.addWidget(button(f'Pendências ({alerts_n})',self.routine_page))
+        hero_row.addWidget(button('Perfil empresarial',self.open_enterprise_profile))
+        hero_row.addWidget(button('Trocar empresa',self.companies,True));hl.addLayout(hero_row)
         self.content.addWidget(hero)
         coop_card,cl=card()
         cl.addWidget(label('Trabalho cooperativo automático (sem escolher agente ou ferramenta)','cardtitle'))
@@ -342,8 +354,9 @@ class Window(QMainWindow):
         self.content.addWidget(coop_card)
         grid=QGridLayout();grid.setSpacing(12)
         for i,(key,(_num,title,desc,prompt)) in enumerate(OBJECTIVES.items()):
-            w,l=card();l.addWidget(label(title,'cardtitle',True))
-            l.addWidget(label(desc,'sub',True));actions=QHBoxLayout();actions.addStretch();actions.addWidget(button('Abrir área  →',lambda checked=False,k=key:self.work(k)));l.addLayout(actions)
+            w=ModernCard(title=title, subtitle=desc)
+            btn=button('Abrir área  →',lambda checked=False,k=key:self.work(k));btn.setObjectName('primary')
+            w.add_widget(btn)
             grid.addWidget(w,i//2,i%2)
         self.content.addLayout(grid)
         w,l=card();l.addWidget(label('Atividade recente','cardtitle'))
@@ -354,11 +367,26 @@ class Window(QMainWindow):
     def companies(self):
         self.page_start('Empresas','Gerencie os atendimentos cadastrados ou procure uma nova empresa.')
         self.content.addWidget(button('Pesquisar e cadastrar empresa',self.add_company,True))
-        for c in self.s.companies():
-            w,l=card();l.addWidget(label(c['name'],'cardtitle'))
+        companies_list=self.s.companies()
+        if not companies_list:
+            empty = EmptyState(
+                title='Nenhuma empresa cadastrada',
+                subtitle='Cadastre sua primeira empresa pelo nome ou CNPJ. A pesquisa consulta apenas fontes públicas cadastrais — sem senha e sem configuração técnica.',
+                action_label='Cadastrar primeira empresa',
+                action_callback=self.add_company,
+                icon_emoji='🏢',
+            )
+            self.content.addWidget(empty)
+            self.content.addStretch()
+            return
+        for c in companies_list:
+            w=ModernCard(title=c['name'])
             meta=[x for x in (c.get('cnpj'),c.get('sector'),c.get('cnae_principal'),c.get('uf'),c.get('website')) if x]
-            l.addWidget(label(' · '.join(meta),'sub',True))
-            l.addWidget(button('Selecionar empresa',lambda checked=False,c=c:(self.reload_companies(c['id']),self.home())));self.content.addWidget(w)
+            if meta:
+                w.add_widget(label(' · '.join(meta),'sub',True))
+            btn=button('Selecionar empresa',lambda checked=False,c=c:(self.reload_companies(c['id']),self.home()));btn.setObjectName('primary')
+            w.add_widget(btn)
+            self.content.addWidget(w)
         self.content.addStretch()
     def add_company(self):
         d=QDialog(self);d.setWindowTitle('Nova empresa');d.resize(760,720);lay=QVBoxLayout(d);lay.setSpacing(10)
@@ -747,8 +775,24 @@ class Window(QMainWindow):
                        lambda jid:self.job(cid,jid) if (self.cid,self.scope_id)==(cid,scope) else None,'Preparando trabalho...',fail)
     def history(self):
         self.page_start('Trabalhos realizados','Acompanhe a execução, retome trabalhos pausados e baixe resultados.')
-        for j in self.s.jobs(self.cid,scope_id=self.scope_id):
-            w,l=card();l.addWidget(label(f"#{j['id']} · {j['status']}",'cardtitle'));l.addWidget(label(j['request'][:200],'sub',True));l.addWidget(button('Abrir trabalho',lambda checked=False,j=j:self.job(j['company_id'],j['id'])));self.content.addWidget(w)
+        jobs_list=self.s.jobs(self.cid,scope_id=self.scope_id)
+        if not jobs_list:
+            empty = EmptyState(
+                title='Nenhum trabalho realizado ainda',
+                subtitle='Comece seu primeiro trabalho na página inicial. O Portal coordena automaticamente diagnóstico, NRs, indicadores, cursos e formulários.',
+                action_label='Novo trabalho',
+                action_callback=lambda: self.work('qualidade'),
+                icon_emoji='📋',
+            )
+            self.content.addWidget(empty)
+            self.content.addStretch()
+            return
+        for j in jobs_list:
+            w=ModernCard(title=f"#{j['id']} · {j['status']}")
+            w.add_widget(label(j['request'][:200],'sub',True))
+            btn=button('Abrir trabalho',lambda checked=False,j=j:self.job(j['company_id'],j['id']));btn.setObjectName('primary')
+            w.add_widget(btn)
+            self.content.addWidget(w)
         self.content.addStretch()
     def job(self,cid,jid):
         self.page_start('Seu trabalho','O Portal salva cada etapa. Você pode acompanhar e abrir os materiais prontos para edição.')

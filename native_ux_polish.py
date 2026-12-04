@@ -53,6 +53,8 @@ _DESIGN_TOKENS_TYPOGRAPHY = {
     'weight_semibold': 600,
 }
 
+_DESIGN_RADIUS = {'sm': 4, 'md': 8, 'lg': 12}
+
 
 def build_stylesheet(*, font_scale: float = 1.0, high_contrast: bool = False) -> str:
     """Return a WCAG 2.2 AA (or AAA High-Contrast) Qt stylesheet with scaled typography and focus rings."""
@@ -136,6 +138,21 @@ QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {{height:0;}}
 QScrollArea {{border:0;background:transparent;}}
 QCheckBox {{spacing:8px;}}
 QCheckBox:focus {{border:1px solid {focus_ring};border-radius:4px;}}
+QFrame#modern_card {{background:{card_bg};border:1px solid {card_border};border-radius:12px;}}
+QFrame#empty_state {{background: transparent; border: none;}}
+QLabel#empty_title {{color: {text_main}; font-size: {heading_px}px; font-weight: 650;}}
+QLabel#empty_subtitle {{color: {text_muted}; font-size: {base_px}px;}}
+QLabel#empty_icon {{font-size: 48px;}}
+QFrame#error_state {{background: {error_bg}; border: 1px solid {error}; border-radius: {_DESIGN_RADIUS["md"]}px;}}
+QLabel#error_title {{color: {error}; font-size: {cardtitle_px}px; font-weight: 650;}}
+QLabel#error_message {{color: {text_main}; font-size: {base_px}px;}}
+QLabel#error_code {{color: {text_muted}; font-size: {sub_px}px;}}
+QFrame#success_state {{background: {success_bg}; border: 1px solid {success}; border-radius: {_DESIGN_RADIUS["md"]}px;}}
+QLabel#success_title {{color: {success}; font-size: {cardtitle_px}px; font-weight: 650;}}
+QLabel#success_subtitle {{color: {text_main}; font-size: {base_px}px;}}
+QFrame#loading_indicator {{background: transparent; border: none;}}
+QLabel#loading_message {{color: {text_main}; font-size: {base_px}px; font-weight: 600;}}
+QFrame#document_viewer {{background: {card_bg}; border: 1px solid {card_border}; border-radius: 10px;}}
 """
 
 
