@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 from dataclasses import dataclass
+from decimal import Decimal
 import json
 import random
 import re
@@ -19,7 +20,8 @@ import httpx
 from pydantic import ValidationError
 
 from .provider_settings import get_secret
-from .cloud_gate import CloudMeter, CloudPolicyError, admit_chat, chat_eligible, local_origin, openrouter_guardrails
+from .cloud_gate import CloudMeter, CloudPolicyError, PublicVisionImage, admit_chat, chat_eligible, credential_scope, local_origin, openrouter_guardrails
+from .cloud_price_policy import explicit_zero
 
 DEFAULT_TIMEOUT = httpx.Timeout(connect=10.0, read=45.0, write=30.0, pool=10.0)
 MAX_OUTPUT_CHARS = 150_000
@@ -29,6 +31,10 @@ JSON_SCHEMA_HOSTS = {
     "openrouter.ai",
     "generativelanguage.googleapis.com",
 }
+
+
+class UnexpectedCloudCost(CloudPolicyError):
+    """A response contradicts the zero-cost dispatch contract."""
 
 
 class GenerationCancelled(ValueError):
@@ -646,8 +652,21 @@ def _stream_compatible(
     }
     if host not in JSON_SCHEMA_HOSTS | {'api.groq.com'}:
         body['temperature'] = profile.temperature
+    if profile.stream and host == 'openrouter.ai' and not provider['local']:
+        # Sem incluir a usage no stream o custo nunca chega e a politica de
+        # custo zero nao pode ser comprovada. O pedido e explicito.
+        body['stream_options'] = {'include_usage': True}
     if host == 'openrouter.ai' and not provider['local']:
         body['provider'] = openrouter_guardrails()
+        image = (extra_options or {}).get('_vision_image')
+        if image is not None:
+            from .cloud_hybrid import vision_route_tags
+            tags = vision_route_tags((extra_options or {}).get('_data_dir'), provider['model'])
+            if not tags:
+                raise CloudPolicyError('Rota visual indisponivel.')
+            body['provider'].update({'only': tags, 'allow_fallbacks': False})
+            body['messages'] = [dict(m) for m in messages]
+            body['messages'][1]['content'] = [{'type':'text','text':messages[1]['content']}, image.message_part()]
     resp_fmt = _compatible_response_format(provider["base_url"], schema, response_format_mode)
     if resp_fmt is not None:
         body["response_format"] = resp_fmt
@@ -662,8 +681,11 @@ def _stream_compatible(
             resp_meta["headers"] = dict(response.headers)
         response.raise_for_status()
         _check_cancelled(is_cancelled)
-        payload = response.json()
-        _model_telemetry(resp_meta, payload)
+        payload = response.json(parse_float=Decimal)
+        cost_proven = _model_telemetry(resp_meta, payload, remote=not provider['local'])
+        if host == 'openrouter.ai' and not provider['local'] and not cost_proven:
+            raise UnexpectedCloudCost(
+                "Provedor remoto nao informou custo; rota suspensa por politica de custo zero.")
         choice = payload["choices"][0]
         if choice.get("finish_reason") == "length":
             raise ValueError("O modelo atingiu seu limite de geração")
@@ -677,6 +699,7 @@ def _stream_compatible(
     finish_reason = None
     last_report_at = 0.0
     last_report_chars = 0
+    cost_proven = False
 
     with client.stream("POST", endpoint, headers=headers, json=body) as response:
         if resp_meta is not None:
@@ -693,8 +716,11 @@ def _stream_compatible(
             # Provider or mock returned a single JSON payload instead of SSE.
             raw_bytes = response.read()
             _check_cancelled(is_cancelled)
-            payload = json.loads(raw_bytes.decode("utf-8"))
-            _model_telemetry(resp_meta, payload)
+            payload = json.loads(raw_bytes.decode("utf-8"), parse_float=Decimal)
+            cost_proven = _model_telemetry(resp_meta, payload, remote=not provider['local'])
+            if host == 'openrouter.ai' and not provider['local'] and not cost_proven:
+                raise UnexpectedCloudCost(
+                    "Provedor remoto nao informou custo; rota suspensa por politica de custo zero.")
             choice = payload["choices"][0]
             if choice.get("finish_reason") == "length":
                 raise ValueError("O modelo atingiu seu limite de geração")
@@ -715,11 +741,11 @@ def _stream_compatible(
                 data_str = text[5:].strip()
                 if data_str == "[DONE]":
                     break
-                chunk = json.loads(data_str)
+                chunk = json.loads(data_str, parse_float=Decimal)
             else:
                 # Fallback if server sent JSON without SSE prefix.
-                chunk = json.loads(text)
-            _model_telemetry(resp_meta, chunk)
+                chunk = json.loads(text, parse_float=Decimal)
+            cost_proven = _model_telemetry(resp_meta, chunk, remote=not provider['local']) or cost_proven
             choices = chunk.get("choices") or []
             if not choices:
                 continue
@@ -749,17 +775,29 @@ def _stream_compatible(
     raw = "".join(parts)
     if not raw or len(raw) > MAX_OUTPUT_CHARS:
         raise ValueError("Resposta inválida ou excessiva")
+    if host == 'openrouter.ai' and not provider['local'] and not cost_proven:
+        raise UnexpectedCloudCost(
+            "Provedor remoto nao informou custo; rota suspensa por politica de custo zero.")
     return raw
 
 
-def _model_telemetry(meta, payload):
+def _model_telemetry(meta, payload, *, remote=False):
+    usage = payload.get("usage")
+    proven = False
+    if remote and isinstance(usage, dict) and "cost" in usage:
+        if not explicit_zero(usage["cost"]):
+            raise UnexpectedCloudCost("Custo informado diverge da politica de custo zero; rota suspensa.")
+        proven = True
+        if meta is not None:
+            meta["cost_reported_usd"] = 0.0
     if meta is None:
-        return
+        return proven
     if isinstance(payload.get('model'), str):
         meta['model_reported'] = payload['model']
     usage = payload.get('usage')
     if isinstance(usage, dict) and type(usage.get('total_tokens')) is int:
         meta['tokens'] = usage['total_tokens']
+    return proven
 
 
 def _stream_openai_responses(client, provider, key, messages, schema, profile,
@@ -1016,10 +1054,11 @@ def _invoke_with_retries(
             else:
                 if cloud_meter is None:
                     raise CloudPolicyError('A execução remota exige controle de custo e cota.')
-                admit_chat(cloud_meter, provider, messages, profile, extra_options or {})
+                admit_chat(cloud_meter, provider, messages, profile, extra_options or {}, key)
                 if resp_meta is not None:
                     resp_meta.pop('headers', None)
                     resp_meta.pop('tokens', None)
+                    resp_meta.pop('cost_reported_usd', None)
             if native:
                 raw = _stream_ollama(
                     client,
@@ -1076,6 +1115,10 @@ def _invoke_with_retries(
                 }
             )
             return raw
+        except UnexpectedCloudCost:
+            if cloud_meter is not None:
+                cloud_meter.note_response('openrouter', 402, {})
+            raise
         except GenerationCancelled:
             attempts.append(
                 {
@@ -1201,6 +1244,7 @@ def route_call(
     base_delay: float = 0.5,
     jitter: float = 0.25,
     sleep_fn: Callable[[float], Any] = time.sleep,
+    vision_image: PublicVisionImage | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Execute a structured model call across local-first/cloud-hybrid providers with quotas, circuit breakers & cache."""
     from .cloud_hybrid import (
@@ -1208,6 +1252,16 @@ def route_call(
         select_hybrid_providers,
     )
 
+    options = dict(options)
+    options.pop("_vision_image", None)
+    modality = options.get("modality", "text")
+    if modality == "vision":
+        if not isinstance(vision_image, PublicVisionImage) or not callable(options.get("_confirm_public")):
+            raise CloudPolicyError("Visao exige imagem e autorizacao publica vigente.")
+        options["_vision_image"] = vision_image
+    elif vision_image is not None:
+        raise CloudPolicyError("Imagem proibida nesta modalidade.")
+    _check_cancelled(is_cancelled)
     active_profile = profile or profile_for_schema(schema, options)
     data_dir = options.get("_data_dir")
     privacy_mode = (
@@ -1226,7 +1280,7 @@ def route_call(
     if discover_models and data_dir and client_factory is httpx.Client:
         refresh_free_routes(providers, data_dir)
     ordered = order_providers(
-        expand_free_routes(providers, data_dir, active_profile.kind) if discover_models else providers,
+        expand_free_routes(providers, data_dir, active_profile.kind, modality=modality) if discover_models else providers,
         active_profile,
         data_dir=data_dir,
         ecosystem_store=options.get("_ecosystem_store"),
@@ -1275,13 +1329,16 @@ def route_call(
             and (client_factory is httpx.Client or options.get("enable_cache"))):
         eligible = [(p["name"], p["model"]) for p in ordered if not p["local"]
                     and eligibility.get((p["name"], p["model"]), {}).get("eligible")
-                    and chat_eligible(p, options.get("modality", "text"))
+                    and chat_eligible(p, modality, folder=data_dir)
                     and get_secret(data_dir, p["key_env"], False)]
         if eligible:
             cache = CloudResultCache(data_dir)
             cache_key = cache.build_key(
                 company_id=getattr(company, "id", 0) or 0, scope_id=options.get("scope_id"),
-                schema_name=json.dumps([schema_json, eligible], ensure_ascii=False, sort_keys=True),
+                schema_name=json.dumps([schema_json, eligible, modality,
+                    vision_image.sha256 if vision_image else None,
+                    [credential_scope("openrouter", get_secret(data_dir, p["key_env"], False))
+                     for p in ordered if (p["name"], p["model"]) in eligible]], ensure_ascii=False, sort_keys=True),
                 prompt=system + payload, sources=sources, privacy_mode=privacy_mode,
                 task_kind=active_profile.kind,
             )
@@ -1290,7 +1347,10 @@ def route_call(
                 if (cached and (cached["meta"]["provider"], cached["meta"]["model"]) in eligible
                         and (confirm_public is None or confirm_public())):
                     data = _validate_output(schema, json.dumps(cached["data"], ensure_ascii=False), effective_sources)
+                    _check_cancelled(is_cancelled)
                     return data, {**cached["meta"], "cached": True, "attempts": []}
+            except GenerationCancelled:
+                raise
             except (OSError, ValueError, TypeError, KeyError):
                 pass
 
@@ -1303,6 +1363,8 @@ def route_call(
     for idx, p in enumerate(ordered):
         _check_cancelled(is_cancelled)
         model_label = p['model']
+        if modality == "vision" and p["local"]:
+            continue  # Local text generation is not a visual fallback.
         policy_blocked = not p["local"] and (
             active_profile.local_only
             or options.get("local_only")
@@ -1329,7 +1391,7 @@ def route_call(
 
         if not p["local"]:
             elig = eligibility.get((p["name"], p["model"]), {})
-            if not elig.get("eligible") or not chat_eligible(p, options.get("modality", "text")):
+            if not elig.get("eligible") or not chat_eligible(p, modality, folder=data_dir):
                 reason = elig.get("reason") or "rota sem garantia de custo zero"
                 errors.append(f"{p['name']}: {reason}")
                 attempts.append({"provider": p["name"], "model": model_label, "local": False,
@@ -1475,7 +1537,8 @@ def route_call(
                     "local": p["local"],
                     "profile": active_profile.kind,
                     "repaired": repaired,
-                    "cost_usd": 0.0,
+                    "cost_usd": 0.0,  # legacy policy cap, not billing evidence
+                    "cost_reported_usd": resp_meta.get("cost_reported_usd"),
                     "cached": False,
                     "tokens_reported": resp_meta.get("tokens"),
                     "model_reported": resp_meta.get("model_reported"),
@@ -1484,6 +1547,9 @@ def route_call(
                     "previous_errors": errors,
                     "attempts": attempts,
                 }
+                _check_cancelled(is_cancelled)
+                if not p["local"] and confirm_public is not None and not confirm_public():
+                    raise CloudPolicyError("Autorizacao publica revogada durante a resposta.")
                 if cache is not None and cache_key and not p["local"]:
                     try:
                         cache.put(cache_key, {"data": data, "meta": {k: v for k, v in meta_out.items() if k != "attempts"}})
@@ -1492,7 +1558,7 @@ def route_call(
 
                 _notify(on_progress, "concluido", 100, model_label)
                 return data, meta_out
-        except GenerationCancelled:
+        except (GenerationCancelled, UnexpectedCloudCost):
             raise
         except (httpx.HTTPError, ValidationError, ValueError, KeyError, TypeError, IndexError, OSError, sqlite3.Error) as exc:
             err_msg = _format_error(exc)

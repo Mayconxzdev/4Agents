@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "modalities": {
+    "text": {
+      "id": "text",
+      "label": "Texto",
+      "input_kinds": [
+        "text"
+      ],
+      "output_kinds": [
+        "text"
+      ],
+      "context": "Pedido e trechos autorizados, com janela de contexto por modelo.",
+      "limit_units": [
+        "input_tokens",
+        "output_tokens",
+        "requests"
+      ],
+      "benchmark_locale": "pt-BR",
+      "streaming": "optional",
+      "cancellation": [
+        "before_dispatch",
+        "during_stream",
+        "between_batches",
+        "before_persist"
+      ],
+      "validation": "Rascunho com fontes rastreáveis quando o pedido exige fundamentação.",
+      "license_requirements": "Verificar termos do serviço, do modelo e dos trechos utilizados."
+    },
+    "json": {
+      "id": "json",
+      "label": "JSON estruturado",
+      "input_kinds": [
+        "text",
+        "json_schema"
+      ],
+      "output_kinds": [
+        "json_object"
+      ],
+      "context": "Pedido, esquema de saída e trechos autorizados, dentro da janela do modelo.",
+      "limit_units": [
+        "input_tokens",
+        "output_tokens",
+        "requests"
+      ],
+      "benchmark_locale": "pt-BR",
+      "streaming": "optional",
+      "cancellation": [
+        "before_dispatch",
+        "during_stream",
+        "between_batches",
+        "before_persist"
+      ],
+      "validation": "Validar o objeto completo pelo esquema e conferir as referências disponíveis.",
+      "license_requirements": "Verificar termos do serviço, do modelo e dos trechos utilizados."
+    },
+    "vision": {
+      "id": "vision",
+      "label": "Análise de imagem",
+      "input_kinds": [
+        "image_file",
+        "text"
+      ],
+      "output_kinds": [
+        "json_object"
+      ],
+      "context": "Imagens autorizadas e instrução curta. Janela e orçamento incluem as imagens.",
+      "limit_units": [
+        "input_images",
+        "image_pixels",
+        "input_bytes",
+        "input_tokens",
+        "output_tokens",
+        "requests"
+      ],
+      "benchmark_locale": "pt-BR",
+      "streaming": "none",
+      "cancellation": [
+        "before_dispatch",
+        "between_batches",
+        "before_persist"
+      ],
+      "validation": "Registrar observações visíveis e identificar a imagem de origem para revisão.",
+      "license_requirements": "Verificar direitos das imagens, licença do modelo e termos do serviço."
+    },
+    "embeddings": {
+      "id": "embeddings",
+      "label": "Vetores semânticos",
+      "input_kinds": [
+        "texts"
+      ],
+      "output_kinds": [
+        "vectors"
+      ],
+      "context": "Lote de trechos com preservação de ordem e identificação do espaço vetorial.",
+      "limit_units": [
+        "input_tokens",
+        "items",
+        "vector_dimensions",
+        "requests"
+      ],
+      "benchmark_locale": "pt-BR",
+      "streaming": "none",
+      "cancellation": [
+        "before_dispatch",
+        "between_batches",
+        "before_persist"
+      ],
+      "validation": "Conferir cardinalidade, ordem, dimensão e valores numéricos finitos.",
+      "license_requirements": "Verificar uso comercial do modelo, serviço e textos indexados."
+    },
+    "rerank": {
+      "id": "rerank",
+      "label": "Reordenação de resultados",
+      "input_kinds": [
+        "text",
+        "texts"
+      ],
+      "output_kinds": [
+        "ranked_candidates"
+      ],
+      "context": "Consulta e conjunto limitado de candidatos do mesmo escopo documental.",
+      "limit_units": [
+        "input_tokens",
+        "items",
+        "requests"
+      ],
+      "benchmark_locale": "pt-BR",
+      "streaming": "none",
+      "cancellation": [
+        "before_dispatch",
+        "between_batches",
+        "before_persist"
+      ],
+      "validation": "Conferir que as posições referenciam candidatos existentes e não se repetem.",
+      "license_requirements": "Verificar termos do serviço e licenças do modelo e dos trechos consultados."
+    },
+    "ocr": {
+      "id": "ocr",
+      "label": "OCR documental",
+      "input_kinds": [
+        "pdf",
+        "image_file"
+      ],
+      "output_kinds": [
+        "page_text"
+      ],
+      "context": "Arquivo autorizado com texto extraído por página.",
+      "limit_units": [
+        "documents",
+        "pages",
+        "image_pixels",
+        "input_bytes",
+        "output_bytes",
+        "requests"
+      ],
+      "benchmark_locale": "pt-BR",
+      "streaming": "none",
+      "cancellation": [
+        "before_dispatch",
+        "between_batches",
+        "before_persist"
+      ],
+      "validation": "Conferir cobertura das páginas e vincular à revisão do arquivo para análise.",
+      "license_requirements": "Verificar licença do motor, dados de idioma e autorização do arquivo."
+    },
+    "audio_stt": {
+      "id": "audio_stt",
+      "label": "Transcrição de áudio",
+      "input_kinds": [
+        "audio_file"
+      ],
+      "output_kinds": [
+        "transcript"
+      ],
+      "context": "Áudio autorizado, com duração e segmentação controladas pelo adaptador.",
+      "limit_units": [
+        "input_audio_seconds",
+        "input_bytes",
+        "output_bytes",
+        "requests"
+      ],
+      "benchmark_locale": "pt-BR",
+      "streaming": "none",
+      "cancellation": [
+        "before_dispatch",
+        "between_batches",
+        "before_persist"
+      ],
+      "validation": "Conferir cobertura do áudio e consistência dos tempos quando informados.",
+      "license_requirements": "Verificar direitos da gravação, licença do modelo e termos do serviço."
+    },
+    "audio_tts": {
+      "id": "audio_tts",
+      "label": "Síntese de voz",
+      "input_kinds": [
+        "text",
+        "voice_reference"
+      ],
+      "output_kinds": [
+        "audio_file"
+      ],
+      "context": "Texto autorizado e referência de voz com direitos de uso.",
+      "limit_units": [
+        "input_tokens",
+        "output_audio_seconds",
+        "output_bytes",
+        "requests"
+      ],
+      "benchmark_locale": "pt-BR",
+      "streaming": "none",
+      "cancellation": [
+        "before_dispatch",
+        "between_batches",
+        "before_persist"
+      ],
+      "validation": "Conferir formato, duração e inteligibilidade da pronúncia em português.",
+      "license_requirements": "Verificar direitos da voz, do texto, do modelo e do áudio produzido."
+    },
+    "image": {
+      "id": "image",
+      "label": "Geração de imagens",
+      "input_kinds": [
+        "text"
+      ],
+      "output_kinds": [
+        "image_file"
+      ],
+      "context": "Descrição autorizada com limites de quantidade e resolução.",
+      "limit_units": [
+        "input_tokens",
+        "output_images",
+        "image_pixels",
+        "output_bytes",
+        "requests"
+      ],
+      "benchmark_locale": "pt-BR",
+      "streaming": "none",
+      "cancellation": [
+        "before_dispatch",
+        "between_batches",
+        "before_persist"
+      ],
+      "validation": "Validar o arquivo e identificá-lo como imagem gerada para fins ilustrativos.",
+      "license_requirements": "Verificar uso comercial dos pesos, recursos incorporados e imagens produzidas."
+    }
+  }
+}

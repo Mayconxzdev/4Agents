@@ -1,0 +1,387 @@
+### npx skills find "zero cost cloud worker"
+Install with npx skills add <owner/repo@skill>
+
+microsoft/azure-skills@azure-cloud-migrate 754.2K installs
+Ôöö https://skills.sh/microsoft/azure-skills/azure-cloud-migrate
+
+scaledockhq/llm-skills@runpod-serverless-vllm 1 install
+Ôöö https://skills.sh/scaledockhq/llm-skills/runpod-serverless-vllm
+
+Partial matches (some terms of "zero cost cloud worker"):
+
+adewale/cfdoctor@cloudflare-doctor 10 installs
+Ôöö https://skills.sh/adewale/cfdoctor/cloudflare-doctor
+
+skills.volces.com@agentforge-compare 2 installs
+Ôöö https://skills.sh/skills.volces.com/agentforge-compare
+
+aws/agent-toolkit-for-aws@cost-regression-check 196 installs
+Ôöö https://skills.sh/aws/agent-toolkit-for-aws/cost-regression-check
+
+samhvw8/dot-claude@infra-engineer 71 installs
+Ôöö https://skills.sh/samhvw8/dot-claude/infra-engineer
+
+kiraneswaran/engineering-skills@cloud-platforms 1 install
+Ôöö https://skills.sh/kiraneswaran/engineering-skills/cloud-platforms
+
+rand/cc-polymath@discover-infrastructure 29 installs
+Ôöö https://skills.sh/rand/cc-polymath/discover-infrastructure
+
+soborbo/claudeskills@zero-cost-tracking 10 installs
+Ôöö https://skills.sh/soborbo/claudeskills/zero-cost-tracking
+
+xdis/opus-video-studio@video-skit 3 installs
+Ôöö https://skills.sh/xdis/opus-video-studio/video-skit
+
+terminalskills/skills@koyeb 1 install
+Ôöö https://skills.sh/terminalskills/skills/koyeb
+
+gatewai-dev/framefields@framefields-cloud 25 installs
+Ôöö https://skills.sh/gatewai-dev/framefields/framefields-cloud
+
+emanueledenaro/claude-skills@cloud-worker 2 installs
+Ôöö https://skills.sh/emanueledenaro/claude-skills/cloud-worker
+
+mcmxciillan/stella-skills@parallel-fanout-worker 1 install
+Ôöö https://skills.sh/mcmxciillan/stella-skills/parallel-fanout-worker
+
+kaoskyun/ciel@cloud 1 install
+Ôöö https://skills.sh/kaoskyun/ciel/cloud
+
+skills.volces.com@Memoria for OpenClaw 3 installs
+Ôöö https://skills.sh/skills.volces.com/openclaw-memoria
+
+shianglin17/aaron-agent-skills@cloud-eval 2 installs
+Ôöö https://skills.sh/shianglin17/aaron-agent-skills/cloud-eval
+
+danielrosehill/claude-text-corpus-analysis-plugin@categorize-corpus 3 installs
+Ôöö https://skills.sh/danielrosehill/claude-text-corpus-analysis-plugin/categorize-corpus
+
+scaledockhq/llm-skills@cloud-llms 1 install
+Ôöö https://skills.sh/scaledockhq/llm-skills/cloud-llms
+
+vesviet/agent-skills@aws-infrastructure 3 installs
+Ôöö https://skills.sh/vesviet/agent-skills/aws-infrastructure
+
+samhvw8/dotfiles@infra-engineer 139 installs
+Ôöö https://skills.sh/samhvw8/dotfiles/infra-engineer
+
+lugassawan/swe-workbench@principle-cost-awareness 2 installs
+Ôöö https://skills.sh/lugassawan/swe-workbench/principle-cost-awareness
+
+scaledockhq/llm-skills@choosing-llm-hosting 2 installs
+Ôöö https://skills.sh/scaledockhq/llm-skills/choosing-llm-hosting
+
+skills.volces.com@google-cloud-translate-pro 2 installs
+Ôöö https://skills.sh/skills.volces.com/google-cloud-translate-pro
+
+skills.volces.com@workflow-cache 1 install
+Ôöö https://skills.sh/skills.volces.com/workflow-cache
+
+### npx skills find "remote document rendering"
+Install with npx skills add <owner/repo@skill>
+
+pproenca/dot-skills@react 514 installs
+Ôöö https://skills.sh/pproenca/dot-skills/react
+
+Partial matches (some terms of "remote document rendering"):
+
+thesysdev/openui@openui 1.3K installs
+Ôöö https://skills.sh/thesysdev/openui/openui
+
+mastra-ai/skills@mastra 118.8K installs
+Ôöö https://skills.sh/mastra-ai/skills/mastra
+
+darellchua2/civiltekk-skills@interactive-document-rendering-skill 4 installs
+Ôöö https://skills.sh/darellchua2/civiltekk-skills/interactive-document-rendering-skill
+
+buildgreatproducts/builder-os@build-mvp 1.7K installs
+Ôöö https://skills.sh/buildgreatproducts/builder-os/build-mvp
+
+mrgoonie/claudekit-skills@web-frameworks 390 installs
+Ôöö https://skills.sh/mrgoonie/claudekit-skills/web-frameworks
+
+d-o-hub/github-template-ai-agents@document-rendering-and-locators 1 install
+Ôöö https://skills.sh/d-o-hub/github-template-ai-agents/document-rendering-and-locators
+
+gmh5225/awesome-game-security@game-hacking-techniques 353 installs
+Ôöö https://skills.sh/gmh5225/awesome-game-security/game-hacking-techniques
+
+asmoyou/linx@document-artifact-rendering 1 install
+Ôöö https://skills.sh/asmoyou/linx/document-artifact-rendering
+
+heygen-com/hyperframes@hyperframes 1.8M installs
+Ôöö https://skills.sh/heygen-com/hyperframes/hyperframes
+
+catalystbyzoho/agent-skills@catalyst-smartbrowz 1.2K installs
+Ôöö https://skills.sh/catalystbyzoho/agent-skills/catalyst-smartbrowz
+
+syncfusion/wpf-ui-components-skills@syncfusion-wpf-markdown-viewer 167 installs
+Ôöö https://skills.sh/syncfusion/wpf-ui-components-skills/syncfusion-wpf-markdown-viewer
+
+k-dense-ai/scientific-agent-skills@markdown-mermaid-writing 2.5K installs
+Ôöö https://skills.sh/k-dense-ai/scientific-agent-skills/markdown-mermaid-writing
+
+dynatrace/dynatrace-for-ai@dt-setup-oneagent 990 installs
+Ôöö https://skills.sh/dynatrace/dynatrace-for-ai/dt-setup-oneagent
+
+nuxt-content/nuxt-studio@nuxt-content 114 installs
+Ôöö https://skills.sh/nuxt-content/nuxt-studio/nuxt-content
+
+k-dense-ai/scientific-agent-skills@liteparse 1.8K installs
+Ôöö https://skills.sh/k-dense-ai/scientific-agent-skills/liteparse
+
+gitbookio/gitbook-skills@configure-site 787 installs
+Ôöö https://skills.sh/gitbookio/gitbook-skills/configure-site
+
+jablonkai/skills@blender 56 installs
+Ôöö https://skills.sh/jablonkai/skills/blender
+
+syncfusion/react-ui-components-skills@syncfusion-react-blockeditor 756 installs
+Ôöö https://skills.sh/syncfusion/react-ui-components-skills/syncfusion-react-blockeditor
+
+duc01226/easyplatform@markdown-to-docx 649 installs
+Ôöö https://skills.sh/duc01226/easyplatform/markdown-to-docx
+
+xirothedev/skills@nextjs-cache-components-runtime 54 installs
+Ôöö https://skills.sh/xirothedev/skills/nextjs-cache-components-runtime
+
+prisma-labs-dev/apple-skills@usernotifications 608 installs
+Ôöö https://skills.sh/prisma-labs-dev/apple-skills/usernotifications
+
+curiositech/some_claude_skills@document-generation-pdf 287 installs
+Ôöö https://skills.sh/curiositech/some_claude_skills/document-generation-pdf
+
+jablonkai/skills@rebelle 49 installs
+Ôöö https://skills.sh/jablonkai/skills/rebelle
+
+everyinc/compound-engineering-plugin@rclone 432 installs
+Ôöö https://skills.sh/everyinc/compound-engineering-plugin/rclone
+
+### npx skills find "serverless CPU OCR"
+Install with npx skills add <owner/repo@skill>
+
+No skills matched every term in "serverless CPU OCR". Partial matches:
+
+microsoft/azure-skills@azure-compute 761.4K installs
+Ôöö https://skills.sh/microsoft/azure-skills/azure-compute
+
+franklinbaldo/skills@paddleocr 5 installs
+Ôöö https://skills.sh/franklinbaldo/skills/paddleocr
+
+aws/agent-toolkit-for-aws@amazon-elasticache 6.8K installs
+Ôöö https://skills.sh/aws/agent-toolkit-for-aws/amazon-elasticache
+
+modelscope.cn@local-invoice-ocr 2 installs
+Ôöö https://skills.sh/modelscope.cn/local-invoice-ocr
+
+nebius/skills@nebius-serverless-jobs 77 installs
+Ôöö https://skills.sh/nebius/skills/nebius-serverless-jobs
+
+phemonenon-sys/all-agent-skills@github-directxmath 1 install
+Ôöö https://skills.sh/phemonenon-sys/all-agent-skills/github-directxmath
+
+alterlab-ieu/alterlab-academic-skills@alterlab-remote-compute 27 installs
+Ôöö https://skills.sh/alterlab-ieu/alterlab-academic-skills/alterlab-remote-compute
+
+xiongwenhao112/local-invoice-ocr@local-invoice-ocr 1 install
+Ôöö https://skills.sh/xiongwenhao112/local-invoice-ocr/local-invoice-ocr
+
+adaptationio/skrillz@ecs-fargate 20 installs
+Ôöö https://skills.sh/adaptationio/skrillz/ecs-fargate
+
+testland/qa@cold-start-budget-reference 3 installs
+Ôöö https://skills.sh/testland/qa/cold-start-budget-reference
+
+clawlink-hq/skills@runpod 3 installs
+Ôöö https://skills.sh/clawlink-hq/skills/runpod
+
+serithemage/serverless-openclaw@cold-start 1 install
+Ôöö https://skills.sh/serithemage/serverless-openclaw/cold-start
+
+docs.cerebrium.ai@Cerebrium 1 install
+Ôöö https://skills.sh/docs.cerebrium.ai/cerebrium
+
+anantbhandarkar/make-it-right@mir-backend-python 1 install
+Ôöö https://skills.sh/anantbhandarkar/make-it-right/mir-backend-python
+
+### npx skills find "durable job idempotency"
+Install with npx skills add <owner/repo@skill>
+
+pproenca/dot-skills@inngest-nextjs-patterns 147 installs
+Ôöö https://skills.sh/pproenca/dot-skills/inngest-nextjs-patterns
+
+valentinkolb/sync@sync 8 installs
+Ôöö https://skills.sh/valentinkolb/sync/sync
+
+k2b-dev/sync@sync 6 installs
+Ôöö https://skills.sh/k2b-dev/sync/sync
+
+lehoanganhtai13/archmancer@agent-runtime-and-interaction 3 installs
+Ôöö https://skills.sh/lehoanganhtai13/archmancer/agent-runtime-and-interaction
+
+Partial matches (some terms of "durable job idempotency"):
+
+inngest/inngest-skills@inngest-durable-functions 4.1K installs
+Ôöö https://skills.sh/inngest/inngest-skills/inngest-durable-functions
+
+teknolista/skills@android-background 12 installs
+Ôöö https://skills.sh/teknolista/skills/android-background
+
+lkartifactspublic.blob.core.windows.net@distributed-systems 5 installs
+Ôöö https://skills.sh/lkartifactspublic.blob.core.windows.net/distributed-systems
+
+marcioaltoe/skills@inngest-durable-functions 3 installs
+Ôöö https://skills.sh/marcioaltoe/skills/inngest-durable-functions
+
+inngest/inngest-claude-code-plugin@inngest-durable-functions 3 installs
+Ôöö https://skills.sh/inngest/inngest-claude-code-plugin/inngest-durable-functions
+
+vercel/vercel-plugin@queues 227 installs
+Ôöö https://skills.sh/vercel/vercel-plugin/queues
+
+dankosik/agent-skills@durable-background-jobs 2 installs
+Ôöö https://skills.sh/dankosik/agent-skills/durable-background-jobs
+
+marquesfelip/agents-and-skills@job-idempotency 1 install
+Ôöö https://skills.sh/marquesfelip/agents-and-skills/job-idempotency
+
+aws/agent-toolkit-for-aws@aws-serverless 12.3K installs
+Ôöö https://skills.sh/aws/agent-toolkit-for-aws/aws-serverless
+
+asyrafhussin/agent-skills@laravel-queues 826 installs
+Ôöö https://skills.sh/asyrafhussin/agent-skills/laravel-queues
+
+temporalio/skill-temporal-developer@temporal-developer 5.6K installs
+Ôöö https://skills.sh/temporalio/skill-temporal-developer/temporal-developer
+
+alexander-zuev/agent-skills@cloudflare-backend 525 installs
+Ôöö https://skills.sh/alexander-zuev/agent-skills/cloudflare-backend
+
+patricio0312rev/skills@etl-sync-job-builder 275 installs
+Ôöö https://skills.sh/patricio0312rev/skills/etl-sync-job-builder
+
+upstash/skills@upstash 4.9K installs
+Ôöö https://skills.sh/upstash/skills/upstash
+
+upstash/skills@upstash-workflow-js 2.6K installs
+Ôöö https://skills.sh/upstash/skills/upstash-workflow-js
+
+marckohlbrugge/skills@rails-jobs 61 installs
+Ôöö https://skills.sh/marckohlbrugge/skills/rails-jobs
+
+joelhooks/joelclaw@inngest-durable-functions 35 installs
+Ôöö https://skills.sh/joelhooks/joelclaw/inngest-durable-functions
+
+rivet-dev/skills@cron-jobs 1.2K installs
+Ôöö https://skills.sh/rivet-dev/skills/cron-jobs
+
+commercetools/commercetools-ai-plugins@commercetools-connect 60 installs
+Ôöö https://skills.sh/commercetools/commercetools-ai-plugins/commercetools-connect
+
+levnikolaevich/claude-code-skills@ln-98-mutation-reliability-engineer 38 installs
+Ôöö https://skills.sh/levnikolaevich/claude-code-skills/ln-98-mutation-reliability-engineer
+
+subinium/vibesubin@ship-cycle 11 installs
+Ôöö https://skills.sh/subinium/vibesubin/ship-cycle
+
+### npx skills find "low memory Windows client"
+Install with npx skills add <owner/repo@skill>
+
+No skills matched every term in "low memory Windows client". Partial matches:
+
+ljagiello/ctf-skills@ctf-pwn 10.6K installs
+Ôöö https://skills.sh/ljagiello/ctf-skills/ctf-pwn
+
+jocoding-inc/roblox-skills@roblox-engine-2026 20 installs
+Ôöö https://skills.sh/jocoding-inc/roblox-skills/roblox-engine-2026
+
+vanterx/mssql-performance-skills@sqlperfmon-review 9 installs
+Ôöö https://skills.sh/vanterx/mssql-performance-skills/sqlperfmon-review
+
+shinyorg/skills@shiny-bluetooth 1 install
+Ôöö https://skills.sh/shinyorg/skills/shiny-bluetooth
+
+naravid19/claude-ctf-skills@ctf-pwn 14 installs
+Ôöö https://skills.sh/naravid19/claude-ctf-skills/ctf-pwn
+
+trancee/skills@perfetto 9 installs
+Ôöö https://skills.sh/trancee/skills/perfetto
+
+mytechsonamy/vibeflow@mobile-stability-runner 2 installs
+Ôöö https://skills.sh/mytechsonamy/vibeflow/mobile-stability-runner
+
+chrishuffman5/domain-expert@wsl 3 installs
+Ôöö https://skills.sh/chrishuffman5/domain-expert/wsl
+
+smithery.ai@windows-kernel-security 2 installs
+Ôöö https://skills.sh/smithery.ai/windows-kernel-security
+
+yjy959/skills@windows-hardware-doctor 1 install
+Ôöö https://skills.sh/yjy959/skills/windows-hardware-doctor
+
+alicewe1/alice_skill@windows-kernel-security 1 install
+Ôöö https://skills.sh/alicewe1/alice_skill/windows-kernel-security
+
+yuzu-octopus/ctf-skills@ctf-pwn 7 installs
+Ôöö https://skills.sh/yuzu-octopus/ctf-skills/ctf-pwn
+
+takechan-0/ctf-skills-mirror@ctf-pwn 4 installs
+Ôöö https://skills.sh/takechan-0/ctf-skills-mirror/ctf-pwn
+
+wisewong6/wise-skills@optimize-system-performance 3 installs
+Ôöö https://skills.sh/wisewong6/wise-skills/optimize-system-performance
+
+isloverhatwhite/ctf-skills@ctf-pwn 3 installs
+Ôöö https://skills.sh/isloverhatwhite/ctf-skills/ctf-pwn
+
+0x6c7879/aegissec@ctf-pwn 3 installs
+Ôöö https://skills.sh/0x6c7879/aegissec/ctf-pwn
+
+hyunsoo-ds/ctf-skills@ctf-pwn 2 installs
+Ôöö https://skills.sh/hyunsoo-ds/ctf-skills/ctf-pwn
+
+stegg200/mysysconfig@ctf-pwn 1 install
+Ôöö https://skills.sh/stegg200/mysysconfig/ctf-pwn
+
+n1majne3/strix@ctf-pwn 1 install
+Ôöö https://skills.sh/n1majne3/strix/ctf-pwn
+
+luantq0/ctf-skills@ctf-pwn 1 install
+Ôöö https://skills.sh/luantq0/ctf-skills/ctf-pwn
+
+keeslient/codex-ctf-skills-@ctf-pwn 1 install
+Ôöö https://skills.sh/keeslient/codex-ctf-skills-/ctf-pwn
+
+kamohelomokhethi137/ctf-skills@ctf-pwn 1 install
+Ôöö https://skills.sh/kamohelomokhethi137/ctf-skills/ctf-pwn
+
+huanghunr/local-skill@ctf-pwn 1 install
+Ôöö https://skills.sh/huanghunr/local-skill/ctf-pwn
+
+grandoou/ctf-skills20260416@ctf-pwn 1 install
+Ôöö https://skills.sh/grandoou/ctf-skills20260416/ctf-pwn
+
+gole1982/ctf-skills@ctf-pwn 1 install
+Ôöö https://skills.sh/gole1982/ctf-skills/ctf-pwn
+
+### npx skills find "secure ephemeral file processing"
+Install with npx skills add <owner/repo@skill>
+
+No skills matched every term in "secure ephemeral file processing". Partial matches:
+
+celigo/ai@managing-on-premise-agents 4.1K installs
+Ôöö https://skills.sh/celigo/ai/managing-on-premise-agents
+
+smithery.ai@vnsh 1 install
+Ôöö https://skills.sh/smithery.ai/vnsh
+
+neuraliq/laravel-media-storage@laravel-media-storage 1 install
+Ôöö https://skills.sh/neuraliq/laravel-media-storage/laravel-media-storage
+
+v4ldimar/scripts@create-bash-script 1 install
+Ôöö https://skills.sh/v4ldimar/scripts/create-bash-script
+
+tinh2/skills-hub-registry@pci-dss 1 install
+Ôöö https://skills.sh/tinh2/skills-hub-registry/pci-dss
+

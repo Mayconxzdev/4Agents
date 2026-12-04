@@ -1,0 +1,27 @@
+{
+  "job_id": 1,
+  "company_id": 1,
+  "company_name": "Acme Industria Ltda",
+  "request": "teste",
+  "status": "aguardando revisao",
+  "trigger": "manual",
+  "steps_executed": [],
+  "steps_planned": [],
+  "domains_count": 0,
+  "deliverables_by_domain": {},
+  "cross_domain_links": [],
+  "pending_incorporations": [],
+  "quality_warnings": [],
+  "missing_questions": [],
+  "operational_diagnosis": {
+    "healthy": false,
+    "status": "aguardando revisao",
+    "completed_steps": 0,
+    "total_steps": 0,
+    "last_error": "",
+    "has_course_checkpoint": false,
+    "recoverable": false,
+    "recommended_recovery": "Nenhuma recuperação pendente."
+  },
+  "generated_at": "2026-12-04T14:21:48.419987+00:00"
+}

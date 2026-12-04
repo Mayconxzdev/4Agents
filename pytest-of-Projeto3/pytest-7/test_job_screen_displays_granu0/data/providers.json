@@ -1,0 +1,47 @@
+[
+  {
+    "name": "ollama-ce16d112f076",
+    "base_url": "http://127.0.0.1:11434/v1",
+    "model": "qwen3.5:4b",
+    "key_env": "SGI_LOCAL_API_KEY",
+    "local": true,
+    "api_style": "ollama",
+    "discovered": true,
+    "size": 3324173934,
+    "capabilities": [
+      "completion",
+      "vision",
+      "tools",
+      "thinking"
+    ],
+    "context_length": 262144,
+    "modified_at": "2026-12-01T08:42:29.9959137-03:00",
+    "parameter_size": "4.2B",
+    "family": "qwen35",
+    "rank_score": 1381.65,
+    "local_mode": "auto",
+    "embedding_model": "nomic-embed-text:latest"
+  },
+  {
+    "name": "ollama-c351ea7c6d3f",
+    "base_url": "http://127.0.0.1:11434/v1",
+    "model": "qwen3:4b",
+    "key_env": "SGI_LOCAL_API_KEY",
+    "local": true,
+    "api_style": "ollama",
+    "discovered": true,
+    "size": 2497293931,
+    "capabilities": [
+      "completion",
+      "tools",
+      "thinking"
+    ],
+    "context_length": 262144,
+    "modified_at": "2026-08-28T12:25:38.3934743-03:00",
+    "parameter_size": "4.0B",
+    "family": "qwen3",
+    "rank_score": 1169.16,
+    "local_mode": "auto",
+    "embedding_model": "nomic-embed-text:latest"
+  }
+]

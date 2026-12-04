@@ -364,7 +364,7 @@ def plan_with_ai(
         return None
 
 
-def call_model(schema, prompt, sources, options, company, *, client_factory=httpx.Client, profile=None, is_cancelled=None, on_progress=None):
+def call_model(schema, prompt, sources, options, company, *, client_factory=httpx.Client, profile=None, is_cancelled=None, on_progress=None, vision_image=None):
     """Local-first; external fallback only on explicitly selected, authorized public material.
     A failed/malformed model response is never stored as a successful draft.
     """
@@ -402,6 +402,7 @@ def call_model(schema, prompt, sources, options, company, *, client_factory=http
         is_cancelled=cancel_cb,
         on_progress=progress_cb,
         timeout=call_timeout,
+        vision_image=vision_image,
     )
 
 

@@ -1,0 +1,479 @@
+﻿
+QUERY: free inference API routing
+node.exe : npm warn allow-scripts .npmrc allow-scripts setting is being ignored because --allow-scripts was passed on 
+the command line
+No linha:1 caractere:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Projeto3\AppData\Roami ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm warn allow-...he command line:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔòù  ÔûêÔûêÔòùÔûêÔûêÔòùÔûêÔûêÔòù     ÔûêÔûêÔòù     ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòù
+ÔûêÔûêÔòöÔòÉÔòÉÔòÉÔòÉÔòØÔûêÔûêÔòæ ÔûêÔûêÔòöÔòØÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔûêÔûêÔòöÔòÉÔòÉÔòÉÔòÉÔòØ
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔòöÔòØ ÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòù
+ÔòÜÔòÉÔòÉÔòÉÔòÉÔûêÔûêÔòæÔûêÔûêÔòöÔòÉÔûêÔûêÔòù ÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔòÜÔòÉÔòÉÔòÉÔòÉÔûêÔûêÔòæ
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòæÔûêÔûêÔòæ  ÔûêÔûêÔòùÔûêÔûêÔòæÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòæ
+ÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòØ  ÔòÜÔòÉÔòØÔòÜÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØ
+
+Install with npx skills add <owner/repo@skill>
+
+bradagi/fi-gateway@infer 1 install
+Ôöö https://skills.sh/bradagi/fi-gateway/infer
+
+Partial matches (some terms of "free inference API routing"):
+
+microsoft/azure-skills@azure-aigateway 804.9K installs
+Ôöö https://skills.sh/microsoft/azure-skills/azure-aigateway
+
+slowlyc/agent-gpu-skills@sglang-skill 93 installs
+Ôöö https://skills.sh/slowlyc/agent-gpu-skills/sglang-skill
+
+pproenca/dot-skills@ray-llm 62 installs
+Ôöö https://skills.sh/pproenca/dot-skills/ray-llm
+
+mtnrabi/travel-agent-skills@travel-data-api 17 installs
+Ôöö https://skills.sh/mtnrabi/travel-agent-skills/travel-data-api
+
+open.feishu.cn@lark-openapi-explorer 959K installs
+Ôöö https://skills.sh/open.feishu.cn/lark-openapi-explorer
+
+dgrauet/claude-skill-mlx-porting@mlx-porting 17 installs
+Ôöö https://skills.sh/dgrauet/claude-skill-mlx-porting/mlx-porting
+
+siddu1004/sfp@freellmapi 12 installs
+Ôöö https://skills.sh/siddu1004/sfp/freellmapi
+
+rafsilva85/credit-optimizer-v5@credit-optimizer 9 installs
+Ôöö https://skills.sh/rafsilva85/credit-optimizer-v5/credit-optimizer
+
+mattpocock/skills@research 872.5K installs
+Ôöö https://skills.sh/mattpocock/skills/research
+
+mikekelly/claude-design@claude-design 10 installs
+Ôöö https://skills.sh/mikekelly/claude-design/claude-design
+
+brianpumarica/monorepo-skill@vercel-monorepo-deploy 9 installs
+Ôöö https://skills.sh/brianpumarica/monorepo-skill/vercel-monorepo-deploy
+
+mds-main/tokentide-plugins@tokentide-api 6 installs
+Ôöö https://skills.sh/mds-main/tokentide-plugins/tokentide-api
+
+dfinity/icskills@cloud-engine-canisters 145 installs
+Ôöö https://skills.sh/dfinity/icskills/cloud-engine-canisters
+
+redhatproductsecurity/prodsec-skills@internal-application-routing 6 installs
+Ôöö https://skills.sh/redhatproductsecurity/prodsec-skills/internal-application-routing
+
+skills.volces.com@free-quota-image-skill 3 installs
+Ôöö https://skills.sh/skills.volces.com/free-quota-image-skill
+
+qdrant/skills@qdrant-managed-cloud-quickstart 85 installs
+Ôöö https://skills.sh/qdrant/skills/qdrant-managed-cloud-quickstart
+
+cheaper-inference/omniroute@omniroute-cli-providers 5 installs
+Ôöö https://skills.sh/cheaper-inference/omniroute/omniroute-cli-providers
+
+skills.volces.com@free-api-discovery 2 installs
+Ôöö https://skills.sh/skills.volces.com/free-api-discovery
+
+sylphxai/skills@cost-margin-unit-economics-review 44 installs
+Ôöö https://skills.sh/sylphxai/skills/cost-margin-unit-economics-review
+
+envoydev/alfred-code@dotnet-mvc-controllers 5 installs
+Ôöö https://skills.sh/envoydev/alfred-code/dotnet-mvc-controllers
+
+ahmadibrahim4geo/gis-development-skills@geospatial-api-integration 3 installs
+Ôöö https://skills.sh/ahmadibrahim4geo/gis-development-skills/geospatial-api-integration
+
+inference-sh/skills@twitter-automation 14 installs
+Ôöö https://skills.sh/inference-sh/skills/twitter-automation
+
+skills.volces.com@local-llm-router 3 installs
+Ôöö https://skills.sh/skills.volces.com/local-llm-router
+
+skills.volces.com@hybrid-deep-search 2 installs
+Ôöö https://skills.sh/skills.volces.com/hybrid-deep-search
+
+EXIT: 0
+
+QUERY: multimodal LLM structured output
+node.exe : npm warn allow-scripts .npmrc allow-scripts setting is being ignored because --allow-scripts was passed on 
+the command line
+No linha:1 caractere:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Projeto3\AppData\Roami ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm warn allow-...he command line:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔòù  ÔûêÔûêÔòùÔûêÔûêÔòùÔûêÔûêÔòù     ÔûêÔûêÔòù     ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòù
+ÔûêÔûêÔòöÔòÉÔòÉÔòÉÔòÉÔòØÔûêÔûêÔòæ ÔûêÔûêÔòöÔòØÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔûêÔûêÔòöÔòÉÔòÉÔòÉÔòÉÔòØ
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔòöÔòØ ÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòù
+ÔòÜÔòÉÔòÉÔòÉÔòÉÔûêÔûêÔòæÔûêÔûêÔòöÔòÉÔûêÔûêÔòù ÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔòÜÔòÉÔòÉÔòÉÔòÉÔûêÔûêÔòæ
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòæÔûêÔûêÔòæ  ÔûêÔûêÔòùÔûêÔûêÔòæÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòæ
+ÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòØ  ÔòÜÔòÉÔòØÔòÜÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØ
+
+Install with npx skills add <owner/repo@skill>
+
+thatjuan/agent-skills@openrouter-api 43 installs
+Ôöö https://skills.sh/thatjuan/agent-skills/openrouter-api
+
+fellipeutaka/leon@tanstack-ai 26 installs
+Ôöö https://skills.sh/fellipeutaka/leon/tanstack-ai
+
+skills.volces.com@multimodal-parser 6 installs
+Ôöö https://skills.sh/skills.volces.com/multimodal-parser
+
+clawhub.ai@multimodal-parser 2 installs
+Ôöö https://skills.sh/clawhub.ai/multimodal-parser
+
+darrenhead/skills@multimodal-structured-extraction 2 installs
+Ôöö https://skills.sh/darrenhead/skills/multimodal-structured-extraction
+
+skills.volces.com@prompt-engineer 2 installs
+Ôöö https://skills.sh/skills.volces.com/ai-prompt-engineer
+
+yuchenmiao04/my_skills@prompt-optimizer 1 install
+Ôöö https://skills.sh/yuchenmiao04/my_skills/prompt-optimizer
+
+calyys-arch/skills@vllm 1 install
+Ôöö https://skills.sh/calyys-arch/skills/vllm
+
+scaledockhq/llm-skills@vllm 1 install
+Ôöö https://skills.sh/scaledockhq/llm-skills/vllm
+
+docs.neosantara.xyz@Nusaai 1 install
+Ôöö https://skills.sh/docs.neosantara.xyz/nusaai
+
+EXIT: 0
+
+QUERY: LLM provider rate limit cost zero
+node.exe : npm warn allow-scripts .npmrc allow-scripts setting is being ignored because --allow-scripts was passed on 
+the command line
+No linha:1 caractere:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Projeto3\AppData\Roami ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm warn allow-...he command line:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔòù  ÔûêÔûêÔòùÔûêÔûêÔòùÔûêÔûêÔòù     ÔûêÔûêÔòù     ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòù
+ÔûêÔûêÔòöÔòÉÔòÉÔòÉÔòÉÔòØÔûêÔûêÔòæ ÔûêÔûêÔòöÔòØÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔûêÔûêÔòöÔòÉÔòÉÔòÉÔòÉÔòØ
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔòöÔòØ ÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòù
+ÔòÜÔòÉÔòÉÔòÉÔòÉÔûêÔûêÔòæÔûêÔûêÔòöÔòÉÔûêÔûêÔòù ÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔòÜÔòÉÔòÉÔòÉÔòÉÔûêÔûêÔòæ
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòæÔûêÔûêÔòæ  ÔûêÔûêÔòùÔûêÔûêÔòæÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòæ
+ÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòØ  ÔòÜÔòÉÔòØÔòÜÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØ
+
+Install with npx skills add <owner/repo@skill>
+
+No skills matched every term in "LLM provider rate limit cost zero". Partial matches:
+
+microsoft/azure-skills@azure-quotas 709.9K installs
+Ôöö https://skills.sh/microsoft/azure-skills/azure-quotas
+
+edgegap/llm-agent-skills@edgegap-launch 2 installs
+Ôöö https://skills.sh/edgegap/llm-agent-skills/edgegap-launch
+
+rohan9024/llmrouter@llmrouter 1 install
+Ôöö https://skills.sh/rohan9024/llmrouter/llmrouter
+
+rodrigohighermind/highermind-code-skills@hm-llm-guardrails 7 installs
+Ôöö https://skills.sh/rodrigohighermind/highermind-code-skills/hm-llm-guardrails
+
+EXIT: 0
+
+QUERY: Portuguese LLM benchmark
+node.exe : npm warn allow-scripts .npmrc allow-scripts setting is being ignored because --allow-scripts was passed on 
+the command line
+No linha:1 caractere:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Projeto3\AppData\Roami ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm warn allow-...he command line:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔòù  ÔûêÔûêÔòùÔûêÔûêÔòùÔûêÔûêÔòù     ÔûêÔûêÔòù     ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòù
+ÔûêÔûêÔòöÔòÉÔòÉÔòÉÔòÉÔòØÔûêÔûêÔòæ ÔûêÔûêÔòöÔòØÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔûêÔûêÔòöÔòÉÔòÉÔòÉÔòÉÔòØ
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔòöÔòØ ÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòù
+ÔòÜÔòÉÔòÉÔòÉÔòÉÔûêÔûêÔòæÔûêÔûêÔòöÔòÉÔûêÔûêÔòù ÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔòÜÔòÉÔòÉÔòÉÔòÉÔûêÔûêÔòæ
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòæÔûêÔûêÔòæ  ÔûêÔûêÔòùÔûêÔûêÔòæÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòæ
+ÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòØ  ÔòÜÔòÉÔòØÔòÜÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØ
+
+Install with npx skills add <owner/repo@skill>
+
+akitaonrails/my-skills@blog-cost-charts 1 install
+Ôöö https://skills.sh/akitaonrails/my-skills/blog-cost-charts
+
+Partial matches (some terms of "Portuguese LLM benchmark"):
+
+nvidia/skills@jetson-llm-benchmark 1.2K installs
+Ôöö https://skills.sh/nvidia/skills/jetson-llm-benchmark
+
+samber/developer-relations-skills@docs-localization-strategy 45 installs
+Ôöö https://skills.sh/samber/developer-relations-skills/docs-localization-strategy
+
+scavio-ai/skills@pichau-api 10 installs
+Ôöö https://skills.sh/scavio-ai/skills/pichau-api
+
+chalk-ai/chalk-ai-plugins@benchmark-vllm-model 2.5K installs
+Ôöö https://skills.sh/chalk-ai/chalk-ai-plugins/benchmark-vllm-model
+
+gradium-ai/skills@gradium-text-to-speech 2 installs
+Ôöö https://skills.sh/gradium-ai/skills/gradium-text-to-speech
+
+qhjqhj00/research-skills-pool@hate-speech-detection-eval 1 install
+Ôöö https://skills.sh/qhjqhj00/research-skills-pool/hate-speech-detection-eval
+
+akillness/jeo-skills@scientific-llm-benchmarks 89 installs
+Ôöö https://skills.sh/akillness/jeo-skills/scientific-llm-benchmarks
+
+raphaelcunha/skills@coffee-and-adhd 2 installs
+Ôöö https://skills.sh/raphaelcunha/skills/coffee-and-adhd
+
+bbuf/ai-infra-auto-driven-skills@llm-serving-auto-benchmark 100 installs
+Ôöö https://skills.sh/bbuf/ai-infra-auto-driven-skills/llm-serving-auto-benchmark
+
+skills.volces.com@gmail-labeler 1 install
+Ôöö https://skills.sh/skills.volces.com/gmail-labeler
+
+ridewind/my-skills@llm-api-benchmark 18 installs
+Ôöö https://skills.sh/ridewind/my-skills/llm-api-benchmark
+
+marcoscale98/agent-skills@llm-benchmark 2 installs
+Ôöö https://skills.sh/marcoscale98/agent-skills/llm-benchmark
+
+nvidia-ai-iot/jetson-device-skills@jetson-llm-benchmark 7 installs
+Ôöö https://skills.sh/nvidia-ai-iot/jetson-device-skills/jetson-llm-benchmark
+
+chgpu/zh-skills@guidellm-benchmark 4 installs
+Ôöö https://skills.sh/chgpu/zh-skills/guidellm-benchmark
+
+gengwg/skills@llm-serving-benchmark-pitfalls 4 installs
+Ôöö https://skills.sh/gengwg/skills/llm-serving-benchmark-pitfalls
+
+wshobson/agents@llm-evaluation 14.2K installs
+Ôöö https://skills.sh/wshobson/agents/llm-evaluation
+
+datadog-labs/agent-skills@agent-observability-experiment-bootstrap 442 installs
+Ôöö https://skills.sh/datadog-labs/agent-skills/agent-observability-experiment-bootstrap
+
+amd/skills@magpie-kernel-evaluator 1.7K installs
+Ôöö https://skills.sh/amd/skills/magpie-kernel-evaluator
+
+orchestra-research/ai-research-skills@nemo-evaluator-sdk 1.2K installs
+Ôöö https://skills.sh/orchestra-research/ai-research-skills/nemo-evaluator-sdk
+
+orchestra-research/ai-research-skills@evolving-ai-agents 1K installs
+Ôöö https://skills.sh/orchestra-research/ai-research-skills/evolving-ai-agents
+
+sickn33/agentic-awesome-skills@agent-evaluation 998 installs
+Ôöö https://skills.sh/sickn33/agentic-awesome-skills/agent-evaluation
+
+ruvnet/ruflo@cost-trend 683 installs
+Ôöö https://skills.sh/ruvnet/ruflo/cost-trend
+
+bobmatnyc/claude-mpm-skills@local-llm-ops 491 installs
+Ôöö https://skills.sh/bobmatnyc/claude-mpm-skills/local-llm-ops
+
+kaggle/kaggle-skills@write-kaggle-benchmarks 407 installs
+Ôöö https://skills.sh/kaggle/kaggle-skills/write-kaggle-benchmarks
+
+EXIT: 0
+
+QUERY: privacy aware model routing
+node.exe : npm warn allow-scripts .npmrc allow-scripts setting is being ignored because --allow-scripts was passed on 
+the command line
+No linha:1 caractere:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Projeto3\AppData\Roami ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm warn allow-...he command line:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔòù  ÔûêÔûêÔòùÔûêÔûêÔòùÔûêÔûêÔòù     ÔûêÔûêÔòù     ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòù
+ÔûêÔûêÔòöÔòÉÔòÉÔòÉÔòÉÔòØÔûêÔûêÔòæ ÔûêÔûêÔòöÔòØÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔûêÔûêÔòöÔòÉÔòÉÔòÉÔòÉÔòØ
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔòöÔòØ ÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòù
+ÔòÜÔòÉÔòÉÔòÉÔòÉÔûêÔûêÔòæÔûêÔûêÔòöÔòÉÔûêÔûêÔòù ÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔòÜÔòÉÔòÉÔòÉÔòÉÔûêÔûêÔòæ
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòæÔûêÔûêÔòæ  ÔûêÔûêÔòùÔûêÔûêÔòæÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòæ
+ÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòØ  ÔòÜÔòÉÔòØÔòÜÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØ
+
+Install with npx skills add <owner/repo@skill>
+
+modbender/skill-library-mcp@venice-router 2 installs
+Ôöö https://skills.sh/modbender/skill-library-mcp/venice-router
+
+skills.volces.com@venice-router 1 install
+Ôöö https://skills.sh/skills.volces.com/venice-router
+
+skills.volces.com@venice-router 1 install
+Ôöö https://skills.sh/skills.volces.com/venice-ai-router-openclaw
+
+Partial matches (some terms of "privacy aware model routing"):
+
+affaan-m/ecc@agentic-engineering 13.3K installs
+Ôöö https://skills.sh/affaan-m/ecc/agentic-engineering
+
+calesthio/generative-media-skills@qwen3-tts 194 installs
+Ôöö https://skills.sh/calesthio/generative-media-skills/qwen3-tts
+
+seb1n/awesome-ai-agent-skills@agent-observability 152 installs
+Ôöö https://skills.sh/seb1n/awesome-ai-agent-skills/agent-observability
+
+affaan-m/ecc@cost-aware-llm-pipeline 13.1K installs
+Ôöö https://skills.sh/affaan-m/ecc/cost-aware-llm-pipeline
+
+veniceai/skills@venice-text-routing 54 installs
+Ôöö https://skills.sh/veniceai/skills/venice-text-routing
+
+mvanhorn/printing-press-library@pp-mixlayer 13 installs
+Ôöö https://skills.sh/mvanhorn/printing-press-library/pp-mixlayer
+
+bagelhole/devops-security-agent-skills@llm-cost-optimization 397 installs
+Ôöö https://skills.sh/bagelhole/devops-security-agent-skills/llm-cost-optimization
+
+sylphxai/skills@ai-safety-red-team-review 38 installs
+Ôöö https://skills.sh/sylphxai/skills/ai-safety-red-team-review
+
+sales-skills/sales@sales-amical 10 installs
+Ôöö https://skills.sh/sales-skills/sales/sales-amical
+
+crissmoldovan/agent-skills@model-routing 27 installs
+Ôöö https://skills.sh/crissmoldovan/agent-skills/model-routing
+
+jrajasekera/jr-agent-skills@openrouter-api 24 installs
+Ôöö https://skills.sh/jrajasekera/jr-agent-skills/openrouter-api
+
+sushuqiong/ai-knowledge-writing-skill@ai-knowledge-writing-skill 1 install
+Ôöö https://skills.sh/sushuqiong/ai-knowledge-writing-skill/ai-knowledge-writing-skill
+
+divyanshu-iitian/agent-website-design-skills@agentic-site-building 36 installs
+Ôöö https://skills.sh/divyanshu-iitian/agent-website-design-skills/agentic-site-building
+
+mds-main/tokentide-plugins@tokentide-api 6 installs
+Ôöö https://skills.sh/mds-main/tokentide-plugins/tokentide-api
+
+kiwibapl/generative-media-skills@midjourney-image 1 install
+Ôöö https://skills.sh/kiwibapl/generative-media-skills/midjourney-image
+
+oimiragieo/agent-studio@omega-cursor-cli 33 installs
+Ôöö https://skills.sh/oimiragieo/agent-studio/omega-cursor-cli
+
+fluxonlab/skillry@local-llm-runtime-review 5 installs
+Ôöö https://skills.sh/fluxonlab/skillry/local-llm-runtime-review
+
+modelscope.cn@open-notebook 1 install
+Ôöö https://skills.sh/modelscope.cn/open-notebook
+
+drshailesh88/integrated_content_os@multi-model-writer 30 installs
+Ôöö https://skills.sh/drshailesh88/integrated_content_os/multi-model-writer
+
+codealive-ai/ai-driven-development@openrouter-provider-ranking 4 installs
+Ôöö https://skills.sh/codealive-ai/ai-driven-development/openrouter-provider-ranking
+
+tusharkrbarman/skills-for-open-code@agentic-engineering 27 installs
+Ôöö https://skills.sh/tusharkrbarman/skills-for-open-code/agentic-engineering
+
+whale-devx/intelligent-model-router-skills@intelligent-model-router 3 installs
+Ôöö https://skills.sh/whale-devx/intelligent-model-router-skills/intelligent-model-router
+
+EXIT: 0
+
+QUERY: embedding reranker multilingual
+node.exe : npm warn allow-scripts .npmrc allow-scripts setting is being ignored because --allow-scripts was passed on 
+the command line
+No linha:1 caractere:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Projeto3\AppData\Roami ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm warn allow-...he command line:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔòù  ÔûêÔûêÔòùÔûêÔûêÔòùÔûêÔûêÔòù     ÔûêÔûêÔòù     ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòù
+ÔûêÔûêÔòöÔòÉÔòÉÔòÉÔòÉÔòØÔûêÔûêÔòæ ÔûêÔûêÔòöÔòØÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔûêÔûêÔòöÔòÉÔòÉÔòÉÔòÉÔòØ
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔòöÔòØ ÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòù
+ÔòÜÔòÉÔòÉÔòÉÔòÉÔûêÔûêÔòæÔûêÔûêÔòöÔòÉÔûêÔûêÔòù ÔûêÔûêÔòæÔûêÔûêÔòæ     ÔûêÔûêÔòæ     ÔòÜÔòÉÔòÉÔòÉÔòÉÔûêÔûêÔòæ
+ÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòæÔûêÔûêÔòæ  ÔûêÔûêÔòùÔûêÔûêÔòæÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòùÔûêÔûêÔûêÔûêÔûêÔûêÔûêÔòæ
+ÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòØ  ÔòÜÔòÉÔòØÔòÜÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØÔòÜÔòÉÔòÉÔòÉÔòÉÔòÉÔòÉÔòØ
+
+Install with npx skills add <owner/repo@skill>
+
+tangledgroup/tangled-skills@qwen3-embedding 1 install
+Ôöö https://skills.sh/tangledgroup/tangled-skills/qwen3-embedding
+
+Partial matches (some terms of "embedding reranker multilingual"):
+
+huggingface/skills@train-sentence-transformers 1.8K installs
+Ôöö https://skills.sh/huggingface/skills/train-sentence-transformers
+
+pinecone-io/skills@pinecone-query 296 installs
+Ôöö https://skills.sh/pinecone-io/skills/pinecone-query
+
+huggingface/skills@hf-cloud-serving-image-selection 762 installs
+Ôöö https://skills.sh/huggingface/skills/hf-cloud-serving-image-selection
+
+firecrawl/ai-research-skills@sentence-transformers 35 installs
+Ôöö https://skills.sh/firecrawl/ai-research-skills/sentence-transformers
+
+huggingface/skills@hf-cloud-sagemaker-deployment-planner 760 installs
+Ôöö https://skills.sh/huggingface/skills/hf-cloud-sagemaker-deployment-planner
+
+ovachiever/droid-tings@sentence-transformers 55 installs
+Ôöö https://skills.sh/ovachiever/droid-tings/sentence-transformers
+
+pinecone-io/pinecone-claude-code-plugin@pinecone:query 7 installs
+Ôöö https://skills.sh/pinecone-io/pinecone-claude-code-plugin/pineconequery
+
+huggingface/sentence-transformers@train-sentence-transformers 5 installs
+Ôöö https://skills.sh/huggingface/sentence-transformers/train-sentence-transformers
+
+practicalswan/agent-skills@train-sentence-transformers 20 installs
+Ôöö https://skills.sh/practicalswan/agent-skills/train-sentence-transformers
+
+pinecone-io/skills@query 1 install
+Ôöö https://skills.sh/pinecone-io/skills/query
+
+practicalswan/agent-skills@hf-cloud-sagemaker-deployment-planner 19 installs
+Ôöö https://skills.sh/practicalswan/agent-skills/hf-cloud-sagemaker-deployment-planner
+
+sales-skills/sales@sales-kudo 12 installs
+Ôöö https://skills.sh/sales-skills/sales/sales-kudo
+
+practicalswan/agent-skills@hf-cloud-serving-image-selection 19 installs
+Ôöö https://skills.sh/practicalswan/agent-skills/hf-cloud-serving-image-selection
+
+qcmuu/ai-research-skills@sentence-transformers 4 installs
+Ôöö https://skills.sh/qcmuu/ai-research-skills/sentence-transformers
+
+ericrisco/rsc-harness@embeddings-search 8 installs
+Ôöö https://skills.sh/ericrisco/rsc-harness/embeddings-search
+
+smithery.ai@sentence-transformers 3 installs
+Ôöö https://skills.sh/smithery.ai/sentence-transformers
+
+softspark/ai-toolkit@rag-patterns 7 installs
+Ôöö https://skills.sh/softspark/ai-toolkit/rag-patterns
+
+openlair/dr-claw@sentence-transformers 3 installs
+Ôöö https://skills.sh/openlair/dr-claw/sentence-transformers
+
+kumaran-is/claude-code-onboarding@rag-architect 5 installs
+Ôöö https://skills.sh/kumaran-is/claude-code-onboarding/rag-architect
+
+clay-hhk/claude-skills@sentence-transformers 3 installs
+Ôöö https://skills.sh/clay-hhk/claude-skills/sentence-transformers
+
+jayll1303/aiekit@text-embeddings-inference 4 installs
+Ôöö https://skills.sh/jayll1303/aiekit/text-embeddings-inference
+
+akillness/ai-research-skills@sentence-transformers 2 installs
+Ôöö https://skills.sh/akillness/ai-research-skills/sentence-transformers
+
+clawic/skills@RAG 4 installs
+Ôöö https://skills.sh/clawic/skills/rag
+
+sediman-agent/openskynet@train-sentence-transformers 3 installs
+Ôöö https://skills.sh/sediman-agent/openskynet/train-sentence-transformers
+
+EXIT: 0
+

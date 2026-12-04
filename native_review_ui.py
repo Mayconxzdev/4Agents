@@ -1036,6 +1036,11 @@ def ai_setup_wizard(win, initial_tab: int = 0):
     free_hub_table.setMaximumHeight(165)
     hbl.addWidget(free_hub_table)
 
+    modality_states = QLabel('Modalidades: carregando...')
+    modality_states.setObjectName('sub')
+    modality_states.setWordWrap(True)
+    hbl.addWidget(modality_states)
+
     hub_btns = QHBoxLayout()
     refresh_hub_btn = QPushButton('Atualizar catálogo gratuito')
     signup_hub_btn = QPushButton('Abrir site oficial')
@@ -1095,6 +1100,16 @@ def ai_setup_wizard(win, initial_tab: int = 0):
     status.setObjectName('sub')
     status.setWordWrap(True)
     ct.addWidget(status)
+
+    synthetic_json_button = QPushButton('Testar JSON sintetico')
+    synthetic_ocr_button = QPushButton('Testar OCR sintetico')
+    synthetic_status = QLabel('Teste opcional com dados ficticios, sem documentos da empresa.')
+    synthetic_status.setWordWrap(True)
+    synthetic_actions = QHBoxLayout()
+    synthetic_actions.addWidget(synthetic_json_button)
+    synthetic_actions.addWidget(synthetic_ocr_button)
+    ct.addLayout(synthetic_actions)
+    ct.addWidget(synthetic_status)
 
     saved_box = QGroupBox('Provedores em nuvem / API salvos')
     saved_layout = QVBoxLayout(saved_box)
@@ -1268,6 +1283,24 @@ def ai_setup_wizard(win, initial_tab: int = 0):
 
     def _populate_free_hub(cards):
         free_hub_table.setRowCount(0)
+        _MODALITY_PT = {'text': 'texto', 'json': 'JSON', 'vision': 'vis\u00e3o', 'embeddings': 'vetores',
+                        'rerank': 'reordena\u00e7\u00e3o', 'ocr': 'OCR', 'audio_stt': 'transcri\u00e7\u00e3o',
+                        'audio_tts': 'voz', 'image': 'imagem'}
+        _STATE_PT = {'announced': 'anunciado', 'configured': 'configurado', 'eligible': 'eleg\u00edvel',
+                     'tested': 'testado', 'unavailable': 'indispon\u00edvel', 'unannounced': 'n\u00e3o anunciado'}
+        try:
+            availability = win.s.modality_matrix()['availability']
+        except Exception:
+            availability = {}
+        if availability:
+            modality_states.setText('Modalidades - ' + ' | '.join(
+                f"{_MODALITY_PT.get(name, name)}: {_STATE_PT.get(item.get('state'), item.get('state'))}"
+                for name, item in availability.items()))
+            modality_states.setToolTip('\n'.join(
+                f"{_MODALITY_PT.get(name, name)}: {item.get('reason')}"
+                for name, item in availability.items() if item.get('reason')))
+        else:
+            modality_states.setText('Modalidades: matriz indispon\u00edvel.')
         recurring_ready = 0
         for row_idx, c in enumerate(cards or []):
             free_hub_table.insertRow(row_idx)
@@ -1386,6 +1419,31 @@ def ai_setup_wizard(win, initial_tab: int = 0):
 
         win.async_run(lambda: win.s.cloud_diagnostics(live=True), _done, 'Diagnosticando nuvem gratuita...', _fail)
 
+    def _synthetic_probe(modality):
+        if QMessageBox.question(d, 'Autorizar teste sintetico',
+            'Enviar somente uma amostra ficticia pela rota gratuita configurada?') != QMessageBox.Yes:
+            return
+        for button in (synthetic_json_button, synthetic_ocr_button):
+            button.setEnabled(False)
+        synthetic_status.setText('Executando teste...')
+        def done(result):
+            if not closed:
+                for button in (synthetic_json_button, synthetic_ocr_button):
+                    button.setEnabled(True)
+                synthetic_status.setText(str(result.get('message', 'Teste concluido.')))
+        def fail(message):
+            if not closed:
+                for button in (synthetic_json_button, synthetic_ocr_button):
+                    button.setEnabled(True)
+                synthetic_status.setText(str(message))
+        win.async_run(lambda: win.s.cloud_test_synthetic(modality, confirmed=True), done,
+                      'Testando rota gratuita...', fail)
+    synthetic_json_button.clicked.connect(lambda: _synthetic_probe('json'))
+    synthetic_ocr_button.clicked.connect(lambda: _synthetic_probe('ocr'))
+    d.synthetic_json_button = synthetic_json_button
+    d.synthetic_ocr_button = synthetic_ocr_button
+    d.synthetic_status = synthetic_status
+
     free_hub_table.cellClicked.connect(_on_hub_row_clicked)
     refresh_hub_btn.clicked.connect(lambda: _reload_free_hub(live=True))
     signup_hub_btn.clicked.connect(_open_selected_signup)
@@ -1405,6 +1463,7 @@ def ai_setup_wizard(win, initial_tab: int = 0):
 
     d.free_hub_table = free_hub_table
     d.free_hub_status = free_hub_status
+    d.modality_states = modality_states
 
     d.tabs = tabs
     d.hardware_label = hardware_label

@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-03T17:32:02",
+  "platform": "windows",
+  "window_visible": true,
+  "python": "3.12.10",
+  "import_native_main_s": 1.738,
+  "cold_start_to_visible_s": 0.28,
+  "peak_rss_mb": 188.1,
+  "disk_mb": {
+    "source": 7.5,
+    "venv": 957.5,
+    "installer_artifacts": 1553.0
+  },
+  "network_required": false,
+  "worker_running": false,
+  "git_head": "c8fbf67740531dc1b9f6b6f328e016ef152c7a2f",
+  "git_branch": "main"
+}

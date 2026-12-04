@@ -1,0 +1,21 @@
+{
+  "catalog_checked_at": "2026-12-03T18:58:18+00:00",
+  "catalog_sources": [
+    "official_reference",
+    "openrouter_official"
+  ],
+  "official_free_skus": [
+    "recursive/flint-v1.1:free",
+    "scaledown/toolcall:free",
+    "baidu/ernie-5.5-flash-preview:free",
+    "liquid/lfm-3-1.7b:free",
+    "particle-ai/particle-1:free",
+    "nvidia/nemotron-3.5-super-vl:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "google/gemma-4-26b-a4b-it:free",
+    "google/gemma-4-31b-it:free",
+    "openrouter/free"
+  ]
+}

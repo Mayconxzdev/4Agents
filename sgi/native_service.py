@@ -79,8 +79,9 @@ class Service(MemoryService):
     def __init__(self,folder,*,registry=None,approved_extensions=None):
         self.folder=Path(folder).resolve()
         self.engine,self.factory,_=initialize_storage(self.folder)
+        self._approved_extensions = configured_approvals() if approved_extensions is None else approved_extensions
         self.registry=registry if registry is not None else builtin_registry(
-            configured_approvals() if approved_extensions is None else approved_extensions,
+            self._approved_extensions,
             data_dir=self.folder,
         )
         self.worker=Worker(self.factory,self.folder,registry=self.registry)
@@ -500,6 +501,40 @@ class Service(MemoryService):
             model_overrides=model_overrides,
             validate_live=validate_live,
         )
+    def cloud_test_synthetic(self, modality, *, confirmed=False):
+        from .cloud_probe import run_synthetic_probe
+        return run_synthetic_probe(self.folder, modality, confirmed=confirmed)
+
+    def modality_matrix(self):
+        from .cloud_hybrid import modality_status
+        return modality_status(self.folder)
+
+    def worker_status(self):
+        from .pdf_worker import health
+        return health(self.folder, self.factory)
+
+    def render_document_pages(self, cid, did, *, job_id, scope_id=None, authorized=False,
+                              mode='auto', dpi=144, max_pages=30):
+        from .models import Document
+        from .pdf_worker import render_authorized
+        with self.factory() as db:
+            doc = db.get(Document, did)
+            if doc is None or doc.company_id != cid:
+                raise ValueError('Documento inexistente nesta empresa.')
+            if scope_id is not None and doc.scope_id != scope_id:
+                raise ValueError('Documento fora do escopo selecionado.')
+            source = self.folder / 'uploads' / doc.storage_name
+            confidentiality = doc.confidentiality
+        if confidentiality == 'local' and mode != 'local':
+            raise ValueError('Documento privado nao pode ser processado pelo worker.')
+        if mode != 'local' and not authorized:
+            raise ValueError('Processamento pelo worker exige autorizacao do trabalho.')
+        privacy = 'public' if confidentiality in ('público', 'public') else 'internal'
+        return render_authorized(self.folder, self.factory, company_id=cid, job_id=job_id,
+                                 node='renderizar_paginas', source=source, scope_id=scope_id,
+                                 authorized=authorized, privacy=privacy, dpi=dpi,
+                                 max_pages=max_pages, mode=mode)
+
     def cloud_diagnostics(self, *, live=False):
         from .cloud_hybrid import cloud_availability_diagnostics
         return cloud_availability_diagnostics(self.folder, live=live)
@@ -729,6 +764,15 @@ class Service(MemoryService):
             )
             environment = planning_facts(goal, options, docs, self.hardware_profile(), external_allowed=company.external_ai_allowed)
             graph = plan_goal(goal, self.registry, environment)
+            # Record abstract capability gaps only; never send job text or company context.
+            from .ecosystem_metadata import DiscoveryCache
+            import sqlite3
+            for node in graph.nodes:
+                if node.capability is None and not self.registry.candidates(node.target):
+                    try:
+                        DiscoveryCache(self.folder).record_gap(node.target)
+                    except (OSError,sqlite3.Error,ValueError):
+                        pass
             steps = [node.target for node in graph.nodes]
             options['goal_spec'] = goal.model_dump(mode='json')
             options['evidence_links'] = evidence_links or {}
@@ -1004,12 +1048,8 @@ class Service(MemoryService):
         return DiscoveryLab(store, policy=policy)
 
     def _refresh_ecosystem_registry(self):
-        from .ecosystem_runtime import ensure_runtime_store, register_ecosystem_capabilities
-        store = ensure_runtime_store(self.folder, bootstrap=False)
-        try:
-            register_ecosystem_capabilities(self.registry, store)
-        except Exception:
-            pass
+        self.registry = builtin_registry(self._approved_extensions, data_dir=self.folder)
+        self.worker.registry = self.registry
 
     def ecosystem_status(self, *, include_ollama=False):
         lab = self.discovery_lab()
@@ -1017,31 +1057,54 @@ class Service(MemoryService):
         st['revisions'] = lab.store.list_revisions()
         st['audit_log'] = lab.store.audit_log()[-20:]
         st['approved_models'] = lab.store.list_approved_models()
+        from .ecosystem_metadata import DiscoveryCache
+        st['gaps'] = DiscoveryCache(self.folder).gaps()
+        st['registered_capabilities'] = [r for r in lab.store.snapshot().get('approved_candidates',{}).values()
+                                         if r.get('candidate',{}).get('artifact_class')=='executable_capability']
         return st
 
-    def run_discovery_lab(self, query='', *, ecosystems=None, allow_network=False, limit_per_ecosystem=10):
+    def run_discovery_lab(self, query='', *, ecosystems=None, allow_network=False, limit_per_ecosystem=10, compact=False, refresh=False):
         from .ecosystem_catalog import classify_artifact, is_runtime_executable
         lab = self.discovery_lab()
-        candidates = lab.discover(
-            query,
-            ecosystems=ecosystems,
-            allow_network=allow_network,
-            limit_per_ecosystem=limit_per_ecosystem,
-        )
+        from .ecosystem_metadata import DiscoveryCache, digest, shortlist, summary
+        from .ecosystem_catalog import CandidateArtifact
+        if len(query)>120 or not 1<=limit_per_ecosystem<=20:
+            raise ValueError('Consulta ou limite invalido.')
+        cache = DiscoveryCache(self.folder)
+        key = digest([query.casefold().strip(), sorted(ecosystems or []), bool(allow_network), limit_per_ecosystem])
+        cached = cache.lookup(key) if allow_network and not refresh else None
+        if cached is not None:
+            candidates = [CandidateArtifact.model_validate(c) for c in cached]
+        else:
+            candidates = lab.discover(query if allow_network or not compact else '', ecosystems=ecosystems, allow_network=allow_network,
+                                      limit_per_ecosystem=limit_per_ecosystem)
+            if allow_network:
+                cache.put(key, [c.to_dict() for c in candidates])
+        if compact:
+            candidates = shortlist(candidates, query, limit=min(20,limit_per_ecosystem))
         taxonomy_counts = {}
         rows = []
         for c in candidates:
             cls = classify_artifact(c)
             taxonomy_counts[cls] = taxonomy_counts.get(cls, 0) + 1
-            d = c.to_dict()
+            d = summary(c) if compact else c.to_dict()
             d['executable_in_product'] = is_runtime_executable(c)
             rows.append(d)
         return {
             'query': query,
+            'cached': cached is not None,
             'total': len(rows),
             'taxonomy_counts': taxonomy_counts,
             'candidates': rows,
         }
+
+    def ecosystem_candidate_state(self, candidate_id, state, *, reason=''):
+        if self.has_active_jobs():
+            raise ValueError('Conclua os trabalhos ativos antes de alterar o registro.')
+        lab = self.discovery_lab()
+        result = lab.store.set_candidate_state(candidate_id, state, reason=reason)
+        self._refresh_ecosystem_registry()
+        return result
 
     def qualify_ecosystem_candidate(
         self,
@@ -1052,6 +1115,7 @@ class Service(MemoryService):
         env=None,
         policy=None,
         approve=True,
+        enable=True,
         actor='consultor',
         note='',
     ):
@@ -1060,12 +1124,21 @@ class Service(MemoryService):
         cand = get_builtin_candidate(candidate) if isinstance(candidate, str) else candidate
         if isinstance(cand, dict):
             cand = CandidateArtifact.model_validate(cand)
+        if cand is not None and (cand.origin_ecosystem != 'builtin' or get_builtin_candidate(cand.id) != cand):
+            lab.store.quarantine_discovered(cand, reason='Origem ou identidade nao aprovada para execucao.')
+            raise ValueError('Apenas componentes empacotados e conferidos podem ser qualificados pela interface.')
+        if impl_fn is not None or benchmark_suite is not None:
+            raise ValueError('Benchmarks personalizados sao exclusivos da ferramenta de desenvolvimento.')
+        if approve and self.has_active_jobs():
+            raise ValueError('Conclua trabalhos ativos antes de qualificar o registro.')
         if cand is None:
             raise ValueError(f'Candidato não encontrado: {candidate}')
-        qual = lab.qualify(cand, impl_fn=impl_fn, benchmark_suite=benchmark_suite, env=env, policy=policy)
+        lab.store.record_qualification_attempt(cand,'qualifying')
+        qual = lab.qualify(cand, env=env, policy=policy)
+        lab.store.record_qualification_attempt(cand,'qualified' if qual.qualified else 'rejected')
         revision = None
         if approve and qual.qualified:
-            snap = lab.store.approve_and_record(cand, qual, actor=actor, note=note or 'qualificação via Discovery Lab')
+            snap = lab.store.approve_and_record(cand, qual, actor=actor, enable=enable, note=note or 'qualificação via Discovery Lab')
             revision = snap.get('revision')
             self._refresh_ecosystem_registry()
         return {
@@ -1086,6 +1159,11 @@ class Service(MemoryService):
         policy=None,
         actor='consultor',
     ):
+        if self.has_active_jobs():
+            raise ValueError('Conclua trabalhos ativos antes de atualizar o registro.')
+        from .ecosystem_catalog import get_builtin_candidate
+        if get_builtin_candidate(new_candidate.id) != new_candidate or impl_fn is not None or benchmark_suite is not None:
+            raise ValueError('Atualizacao do runtime exige componente empacotado e qualificado.')
         lab = self.discovery_lab(policy=policy)
         res = lab.store.safe_update(
             candidate_id,
@@ -1101,10 +1179,11 @@ class Service(MemoryService):
         return res
 
     def rollback_ecosystem(self, target_revision=None, *, actor='consultor', reason='reversão solicitada pelo usuário'):
+        if self.has_active_jobs():
+            raise ValueError('Conclua trabalhos ativos antes de reverter o registro.')
         lab = self.discovery_lab()
         res = lab.store.rollback(target_revision=target_revision, actor=actor, reason=reason)
-        self.registry = builtin_registry(configured_approvals(), data_dir=self.folder)
-        self.worker.registry = self.registry
+        self._refresh_ecosystem_registry()
         return res
 
     def monitor_ecosystem(self, available_catalog=None, advisory_feed=None):

@@ -1,0 +1,26 @@
+{
+  "app_name": "Portal SGI",
+  "app_version": "2.0.0",
+  "generated_at": "2026-12-04T14:24:25.554881+00:00",
+  "sbom_file": "sbom-portal-sgi-2.0.0.cdx.json",
+  "licenses_file": "LICENCAS_TERCEIROS.txt",
+  "installer": {
+    "file": "Portal_SGI_Setup_2.0.0_Windows_x64.exe",
+    "bytes": 18,
+    "sha256": "da3577bf06340fbfa1cea4a7583b19e0492dd05666a4405af4d0138987036362"
+  },
+  "payload_file_count": 2,
+  "payload_total_bytes": 35,
+  "payload": [
+    {
+      "path": "LEIA-ME.txt",
+      "bytes": 15,
+      "sha256": "3664b830b6d6dbb780c027cd5ff385f2b0baed2a413eab941634c2b5f94f764f"
+    },
+    {
+      "path": "PortalSGI.exe",
+      "bytes": 20,
+      "sha256": "8de1ac5a025f730c2aab592d3089a3e7292b1f883181bf01f82cfa2285b4fcef"
+    }
+  ]
+}

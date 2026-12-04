@@ -1,0 +1,17 @@
+{
+  "watch_folders": [],
+  "recurring_routines": [
+    {
+      "id": "rot-862226ac",
+      "company_id": 1,
+      "scope_id": "esc-1",
+      "title": "Revisao mensal de NR-12",
+      "request_text": "Verificar laudos e treinamentos NR-12",
+      "cadence_days": 30,
+      "next_due_date": "2027-01-03",
+      "last_run_job_id": null,
+      "last_run_at": null
+    }
+  ],
+  "integrations": {}
+}

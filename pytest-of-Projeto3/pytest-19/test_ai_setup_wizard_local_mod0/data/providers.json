@@ -1,0 +1,22 @@
+[
+  {
+    "name": "ollama-alt",
+    "base_url": "http://127.0.0.1:11434/v1",
+    "model": "qwen3:4b",
+    "key_env": "SGI_LOCAL_API_KEY",
+    "local": true,
+    "api_style": "ollama",
+    "discovered": true,
+    "local_mode": "auto"
+  },
+  {
+    "name": "ollama-local",
+    "base_url": "http://127.0.0.1:11434/v1",
+    "model": "qwen3.5:4b",
+    "key_env": "SGI_LOCAL_API_KEY",
+    "local": true,
+    "api_style": "ollama",
+    "discovered": true,
+    "local_mode": "auto"
+  }
+]

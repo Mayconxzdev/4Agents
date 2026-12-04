@@ -1,0 +1,3018 @@
+{
+  "schema_version": 1,
+  "active_revision": 6,
+  "updated_at": "2026-12-04T14:29:45+00:00",
+  "revisions": [
+    {
+      "revision": 1,
+      "created_at": "2026-12-04T14:29:45+00:00",
+      "action": "approve",
+      "actor": "discovery_lab",
+      "note": "Bootstrap inicial: lgpd.regex_checksum",
+      "approved_candidates": {
+        "lgpd.regex_checksum": {
+          "candidate": {
+            "id": "lgpd.regex_checksum",
+            "name": "Anonimizador LGPD Regex + Mod-11 (v1)",
+            "capability": "anonimizacao_lgpd",
+            "version": "1.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/lgpd.regex_checksum",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "pydantic>=2.0"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.15,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 92.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.95,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "lgpd.regex_checksum",
+            "tags": [
+              "lgpd",
+              "pii",
+              "privacy",
+              "pt-br",
+              "baseline"
+            ],
+            "description": "Detecção e mascaramento determinístico de CPF/CNPJ (mod-11), e-mail, telefone, RG e CEP.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "lgpd.regex_checksum",
+            "capability": "anonimizacao_lgpd",
+            "version": "1.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "lgpd.regex_checksum",
+              "version": "1.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 81.25,
+              "latency_ms": 0.429,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 91.5,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.694,
+                  "detail": "struct=4/4, ctx=0/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.482,
+                  "detail": "struct=3/3, ctx=0/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.278,
+                  "detail": "struct=2/2, ctx=0/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.262,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "baseline_id": null,
+            "baseline_metrics": null,
+            "beats_baseline": true,
+            "delta_composite": 0.0,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "7ee157c28f0fad85456df59080c4295b2885ba59e912ccddba69675d61d4d3f4"
+          },
+          "metadata_sha256": "7ee157c28f0fad85456df59080c4295b2885ba59e912ccddba69675d61d4d3f4",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 1
+        }
+      },
+      "model_benchmarks": {}
+    },
+    {
+      "revision": 2,
+      "created_at": "2026-12-04T14:29:45+00:00",
+      "action": "approve",
+      "actor": "discovery_lab",
+      "note": "Bootstrap inicial: lgpd.contextual_nlp",
+      "approved_candidates": {
+        "lgpd.regex_checksum": {
+          "candidate": {
+            "id": "lgpd.regex_checksum",
+            "name": "Anonimizador LGPD Regex + Mod-11 (v1)",
+            "capability": "anonimizacao_lgpd",
+            "version": "1.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/lgpd.regex_checksum",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "pydantic>=2.0"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.15,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 92.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.95,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "lgpd.regex_checksum",
+            "tags": [
+              "lgpd",
+              "pii",
+              "privacy",
+              "pt-br",
+              "baseline"
+            ],
+            "description": "Detecção e mascaramento determinístico de CPF/CNPJ (mod-11), e-mail, telefone, RG e CEP.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "lgpd.regex_checksum",
+            "capability": "anonimizacao_lgpd",
+            "version": "1.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "lgpd.regex_checksum",
+              "version": "1.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 81.25,
+              "latency_ms": 0.429,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 91.5,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.694,
+                  "detail": "struct=4/4, ctx=0/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.482,
+                  "detail": "struct=3/3, ctx=0/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.278,
+                  "detail": "struct=2/2, ctx=0/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.262,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "baseline_id": null,
+            "baseline_metrics": null,
+            "beats_baseline": true,
+            "delta_composite": 0.0,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "7ee157c28f0fad85456df59080c4295b2885ba59e912ccddba69675d61d4d3f4"
+          },
+          "metadata_sha256": "7ee157c28f0fad85456df59080c4295b2885ba59e912ccddba69675d61d4d3f4",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 1
+        },
+        "lgpd.contextual_nlp": {
+          "candidate": {
+            "id": "lgpd.contextual_nlp",
+            "name": "Anonimizador LGPD Contextual PT-BR (v2)",
+            "capability": "anonimizacao_lgpd",
+            "version": "2.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/lgpd.contextual_nlp",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "pydantic>=2.0"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.45,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 95.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.99,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "lgpd.contextual_nlp",
+            "tags": [
+              "lgpd",
+              "pii",
+              "contextual",
+              "pt-br",
+              "audit"
+            ],
+            "description": "Detecção contextual PT-BR de nomes, endereços, dados sensíveis Art. 5º II e CPF/CNPJ mod-11 com relatório de auditoria.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "lgpd.contextual_nlp",
+            "capability": "anonimizacao_lgpd",
+            "version": "2.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "lgpd.contextual_nlp",
+              "version": "2.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 100.0,
+              "latency_ms": 0.667,
+              "memory_mb": 9.216,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.82,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.856,
+                  "detail": "struct=4/4, ctx=1/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.945,
+                  "detail": "struct=3/3, ctx=5/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.516,
+                  "detail": "struct=2/2, ctx=1/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.351,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "baseline_id": "lgpd.regex_checksum",
+            "baseline_metrics": {
+              "quality": 81.25,
+              "latency_ms": 0.395,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 91.5,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.609,
+                  "detail": "struct=4/4, ctx=0/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.446,
+                  "detail": "struct=3/3, ctx=0/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.24,
+                  "detail": "struct=2/2, ctx=0/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.286,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "beats_baseline": true,
+            "delta_composite": 8.32,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "dea9f14089c212573329674e16ac90fec3bd56a657d4e05f4177949130bad8b6"
+          },
+          "metadata_sha256": "dea9f14089c212573329674e16ac90fec3bd56a657d4e05f4177949130bad8b6",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 2
+        }
+      },
+      "model_benchmarks": {}
+    },
+    {
+      "revision": 3,
+      "created_at": "2026-12-04T14:29:45+00:00",
+      "action": "approve",
+      "actor": "discovery_lab",
+      "note": "Bootstrap inicial: rerank.bm25_lexical",
+      "approved_candidates": {
+        "lgpd.regex_checksum": {
+          "candidate": {
+            "id": "lgpd.regex_checksum",
+            "name": "Anonimizador LGPD Regex + Mod-11 (v1)",
+            "capability": "anonimizacao_lgpd",
+            "version": "1.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/lgpd.regex_checksum",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "pydantic>=2.0"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.15,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 92.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.95,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "lgpd.regex_checksum",
+            "tags": [
+              "lgpd",
+              "pii",
+              "privacy",
+              "pt-br",
+              "baseline"
+            ],
+            "description": "Detecção e mascaramento determinístico de CPF/CNPJ (mod-11), e-mail, telefone, RG e CEP.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "lgpd.regex_checksum",
+            "capability": "anonimizacao_lgpd",
+            "version": "1.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "lgpd.regex_checksum",
+              "version": "1.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 81.25,
+              "latency_ms": 0.429,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 91.5,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.694,
+                  "detail": "struct=4/4, ctx=0/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.482,
+                  "detail": "struct=3/3, ctx=0/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.278,
+                  "detail": "struct=2/2, ctx=0/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.262,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "baseline_id": null,
+            "baseline_metrics": null,
+            "beats_baseline": true,
+            "delta_composite": 0.0,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "7ee157c28f0fad85456df59080c4295b2885ba59e912ccddba69675d61d4d3f4"
+          },
+          "metadata_sha256": "7ee157c28f0fad85456df59080c4295b2885ba59e912ccddba69675d61d4d3f4",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 1
+        },
+        "lgpd.contextual_nlp": {
+          "candidate": {
+            "id": "lgpd.contextual_nlp",
+            "name": "Anonimizador LGPD Contextual PT-BR (v2)",
+            "capability": "anonimizacao_lgpd",
+            "version": "2.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/lgpd.contextual_nlp",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "pydantic>=2.0"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.45,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 95.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.99,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "lgpd.contextual_nlp",
+            "tags": [
+              "lgpd",
+              "pii",
+              "contextual",
+              "pt-br",
+              "audit"
+            ],
+            "description": "Detecção contextual PT-BR de nomes, endereços, dados sensíveis Art. 5º II e CPF/CNPJ mod-11 com relatório de auditoria.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "lgpd.contextual_nlp",
+            "capability": "anonimizacao_lgpd",
+            "version": "2.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "lgpd.contextual_nlp",
+              "version": "2.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 100.0,
+              "latency_ms": 0.667,
+              "memory_mb": 9.216,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.82,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.856,
+                  "detail": "struct=4/4, ctx=1/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.945,
+                  "detail": "struct=3/3, ctx=5/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.516,
+                  "detail": "struct=2/2, ctx=1/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.351,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "baseline_id": "lgpd.regex_checksum",
+            "baseline_metrics": {
+              "quality": 81.25,
+              "latency_ms": 0.395,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 91.5,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.609,
+                  "detail": "struct=4/4, ctx=0/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.446,
+                  "detail": "struct=3/3, ctx=0/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.24,
+                  "detail": "struct=2/2, ctx=0/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.286,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "beats_baseline": true,
+            "delta_composite": 8.32,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "dea9f14089c212573329674e16ac90fec3bd56a657d4e05f4177949130bad8b6"
+          },
+          "metadata_sha256": "dea9f14089c212573329674e16ac90fec3bd56a657d4e05f4177949130bad8b6",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 2
+        },
+        "rerank.bm25_lexical": {
+          "candidate": {
+            "id": "rerank.bm25_lexical",
+            "name": "Reranker Lexical BM25 PT-BR (v1)",
+            "capability": "reranking_ptbr",
+            "version": "1.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/rerank.bm25_lexical",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.15,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 90.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.94,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "rerank.bm25_lexical",
+            "tags": [
+              "search",
+              "bm25",
+              "pt-br",
+              "baseline"
+            ],
+            "description": "Reordenação lexical Okapi BM25 com normalização de acentos e stopwords PT-BR.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "rerank.bm25_lexical",
+            "capability": "reranking_ptbr",
+            "version": "1.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "rerank.bm25_lexical",
+              "version": "1.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 99.37,
+              "latency_ms": 0.574,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.66,
+              "cases_passed": 3,
+              "cases_total": 3,
+              "case_details": [
+                {
+                  "case_id": "rerank_nr12_protecao",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.621,
+                  "detail": "rank#1=d2"
+                },
+                {
+                  "case_id": "rerank_iso9001_nc",
+                  "passed": true,
+                  "score": 98.1,
+                  "latency_ms": 0.621,
+                  "detail": "rank#1=d3"
+                },
+                {
+                  "case_id": "rerank_gro_pgr",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.479,
+                  "detail": "rank#1=d2"
+                }
+              ]
+            },
+            "baseline_id": null,
+            "baseline_metrics": null,
+            "beats_baseline": true,
+            "delta_composite": 0.0,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "359653a00bbb376c21e10ffbbc2da1b4066c5e69d75ca53fcc1ebf214915f9b4"
+          },
+          "metadata_sha256": "359653a00bbb376c21e10ffbbc2da1b4066c5e69d75ca53fcc1ebf214915f9b4",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 3
+        }
+      },
+      "model_benchmarks": {}
+    },
+    {
+      "revision": 4,
+      "created_at": "2026-12-04T14:29:45+00:00",
+      "action": "approve",
+      "actor": "discovery_lab",
+      "note": "Bootstrap inicial: rerank.tfidf_phrase",
+      "approved_candidates": {
+        "lgpd.regex_checksum": {
+          "candidate": {
+            "id": "lgpd.regex_checksum",
+            "name": "Anonimizador LGPD Regex + Mod-11 (v1)",
+            "capability": "anonimizacao_lgpd",
+            "version": "1.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/lgpd.regex_checksum",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "pydantic>=2.0"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.15,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 92.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.95,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "lgpd.regex_checksum",
+            "tags": [
+              "lgpd",
+              "pii",
+              "privacy",
+              "pt-br",
+              "baseline"
+            ],
+            "description": "Detecção e mascaramento determinístico de CPF/CNPJ (mod-11), e-mail, telefone, RG e CEP.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "lgpd.regex_checksum",
+            "capability": "anonimizacao_lgpd",
+            "version": "1.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "lgpd.regex_checksum",
+              "version": "1.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 81.25,
+              "latency_ms": 0.429,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 91.5,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.694,
+                  "detail": "struct=4/4, ctx=0/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.482,
+                  "detail": "struct=3/3, ctx=0/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.278,
+                  "detail": "struct=2/2, ctx=0/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.262,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "baseline_id": null,
+            "baseline_metrics": null,
+            "beats_baseline": true,
+            "delta_composite": 0.0,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "7ee157c28f0fad85456df59080c4295b2885ba59e912ccddba69675d61d4d3f4"
+          },
+          "metadata_sha256": "7ee157c28f0fad85456df59080c4295b2885ba59e912ccddba69675d61d4d3f4",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 1
+        },
+        "lgpd.contextual_nlp": {
+          "candidate": {
+            "id": "lgpd.contextual_nlp",
+            "name": "Anonimizador LGPD Contextual PT-BR (v2)",
+            "capability": "anonimizacao_lgpd",
+            "version": "2.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/lgpd.contextual_nlp",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "pydantic>=2.0"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.45,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 95.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.99,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "lgpd.contextual_nlp",
+            "tags": [
+              "lgpd",
+              "pii",
+              "contextual",
+              "pt-br",
+              "audit"
+            ],
+            "description": "Detecção contextual PT-BR de nomes, endereços, dados sensíveis Art. 5º II e CPF/CNPJ mod-11 com relatório de auditoria.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "lgpd.contextual_nlp",
+            "capability": "anonimizacao_lgpd",
+            "version": "2.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "lgpd.contextual_nlp",
+              "version": "2.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 100.0,
+              "latency_ms": 0.667,
+              "memory_mb": 9.216,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.82,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.856,
+                  "detail": "struct=4/4, ctx=1/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.945,
+                  "detail": "struct=3/3, ctx=5/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.516,
+                  "detail": "struct=2/2, ctx=1/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.351,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "baseline_id": "lgpd.regex_checksum",
+            "baseline_metrics": {
+              "quality": 81.25,
+              "latency_ms": 0.395,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 91.5,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.609,
+                  "detail": "struct=4/4, ctx=0/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.446,
+                  "detail": "struct=3/3, ctx=0/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.24,
+                  "detail": "struct=2/2, ctx=0/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.286,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "beats_baseline": true,
+            "delta_composite": 8.32,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "dea9f14089c212573329674e16ac90fec3bd56a657d4e05f4177949130bad8b6"
+          },
+          "metadata_sha256": "dea9f14089c212573329674e16ac90fec3bd56a657d4e05f4177949130bad8b6",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 2
+        },
+        "rerank.bm25_lexical": {
+          "candidate": {
+            "id": "rerank.bm25_lexical",
+            "name": "Reranker Lexical BM25 PT-BR (v1)",
+            "capability": "reranking_ptbr",
+            "version": "1.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/rerank.bm25_lexical",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.15,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 90.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.94,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "rerank.bm25_lexical",
+            "tags": [
+              "search",
+              "bm25",
+              "pt-br",
+              "baseline"
+            ],
+            "description": "Reordenação lexical Okapi BM25 com normalização de acentos e stopwords PT-BR.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "rerank.bm25_lexical",
+            "capability": "reranking_ptbr",
+            "version": "1.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "rerank.bm25_lexical",
+              "version": "1.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 99.37,
+              "latency_ms": 0.574,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.66,
+              "cases_passed": 3,
+              "cases_total": 3,
+              "case_details": [
+                {
+                  "case_id": "rerank_nr12_protecao",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.621,
+                  "detail": "rank#1=d2"
+                },
+                {
+                  "case_id": "rerank_iso9001_nc",
+                  "passed": true,
+                  "score": 98.1,
+                  "latency_ms": 0.621,
+                  "detail": "rank#1=d3"
+                },
+                {
+                  "case_id": "rerank_gro_pgr",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.479,
+                  "detail": "rank#1=d2"
+                }
+              ]
+            },
+            "baseline_id": null,
+            "baseline_metrics": null,
+            "beats_baseline": true,
+            "delta_composite": 0.0,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "359653a00bbb376c21e10ffbbc2da1b4066c5e69d75ca53fcc1ebf214915f9b4"
+          },
+          "metadata_sha256": "359653a00bbb376c21e10ffbbc2da1b4066c5e69d75ca53fcc1ebf214915f9b4",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 3
+        },
+        "rerank.tfidf_phrase": {
+          "candidate": {
+            "id": "rerank.tfidf_phrase",
+            "name": "Reranker TF-IDF + Frases e Códigos NR/ISO (v2)",
+            "capability": "reranking_ptbr",
+            "version": "2.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/rerank.tfidf_phrase",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.35,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 94.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.98,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "rerank.tfidf_phrase",
+            "tags": [
+              "search",
+              "tfidf",
+              "phrase",
+              "pt-br",
+              "sgi"
+            ],
+            "description": "Similaridade cosseno TF-IDF sublinear com reforço de bigramas e códigos técnicos NR/ISO/ABNT.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "rerank.tfidf_phrase",
+            "capability": "reranking_ptbr",
+            "version": "2.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "rerank.tfidf_phrase",
+              "version": "2.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 99.66,
+              "latency_ms": 1.005,
+              "memory_mb": 7.168,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.7,
+              "cases_passed": 3,
+              "cases_total": 3,
+              "case_details": [
+                {
+                  "case_id": "rerank_nr12_protecao",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 1.124,
+                  "detail": "rank#1=d2"
+                },
+                {
+                  "case_id": "rerank_iso9001_nc",
+                  "passed": true,
+                  "score": 98.98,
+                  "latency_ms": 1.062,
+                  "detail": "rank#1=d3"
+                },
+                {
+                  "case_id": "rerank_gro_pgr",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.829,
+                  "detail": "rank#1=d2"
+                }
+              ]
+            },
+            "baseline_id": "rerank.bm25_lexical",
+            "baseline_metrics": {
+              "quality": 99.37,
+              "latency_ms": 0.575,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.66,
+              "cases_passed": 3,
+              "cases_total": 3,
+              "case_details": [
+                {
+                  "case_id": "rerank_nr12_protecao",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.65,
+                  "detail": "rank#1=d2"
+                },
+                {
+                  "case_id": "rerank_iso9001_nc",
+                  "passed": true,
+                  "score": 98.1,
+                  "latency_ms": 0.628,
+                  "detail": "rank#1=d3"
+                },
+                {
+                  "case_id": "rerank_gro_pgr",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.446,
+                  "detail": "rank#1=d2"
+                }
+              ]
+            },
+            "beats_baseline": true,
+            "delta_composite": 0.04,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "ffc6629c3a2f60d14e96eb5114206ee86ed105b7e262a22bea3c0c7076addf6f"
+          },
+          "metadata_sha256": "ffc6629c3a2f60d14e96eb5114206ee86ed105b7e262a22bea3c0c7076addf6f",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 4
+        }
+      },
+      "model_benchmarks": {}
+    },
+    {
+      "revision": 5,
+      "created_at": "2026-12-04T14:29:45+00:00",
+      "action": "approve",
+      "actor": "discovery_lab",
+      "note": "Bootstrap inicial: tabular.stdlib_openpyxl",
+      "approved_candidates": {
+        "lgpd.regex_checksum": {
+          "candidate": {
+            "id": "lgpd.regex_checksum",
+            "name": "Anonimizador LGPD Regex + Mod-11 (v1)",
+            "capability": "anonimizacao_lgpd",
+            "version": "1.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/lgpd.regex_checksum",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "pydantic>=2.0"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.15,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 92.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.95,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "lgpd.regex_checksum",
+            "tags": [
+              "lgpd",
+              "pii",
+              "privacy",
+              "pt-br",
+              "baseline"
+            ],
+            "description": "Detecção e mascaramento determinístico de CPF/CNPJ (mod-11), e-mail, telefone, RG e CEP.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "lgpd.regex_checksum",
+            "capability": "anonimizacao_lgpd",
+            "version": "1.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "lgpd.regex_checksum",
+              "version": "1.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 81.25,
+              "latency_ms": 0.429,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 91.5,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.694,
+                  "detail": "struct=4/4, ctx=0/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.482,
+                  "detail": "struct=3/3, ctx=0/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.278,
+                  "detail": "struct=2/2, ctx=0/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.262,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "baseline_id": null,
+            "baseline_metrics": null,
+            "beats_baseline": true,
+            "delta_composite": 0.0,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "7ee157c28f0fad85456df59080c4295b2885ba59e912ccddba69675d61d4d3f4"
+          },
+          "metadata_sha256": "7ee157c28f0fad85456df59080c4295b2885ba59e912ccddba69675d61d4d3f4",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 1
+        },
+        "lgpd.contextual_nlp": {
+          "candidate": {
+            "id": "lgpd.contextual_nlp",
+            "name": "Anonimizador LGPD Contextual PT-BR (v2)",
+            "capability": "anonimizacao_lgpd",
+            "version": "2.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/lgpd.contextual_nlp",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "pydantic>=2.0"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.45,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 95.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.99,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "lgpd.contextual_nlp",
+            "tags": [
+              "lgpd",
+              "pii",
+              "contextual",
+              "pt-br",
+              "audit"
+            ],
+            "description": "Detecção contextual PT-BR de nomes, endereços, dados sensíveis Art. 5º II e CPF/CNPJ mod-11 com relatório de auditoria.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "lgpd.contextual_nlp",
+            "capability": "anonimizacao_lgpd",
+            "version": "2.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "lgpd.contextual_nlp",
+              "version": "2.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 100.0,
+              "latency_ms": 0.667,
+              "memory_mb": 9.216,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.82,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.856,
+                  "detail": "struct=4/4, ctx=1/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.945,
+                  "detail": "struct=3/3, ctx=5/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.516,
+                  "detail": "struct=2/2, ctx=1/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.351,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "baseline_id": "lgpd.regex_checksum",
+            "baseline_metrics": {
+              "quality": 81.25,
+              "latency_ms": 0.395,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 91.5,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.609,
+                  "detail": "struct=4/4, ctx=0/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.446,
+                  "detail": "struct=3/3, ctx=0/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.24,
+                  "detail": "struct=2/2, ctx=0/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.286,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "beats_baseline": true,
+            "delta_composite": 8.32,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "dea9f14089c212573329674e16ac90fec3bd56a657d4e05f4177949130bad8b6"
+          },
+          "metadata_sha256": "dea9f14089c212573329674e16ac90fec3bd56a657d4e05f4177949130bad8b6",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 2
+        },
+        "rerank.bm25_lexical": {
+          "candidate": {
+            "id": "rerank.bm25_lexical",
+            "name": "Reranker Lexical BM25 PT-BR (v1)",
+            "capability": "reranking_ptbr",
+            "version": "1.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/rerank.bm25_lexical",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.15,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 90.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.94,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "rerank.bm25_lexical",
+            "tags": [
+              "search",
+              "bm25",
+              "pt-br",
+              "baseline"
+            ],
+            "description": "Reordenação lexical Okapi BM25 com normalização de acentos e stopwords PT-BR.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "rerank.bm25_lexical",
+            "capability": "reranking_ptbr",
+            "version": "1.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "rerank.bm25_lexical",
+              "version": "1.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 99.37,
+              "latency_ms": 0.574,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.66,
+              "cases_passed": 3,
+              "cases_total": 3,
+              "case_details": [
+                {
+                  "case_id": "rerank_nr12_protecao",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.621,
+                  "detail": "rank#1=d2"
+                },
+                {
+                  "case_id": "rerank_iso9001_nc",
+                  "passed": true,
+                  "score": 98.1,
+                  "latency_ms": 0.621,
+                  "detail": "rank#1=d3"
+                },
+                {
+                  "case_id": "rerank_gro_pgr",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.479,
+                  "detail": "rank#1=d2"
+                }
+              ]
+            },
+            "baseline_id": null,
+            "baseline_metrics": null,
+            "beats_baseline": true,
+            "delta_composite": 0.0,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "359653a00bbb376c21e10ffbbc2da1b4066c5e69d75ca53fcc1ebf214915f9b4"
+          },
+          "metadata_sha256": "359653a00bbb376c21e10ffbbc2da1b4066c5e69d75ca53fcc1ebf214915f9b4",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 3
+        },
+        "rerank.tfidf_phrase": {
+          "candidate": {
+            "id": "rerank.tfidf_phrase",
+            "name": "Reranker TF-IDF + Frases e Códigos NR/ISO (v2)",
+            "capability": "reranking_ptbr",
+            "version": "2.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/rerank.tfidf_phrase",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.35,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 94.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.98,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "rerank.tfidf_phrase",
+            "tags": [
+              "search",
+              "tfidf",
+              "phrase",
+              "pt-br",
+              "sgi"
+            ],
+            "description": "Similaridade cosseno TF-IDF sublinear com reforço de bigramas e códigos técnicos NR/ISO/ABNT.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "rerank.tfidf_phrase",
+            "capability": "reranking_ptbr",
+            "version": "2.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "rerank.tfidf_phrase",
+              "version": "2.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 99.66,
+              "latency_ms": 1.005,
+              "memory_mb": 7.168,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.7,
+              "cases_passed": 3,
+              "cases_total": 3,
+              "case_details": [
+                {
+                  "case_id": "rerank_nr12_protecao",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 1.124,
+                  "detail": "rank#1=d2"
+                },
+                {
+                  "case_id": "rerank_iso9001_nc",
+                  "passed": true,
+                  "score": 98.98,
+                  "latency_ms": 1.062,
+                  "detail": "rank#1=d3"
+                },
+                {
+                  "case_id": "rerank_gro_pgr",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.829,
+                  "detail": "rank#1=d2"
+                }
+              ]
+            },
+            "baseline_id": "rerank.bm25_lexical",
+            "baseline_metrics": {
+              "quality": 99.37,
+              "latency_ms": 0.575,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.66,
+              "cases_passed": 3,
+              "cases_total": 3,
+              "case_details": [
+                {
+                  "case_id": "rerank_nr12_protecao",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.65,
+                  "detail": "rank#1=d2"
+                },
+                {
+                  "case_id": "rerank_iso9001_nc",
+                  "passed": true,
+                  "score": 98.1,
+                  "latency_ms": 0.628,
+                  "detail": "rank#1=d3"
+                },
+                {
+                  "case_id": "rerank_gro_pgr",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.446,
+                  "detail": "rank#1=d2"
+                }
+              ]
+            },
+            "beats_baseline": true,
+            "delta_composite": 0.04,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "ffc6629c3a2f60d14e96eb5114206ee86ed105b7e262a22bea3c0c7076addf6f"
+          },
+          "metadata_sha256": "ffc6629c3a2f60d14e96eb5114206ee86ed105b7e262a22bea3c0c7076addf6f",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 4
+        },
+        "tabular.stdlib_openpyxl": {
+          "candidate": {
+            "id": "tabular.stdlib_openpyxl",
+            "name": "Extrator Tabular Stdlib + OpenPyXL (v1)",
+            "capability": "extracao_tabular",
+            "version": "1.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/tabular.stdlib_openpyxl",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "openpyxl>=3.1"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.25,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 92.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.95,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "tabular.stdlib_openpyxl",
+            "tags": [
+              "tabular",
+              "csv",
+              "xlsx",
+              "baseline"
+            ],
+            "description": "Extração e resumo estatístico de CSV/XLSX com parsing numérico brasileiro.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "tabular.stdlib_openpyxl",
+            "capability": "extracao_tabular",
+            "version": "1.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "tabular.stdlib_openpyxl",
+              "version": "1.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 94.0,
+              "latency_ms": 0.401,
+              "memory_mb": 5.12,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 97.2,
+              "cases_passed": 2,
+              "cases_total": 2,
+              "case_details": [
+                {
+                  "case_id": "tab_indicadores_sgi",
+                  "passed": true,
+                  "score": 94.0,
+                  "latency_ms": 0.514,
+                  "detail": "rows=3, numeric=3/3"
+                },
+                {
+                  "case_id": "tab_inspecao_sst",
+                  "passed": true,
+                  "score": 94.0,
+                  "latency_ms": 0.288,
+                  "detail": "rows=2, numeric=2/2"
+                }
+              ]
+            },
+            "baseline_id": null,
+            "baseline_metrics": null,
+            "beats_baseline": true,
+            "delta_composite": 0.0,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "bd143efb4cf0b1c3b29aa4306607be26c52dc0e4d35b034d6cba81b1245ce043"
+          },
+          "metadata_sha256": "bd143efb4cf0b1c3b29aa4306607be26c52dc0e4d35b034d6cba81b1245ce043",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 5
+        }
+      },
+      "model_benchmarks": {}
+    },
+    {
+      "revision": 6,
+      "created_at": "2026-12-04T14:29:45+00:00",
+      "action": "approve",
+      "actor": "discovery_lab",
+      "note": "Bootstrap inicial: tabular.streaming_typed",
+      "approved_candidates": {
+        "lgpd.regex_checksum": {
+          "candidate": {
+            "id": "lgpd.regex_checksum",
+            "name": "Anonimizador LGPD Regex + Mod-11 (v1)",
+            "capability": "anonimizacao_lgpd",
+            "version": "1.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/lgpd.regex_checksum",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "pydantic>=2.0"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.15,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 92.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.95,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "lgpd.regex_checksum",
+            "tags": [
+              "lgpd",
+              "pii",
+              "privacy",
+              "pt-br",
+              "baseline"
+            ],
+            "description": "Detecção e mascaramento determinístico de CPF/CNPJ (mod-11), e-mail, telefone, RG e CEP.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "lgpd.regex_checksum",
+            "capability": "anonimizacao_lgpd",
+            "version": "1.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "lgpd.regex_checksum",
+              "version": "1.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 81.25,
+              "latency_ms": 0.429,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 91.5,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.694,
+                  "detail": "struct=4/4, ctx=0/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.482,
+                  "detail": "struct=3/3, ctx=0/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.278,
+                  "detail": "struct=2/2, ctx=0/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.262,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "baseline_id": null,
+            "baseline_metrics": null,
+            "beats_baseline": true,
+            "delta_composite": 0.0,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "7ee157c28f0fad85456df59080c4295b2885ba59e912ccddba69675d61d4d3f4"
+          },
+          "metadata_sha256": "7ee157c28f0fad85456df59080c4295b2885ba59e912ccddba69675d61d4d3f4",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 1
+        },
+        "lgpd.contextual_nlp": {
+          "candidate": {
+            "id": "lgpd.contextual_nlp",
+            "name": "Anonimizador LGPD Contextual PT-BR (v2)",
+            "capability": "anonimizacao_lgpd",
+            "version": "2.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/lgpd.contextual_nlp",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "pydantic>=2.0"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.45,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 95.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.99,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "lgpd.contextual_nlp",
+            "tags": [
+              "lgpd",
+              "pii",
+              "contextual",
+              "pt-br",
+              "audit"
+            ],
+            "description": "Detecção contextual PT-BR de nomes, endereços, dados sensíveis Art. 5º II e CPF/CNPJ mod-11 com relatório de auditoria.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "lgpd.contextual_nlp",
+            "capability": "anonimizacao_lgpd",
+            "version": "2.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "lgpd.contextual_nlp",
+              "version": "2.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 100.0,
+              "latency_ms": 0.667,
+              "memory_mb": 9.216,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.82,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.856,
+                  "detail": "struct=4/4, ctx=1/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.945,
+                  "detail": "struct=3/3, ctx=5/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.516,
+                  "detail": "struct=2/2, ctx=1/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.351,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "baseline_id": "lgpd.regex_checksum",
+            "baseline_metrics": {
+              "quality": 81.25,
+              "latency_ms": 0.395,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 91.5,
+              "cases_passed": 4,
+              "cases_total": 4,
+              "case_details": [
+                {
+                  "case_id": "lgpd_auditoria_iso",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.609,
+                  "detail": "struct=4/4, ctx=0/1, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_incidente_sst_nr12",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.446,
+                  "detail": "struct=3/3, ctx=0/5, preserve=2/2"
+                },
+                {
+                  "case_id": "lgpd_ata_cipa_nr35",
+                  "passed": true,
+                  "score": 75.0,
+                  "latency_ms": 0.24,
+                  "detail": "struct=2/2, ctx=0/1, preserve=3/3"
+                },
+                {
+                  "case_id": "lgpd_limpo_sem_pii",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.286,
+                  "detail": "struct=0/0, ctx=0/0, preserve=5/5"
+                }
+              ]
+            },
+            "beats_baseline": true,
+            "delta_composite": 8.32,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "dea9f14089c212573329674e16ac90fec3bd56a657d4e05f4177949130bad8b6"
+          },
+          "metadata_sha256": "dea9f14089c212573329674e16ac90fec3bd56a657d4e05f4177949130bad8b6",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 2
+        },
+        "rerank.bm25_lexical": {
+          "candidate": {
+            "id": "rerank.bm25_lexical",
+            "name": "Reranker Lexical BM25 PT-BR (v1)",
+            "capability": "reranking_ptbr",
+            "version": "1.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/rerank.bm25_lexical",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.15,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 90.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.94,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "rerank.bm25_lexical",
+            "tags": [
+              "search",
+              "bm25",
+              "pt-br",
+              "baseline"
+            ],
+            "description": "Reordenação lexical Okapi BM25 com normalização de acentos e stopwords PT-BR.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "rerank.bm25_lexical",
+            "capability": "reranking_ptbr",
+            "version": "1.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "rerank.bm25_lexical",
+              "version": "1.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 99.37,
+              "latency_ms": 0.574,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.66,
+              "cases_passed": 3,
+              "cases_total": 3,
+              "case_details": [
+                {
+                  "case_id": "rerank_nr12_protecao",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.621,
+                  "detail": "rank#1=d2"
+                },
+                {
+                  "case_id": "rerank_iso9001_nc",
+                  "passed": true,
+                  "score": 98.1,
+                  "latency_ms": 0.621,
+                  "detail": "rank#1=d3"
+                },
+                {
+                  "case_id": "rerank_gro_pgr",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.479,
+                  "detail": "rank#1=d2"
+                }
+              ]
+            },
+            "baseline_id": null,
+            "baseline_metrics": null,
+            "beats_baseline": true,
+            "delta_composite": 0.0,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "359653a00bbb376c21e10ffbbc2da1b4066c5e69d75ca53fcc1ebf214915f9b4"
+          },
+          "metadata_sha256": "359653a00bbb376c21e10ffbbc2da1b4066c5e69d75ca53fcc1ebf214915f9b4",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 3
+        },
+        "rerank.tfidf_phrase": {
+          "candidate": {
+            "id": "rerank.tfidf_phrase",
+            "name": "Reranker TF-IDF + Frases e Códigos NR/ISO (v2)",
+            "capability": "reranking_ptbr",
+            "version": "2.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/rerank.tfidf_phrase",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.35,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 94.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.98,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "rerank.tfidf_phrase",
+            "tags": [
+              "search",
+              "tfidf",
+              "phrase",
+              "pt-br",
+              "sgi"
+            ],
+            "description": "Similaridade cosseno TF-IDF sublinear com reforço de bigramas e códigos técnicos NR/ISO/ABNT.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "rerank.tfidf_phrase",
+            "capability": "reranking_ptbr",
+            "version": "2.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "rerank.tfidf_phrase",
+              "version": "2.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 99.66,
+              "latency_ms": 1.005,
+              "memory_mb": 7.168,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.7,
+              "cases_passed": 3,
+              "cases_total": 3,
+              "case_details": [
+                {
+                  "case_id": "rerank_nr12_protecao",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 1.124,
+                  "detail": "rank#1=d2"
+                },
+                {
+                  "case_id": "rerank_iso9001_nc",
+                  "passed": true,
+                  "score": 98.98,
+                  "latency_ms": 1.062,
+                  "detail": "rank#1=d3"
+                },
+                {
+                  "case_id": "rerank_gro_pgr",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.829,
+                  "detail": "rank#1=d2"
+                }
+              ]
+            },
+            "baseline_id": "rerank.bm25_lexical",
+            "baseline_metrics": {
+              "quality": 99.37,
+              "latency_ms": 0.575,
+              "memory_mb": 3.072,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.66,
+              "cases_passed": 3,
+              "cases_total": 3,
+              "case_details": [
+                {
+                  "case_id": "rerank_nr12_protecao",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.65,
+                  "detail": "rank#1=d2"
+                },
+                {
+                  "case_id": "rerank_iso9001_nc",
+                  "passed": true,
+                  "score": 98.1,
+                  "latency_ms": 0.628,
+                  "detail": "rank#1=d3"
+                },
+                {
+                  "case_id": "rerank_gro_pgr",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.446,
+                  "detail": "rank#1=d2"
+                }
+              ]
+            },
+            "beats_baseline": true,
+            "delta_composite": 0.04,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "ffc6629c3a2f60d14e96eb5114206ee86ed105b7e262a22bea3c0c7076addf6f"
+          },
+          "metadata_sha256": "ffc6629c3a2f60d14e96eb5114206ee86ed105b7e262a22bea3c0c7076addf6f",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 4
+        },
+        "tabular.stdlib_openpyxl": {
+          "candidate": {
+            "id": "tabular.stdlib_openpyxl",
+            "name": "Extrator Tabular Stdlib + OpenPyXL (v1)",
+            "capability": "extracao_tabular",
+            "version": "1.0.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/tabular.stdlib_openpyxl",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "openpyxl>=3.1"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.25,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 92.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.95,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "tabular.stdlib_openpyxl",
+            "tags": [
+              "tabular",
+              "csv",
+              "xlsx",
+              "baseline"
+            ],
+            "description": "Extração e resumo estatístico de CSV/XLSX com parsing numérico brasileiro.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "tabular.stdlib_openpyxl",
+            "capability": "extracao_tabular",
+            "version": "1.0.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "tabular.stdlib_openpyxl",
+              "version": "1.0.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 94.0,
+              "latency_ms": 0.401,
+              "memory_mb": 5.12,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 97.2,
+              "cases_passed": 2,
+              "cases_total": 2,
+              "case_details": [
+                {
+                  "case_id": "tab_indicadores_sgi",
+                  "passed": true,
+                  "score": 94.0,
+                  "latency_ms": 0.514,
+                  "detail": "rows=3, numeric=3/3"
+                },
+                {
+                  "case_id": "tab_inspecao_sst",
+                  "passed": true,
+                  "score": 94.0,
+                  "latency_ms": 0.288,
+                  "detail": "rows=2, numeric=2/2"
+                }
+              ]
+            },
+            "baseline_id": null,
+            "baseline_metrics": null,
+            "beats_baseline": true,
+            "delta_composite": 0.0,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "bd143efb4cf0b1c3b29aa4306607be26c52dc0e4d35b034d6cba81b1245ce043"
+          },
+          "metadata_sha256": "bd143efb4cf0b1c3b29aa4306607be26c52dc0e4d35b034d6cba81b1245ce043",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 5
+        },
+        "tabular.streaming_typed": {
+          "candidate": {
+            "id": "tabular.streaming_typed",
+            "name": "Extrator Tabular Tipado com Perfilamento (v1.2)",
+            "capability": "extracao_tabular",
+            "version": "1.2.0",
+            "origin_ecosystem": "builtin",
+            "source_url": "builtin://sgi/ecosystem_catalog/tabular.streaming_typed",
+            "license_spdx": "MIT",
+            "artifact_class": "executable_capability",
+            "dependencies": [
+              "openpyxl>=3.1"
+            ],
+            "min_python": ">=3.11",
+            "supported_os": [
+              "win32",
+              "linux",
+              "darwin"
+            ],
+            "ram_gib": 0.4,
+            "vram_gib": 0.0,
+            "offline_capable": true,
+            "privacy_scope": "local",
+            "cost_tier": "free",
+            "cost_estimate": 0.0,
+            "maintenance_score": 93.0,
+            "known_vulnerabilities": [],
+            "pt_br_support": 0.96,
+            "param_billions": 0.0,
+            "runtime_format": "python_callable",
+            "implementation_ref": "tabular.streaming_typed",
+            "tags": [
+              "tabular",
+              "profiling",
+              "csv",
+              "xlsx"
+            ],
+            "description": "Extrator tabular com inferência de tipos, taxa de nulos e desvio-padrão.",
+            "requires_gpu": false,
+            "schema_version": 1,
+            "source_sha256": null,
+            "provenance": "unverified"
+          },
+          "qualification": {
+            "candidate_id": "tabular.streaming_typed",
+            "capability": "extracao_tabular",
+            "version": "1.2.0",
+            "qualified": true,
+            "sandbox_isolated": false,
+            "compatibility": {
+              "candidate_id": "tabular.streaming_typed",
+              "version": "1.2.0",
+              "artifact_class": "executable_capability",
+              "compatible": true,
+              "executable_allowed": true,
+              "reasons": [],
+              "reason_codes": [],
+              "warnings": [],
+              "checks": {
+                "artifact_class": true,
+                "origin": true,
+                "license": true,
+                "os": true,
+                "python": true,
+                "dependencies": true,
+                "hardware": true,
+                "privacy": true,
+                "cost": true,
+                "vulnerabilities": true,
+                "maintenance": true
+              }
+            },
+            "metrics": {
+              "quality": 100.0,
+              "latency_ms": 0.457,
+              "memory_mb": 8.192,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 99.84,
+              "cases_passed": 2,
+              "cases_total": 2,
+              "case_details": [
+                {
+                  "case_id": "tab_indicadores_sgi",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.562,
+                  "detail": "rows=3, numeric=3/3"
+                },
+                {
+                  "case_id": "tab_inspecao_sst",
+                  "passed": true,
+                  "score": 100.0,
+                  "latency_ms": 0.352,
+                  "detail": "rows=2, numeric=2/2"
+                }
+              ]
+            },
+            "baseline_id": "tabular.stdlib_openpyxl",
+            "baseline_metrics": {
+              "quality": 94.0,
+              "latency_ms": 0.373,
+              "memory_mb": 5.12,
+              "privacy_score": 100.0,
+              "cost_score": 100.0,
+              "reliability_score": 100.0,
+              "composite_score": 97.2,
+              "cases_passed": 2,
+              "cases_total": 2,
+              "case_details": [
+                {
+                  "case_id": "tab_indicadores_sgi",
+                  "passed": true,
+                  "score": 94.0,
+                  "latency_ms": 0.458,
+                  "detail": "rows=3, numeric=3/3"
+                },
+                {
+                  "case_id": "tab_inspecao_sst",
+                  "passed": true,
+                  "score": 94.0,
+                  "latency_ms": 0.288,
+                  "detail": "rows=2, numeric=2/2"
+                }
+              ]
+            },
+            "beats_baseline": true,
+            "delta_composite": 2.64,
+            "reasons": [],
+            "evaluated_at": "2026-12-04T14:29:45+00:00",
+            "candidate_sha256": "a786bd2f997b2b9888650209f4304a85471156bc88a0dfe665dccdbbbcc2bc30"
+          },
+          "metadata_sha256": "a786bd2f997b2b9888650209f4304a85471156bc88a0dfe665dccdbbbcc2bc30",
+          "status": "enabled",
+          "activation_required": false,
+          "approved_at": "2026-12-04T14:29:45+00:00",
+          "revision_introduced": 6
+        }
+      },
+      "model_benchmarks": {}
+    }
+  ],
+  "audit_log": [
+    {
+      "timestamp": "2026-12-04T14:29:45+00:00",
+      "action": "approve",
+      "revision": 1,
+      "candidate_id": "lgpd.regex_checksum",
+      "outcome": "approved",
+      "details": "Versão 1.0.0 promovida (score=91.5)."
+    },
+    {
+      "timestamp": "2026-12-04T14:29:45+00:00",
+      "action": "approve",
+      "revision": 2,
+      "candidate_id": "lgpd.contextual_nlp",
+      "outcome": "approved",
+      "details": "Versão 2.0.0 promovida (score=99.82)."
+    },
+    {
+      "timestamp": "2026-12-04T14:29:45+00:00",
+      "action": "approve",
+      "revision": 3,
+      "candidate_id": "rerank.bm25_lexical",
+      "outcome": "approved",
+      "details": "Versão 1.0.0 promovida (score=99.66)."
+    },
+    {
+      "timestamp": "2026-12-04T14:29:45+00:00",
+      "action": "approve",
+      "revision": 4,
+      "candidate_id": "rerank.tfidf_phrase",
+      "outcome": "approved",
+      "details": "Versão 2.0.0 promovida (score=99.7)."
+    },
+    {
+      "timestamp": "2026-12-04T14:29:45+00:00",
+      "action": "approve",
+      "revision": 5,
+      "candidate_id": "tabular.stdlib_openpyxl",
+      "outcome": "approved",
+      "details": "Versão 1.0.0 promovida (score=97.2)."
+    },
+    {
+      "timestamp": "2026-12-04T14:29:45+00:00",
+      "action": "approve",
+      "revision": 6,
+      "candidate_id": "tabular.streaming_typed",
+      "outcome": "approved",
+      "details": "Versão 1.2.0 promovida (score=99.84)."
+    }
+  ]
+}

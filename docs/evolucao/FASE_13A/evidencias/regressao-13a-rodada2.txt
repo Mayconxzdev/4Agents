@@ -1,0 +1,11 @@
+# comando: .venv\Scripts\python.exe -m pytest -q -o faulthandler_timeout=90
+# data: 2026-12-03 (workspace SERVIDOR, HEAD c8fbf67, sem commit)
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_phase4_ux.py::test_drag_and_drop_attachments_accepts_supported_and_rejects_invalid
+  C:\Users\Projeto3\Desktop\Gui\tests\test_phase4_ux.py:226: DeprecationWarning: Function: 'QDragEnterEvent.QDragEnterEvent(const QPoint &pos, QFlags<Qt.DropAction> actions, const QMimeData *data, QFlags<Qt.MouseButton> buttons, QFlags<Qt.KeyboardModifier> modifiers)' is marked as deprecated, please check the documentation for more information.
+    enter_evt = QDragEnterEvent(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+356 passed, 1 skipped, 2 warnings in 282.50s (0:04:42)
+EXIT=0

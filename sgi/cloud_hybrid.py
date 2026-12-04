@@ -9,6 +9,7 @@ guided free-tier onboarding, and comparative multi-agent benchmarking.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from decimal import Decimal
 from hashlib import sha256
 import json
 import os
@@ -24,6 +25,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from .provider_settings import OCR_FREE_VAULT_NAME, get_secret, load as load_providers, store_secret
+from .cloud_price_policy import advertised_chat_is_free, explicit_zero
 from .cloud_gate import OPENROUTER, OCR_SPACE, OCR_LIMITS, OPENROUTER_LIMITS, CloudMeter, chat_eligible, official_origin, openrouter_free_sku
 
 BillingTier = Literal['franquia_recorrente', 'creditos_temporarios', 'pago']
@@ -130,6 +132,8 @@ class CloudModelRecord(BaseModel):
     cost_in_per_1m: float | None = Field(default=None, ge=0.0)
     cost_out_per_1m: float | None = Field(default=None, ge=0.0)
     recommended_tasks: list[str] = Field(default_factory=list)
+    explicit_free_image: bool = False
+    vision_zdr_tags: list[str] = Field(default_factory=list)
 
 
 class CloudProviderRecord(BaseModel):
@@ -426,13 +430,9 @@ def _openrouter_models(rows):
             continue
         model = row.get('id')
         pricing = row.get('pricing')
-        if not openrouter_free_sku(model) or not isinstance(pricing, dict):
+        if not openrouter_free_sku(model) or not advertised_chat_is_free(pricing):
             continue
         try:
-            if float(pricing['prompt']) != 0 or float(pricing['completion']) != 0:
-                continue
-            if any(float(price) != 0 for price in pricing.values()):
-                continue
             context_length = max(0, int(row.get('context_length') or 0))
         except (KeyError, TypeError, ValueError, OverflowError):
             continue
@@ -452,6 +452,7 @@ def _openrouter_models(rows):
             modalities=modalities, context_length=context_length, pt_br_score=0.0,
             supports_tools='tools' in parameters, supported_parameters=parameters,
             cost_in_per_1m=0, cost_out_per_1m=0,
+            explicit_free_image=explicit_zero(pricing.get('image')),
         ))
     return models[:100]
 
@@ -505,7 +506,26 @@ def refresh_cloud_catalog(
         with client_factory(timeout=timeout, follow_redirects=False, trust_env=False) as client:
             response = client.get(OPENROUTER_MODELS_URL)
             response.raise_for_status()
-            models = _openrouter_models(response.json()['data'])
+            models = _openrouter_models(response.json(parse_float=Decimal)['data'])
+            candidates = {m.id: m for m in models if 'vision' in m.modalities and m.explicit_free_image and m.id != 'openrouter/free'}
+            if candidates:
+                try:
+                    zdr_response = client.get(OPENROUTER + '/endpoints/zdr')
+                    zdr_response.raise_for_status()
+                    for row in zdr_response.json(parse_float=Decimal)['data']:
+                        if not isinstance(row, dict):
+                            continue
+                        model = candidates.get(row.get('model_id'))
+                        tag = row.get('tag')
+                        prices = row.get('pricing')
+                        if (model and isinstance(tag, str) and re.fullmatch(r'[a-zA-Z0-9_.:/-]{1,100}', tag)
+                                and row.get('safety_retention') is False and advertised_chat_is_free(prices)
+                                and explicit_zero(prices.get('image'))):
+                            if tag not in model.vision_zdr_tags:
+                                model.vision_zdr_tags.append(tag)
+                except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+                    for model in candidates.values():
+                        model.vision_zdr_tags.clear()
         by_id['openrouter'] = by_id['openrouter'].model_copy(update={
             'models': models, 'source_feed': 'openrouter_official',
             'updated_at': _utc_now().isoformat(timespec='seconds'),
@@ -547,7 +567,29 @@ def refresh_cloud_catalog(
     return snapshot
 
 
-def expand_free_routes(providers, folder, task_kind='drafting'):
+def vision_route_tags(folder, model):
+    """Only explicit zero-price vision and retention-safe endpoint evidence, with TTL."""
+    if folder is None or model == 'openrouter/free':
+        return []
+    rec = next((p for p in load_cloud_catalog(folder).providers if p.id == 'openrouter'
+                and p.source_feed == 'openrouter_official'), None)
+    if rec is None:
+        return []
+    try:
+        age = (_utc_now() - datetime.fromisoformat(rec.updated_at)).total_seconds()
+        if not 0 <= age <= _CATALOG_TTL_SECONDS:
+            return []
+    except (ValueError, TypeError):
+        return []
+    return next((list(m.vision_zdr_tags) for m in rec.models if m.id == model and 'vision' in m.modalities
+                 and m.explicit_free_image and m.cost_in_per_1m == m.cost_out_per_1m == 0), [])
+
+
+def vision_route_qualified(folder, model):
+    return bool(vision_route_tags(folder, model))
+
+
+def expand_free_routes(providers, folder, task_kind='drafting', *, modality='text'):
     """Expand the authorized gateway into current compatible SKUs and a free-router fallback."""
     snapshot = load_cloud_catalog(folder)
     rec = next((p for p in snapshot.providers if p.id == 'openrouter'
@@ -559,7 +601,8 @@ def expand_free_routes(providers, folder, task_kind='drafting'):
         if not (rec and chat_eligible(provider) and provider['model'] == 'openrouter/free'):
             continue
         models = sorted((model for model in rec.models if model.id != 'openrouter/free'
-                         and openrouter_free_sku(model.id) and model.cost_in_per_1m == model.cost_out_per_1m == 0),
+                         and openrouter_free_sku(model.id) and model.cost_in_per_1m == model.cost_out_per_1m == 0
+                         and (modality != 'vision' or vision_route_qualified(folder, model.id))),
                         key=lambda model: (
                             -quality.get((provider['name'], model.id), 0.0),
                             'response_format' not in model.supported_parameters,
@@ -904,7 +947,7 @@ def select_hybrid_providers(
             }))
             continue
 
-        if not chat_eligible(p, modality):
+        if not chat_eligible(p, modality, folder=folder):
             scored_rows.append(((99, 0, 0.0, 0.0, pname), p, {
                 'provider': pname, 'model': model, 'local': False, 'eligible': False,
                 'reason': 'rota sem garantia oficial de custo zero para esta capacidade',
@@ -1026,6 +1069,67 @@ def guided_free_cloud_catalog(folder: Path | str | None = None) -> list[dict[str
         })
     cards.sort(key=lambda c: (not c['runtime_supported'], c['billing_tier'] != 'franquia_recorrente', c['billing_tier'] == 'pago', not c['has_credential'], c['name']))
     return cards
+
+
+def modality_status(folder: Path | str | None = None) -> dict[str, Any]:
+    """Compose the modality contracts with what this installation actually observed.
+
+    States are derived, never assumed: ``announced`` comes from the guided
+    catalogue, ``configured`` requires a usable credential, ``eligible``
+    requires the zero-cost policy to qualify the route, ``tested`` requires a
+    live synthetic probe receipt, and a configured route that fails
+    qualification is reported ``unavailable`` with a reason.
+    """
+    from .cloud_ocr import configured as ocr_configured
+    from .cloud_probe import read_synthetic_probes
+    from .consultation import configured_providers
+    from .modality_contracts import modality_availability, modality_matrix
+
+    cards = guided_free_cloud_catalog(folder)
+    announced = {m for card in cards for m in card.get('modalities') or ()}
+    configured: set[str] = set()
+    for card in cards:
+        env_present = any(os.environ.get(name, '').strip()
+                          for name in ENV_VAR_BY_PROVIDER.get(card['id'], ()))
+        if card.get('has_credential') or env_present:
+            configured.update(card.get('modalities') or ())
+    if 'text' in announced:
+        announced.add('json')
+    if 'text' in configured:
+        configured.add('json')
+
+    eligible: set[str] = set()
+    for provider in configured_providers(folder):
+        if provider.get('local') or not get_secret(folder, provider['key_env'], False):
+            continue
+        if chat_eligible(provider, 'text') and chat_eligible(provider, 'json'):
+            eligible.update(('text', 'json'))
+            break
+
+    snapshot = load_cloud_catalog(folder)
+    vision_models = [model.id for provider in snapshot.providers if provider.id == 'openrouter'
+                     for model in provider.models
+                     if 'vision' in model.modalities and model.explicit_free_image
+                     and model.cost_in_per_1m == model.cost_out_per_1m == 0]
+    if any(vision_route_qualified(folder, model) for model in vision_models):
+        eligible.add('vision')
+
+    if ocr_configured(folder):
+        configured.add('ocr')
+        eligible.add('ocr')  # OCR.space free endpoint is the only supported path.
+
+    tested = set(read_synthetic_probes(folder))
+
+    reasons = {modality: 'Rota configurada sem qualificação de custo zero vigente.'
+               for modality in configured - eligible}
+    unavailable = set(reasons)
+    return {
+        'matrix': modality_matrix(),
+        'availability': modality_availability(
+            announced=announced, configured=configured, eligible=eligible,
+            tested=tested, unavailable=unavailable, reasons=reasons,
+        ),
+    }
 
 
 def configure_free_cloud_bundle(

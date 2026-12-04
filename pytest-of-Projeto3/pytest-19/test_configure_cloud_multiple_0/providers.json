@@ -1,0 +1,26 @@
+[
+  {
+    "name": "gemini",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "model": "gemini-2.5-flash",
+    "key_env": "vault:gemini",
+    "local": false,
+    "api_style": "compatible"
+  },
+  {
+    "name": "groq",
+    "base_url": "https://api.groq.com/openai/v1",
+    "model": "llama-3.3-70b-versatile",
+    "key_env": "vault:groq",
+    "local": false,
+    "api_style": "compatible"
+  },
+  {
+    "name": "openrouter-pro",
+    "base_url": "https://openrouter.ai/api/v1",
+    "model": "openai/gpt-4o-mini",
+    "key_env": "vault:openrouter-pro",
+    "local": false,
+    "api_style": "compatible"
+  }
+]

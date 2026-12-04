@@ -1,0 +1,9 @@
+{
+  "openrouter::openrouter/free": {
+    "consecutive_failures": 1,
+    "failure_count": 1,
+    "last_error": "HTTP 429 recebido do provedor",
+    "state": "open",
+    "opened_until": 1796394035.1954904
+  }
+}

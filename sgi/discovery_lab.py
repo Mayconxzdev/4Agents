@@ -17,6 +17,9 @@ import subprocess
 import sys
 import tempfile
 from threading import RLock
+
+_REGISTRY_LOCKS = {}
+_REGISTRY_LOCK_GUARD = RLock()
 import time
 import tracemalloc
 from typing import Any, Callable, Literal
@@ -28,6 +31,7 @@ from packaging.version import InvalidVersion, Version
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .adaptive_ai import hardware_profile, model_inventory
+from .ecosystem_metadata import digest
 from .capabilities import CapabilityRegistry, CapabilitySpec
 from .ecosystem_catalog import (
     BUILTIN_CANDIDATES,
@@ -212,6 +216,7 @@ class QualificationResult(BaseModel):
     delta_composite: float = 0.0
     reasons: list[str] = Field(default_factory=list)
     evaluated_at: str = Field(default_factory=_utc_now)
+    candidate_sha256: str | None = None
 
 
 class ModelBenchmarkTask(BaseModel):
@@ -606,6 +611,11 @@ def verify_candidate_compatibility(
 
 def default_benchmark_suite(capability: str) -> list[BenchmarkCase]:
     """Return realistic PT-BR Portal SGI benchmark cases for known capabilities."""
+    if capability == 'integridade_documental':
+        return [BenchmarkCase(case_id='hash_'+state, capability=capability,
+            description='Verificacao de revisao documental '+state,
+            input_payload={'documents':[{'id':1,'expected_sha256':'a'*64,'actual_sha256':actual}]},
+            expected={'state':state}) for state,actual in [('match','a'*64),('mismatch','b'*64),('missing',None)]]
     if capability == 'anonimizacao_lgpd':
         return [
             BenchmarkCase(
@@ -778,6 +788,11 @@ def _score_case(case: BenchmarkCase, output: dict[str, Any]) -> tuple[float, boo
         return 0.0, False, 'Saída inválida (esperado dict).'
 
     exp = case.expected
+    if case.capability == 'integridade_documental':
+        rows = output.get('rows') or []
+        passed = (len(rows)==1 and rows[0].get('state')==exp['state']
+                  and output.get('all_match') is (exp['state']=='match') and output.get('review_required') is True)
+        return (100.0 if passed else 0.0), passed, 'manifest state'
     if case.capability == 'anonimizacao_lgpd':
         text = str(output.get('anonymized_text') or '')
         must_redact = list(exp.get('must_redact') or ())
@@ -975,20 +990,24 @@ def qualify_candidate(
             capability=candidate.capability,
             version=candidate.version,
             qualified=False,
-            sandbox_isolated=True,
+            sandbox_isolated=False,
             compatibility=compat,
             beats_baseline=False,
             reasons=list(compat.reasons),
         )
 
     resolved_fn = impl_fn or get_builtin_implementation(candidate.implementation_ref or candidate.id)
+    # A temporary directory is not an OS sandbox. Only bundled functions or explicit
+    # developer-injected test callables reach the in-process benchmark. External metadata is inert.
+    if impl_fn is None and candidate.origin_ecosystem != 'builtin' and resolved_fn is None:
+        resolved_fn = None
     if resolved_fn is None:
         return QualificationResult(
             candidate_id=candidate.id,
             capability=candidate.capability,
             version=candidate.version,
             qualified=False,
-            sandbox_isolated=True,
+            sandbox_isolated=False,
             compatibility=compat,
             beats_baseline=False,
             reasons=[f"Nenhuma implementação executável vinculada para '{candidate.id}'."],
@@ -1001,7 +1020,7 @@ def qualify_candidate(
             capability=candidate.capability,
             version=candidate.version,
             qualified=False,
-            sandbox_isolated=True,
+            sandbox_isolated=False,
             compatibility=compat,
             beats_baseline=False,
             reasons=[f"Nenhuma suíte de benchmark disponível para a capacidade '{candidate.capability}'."],
@@ -1040,7 +1059,8 @@ def qualify_candidate(
         capability=candidate.capability,
         version=candidate.version,
         qualified=not reasons,
-        sandbox_isolated=True,
+        sandbox_isolated=False,
+        candidate_sha256=digest(candidate.to_dict()),
         compatibility=compat,
         metrics=metrics,
         baseline_id=baseline_id,
@@ -1330,8 +1350,9 @@ class EcosystemRegistryStore:
 
     def __init__(self, path: str | Path):
         p = Path(path)
-        self.path = p if p.suffix.lower() == '.json' else p / 'ecosystem_registry.json'
-        self._lock = RLock()
+        self.path = (p if p.suffix.lower() == '.json' else p / 'ecosystem_registry.json').resolve()
+        with _REGISTRY_LOCK_GUARD:
+            self._lock = _REGISTRY_LOCKS.setdefault(self.path, RLock())
         self._state = self._load_or_init()
 
     def _empty_state(self) -> dict[str, Any]:
@@ -1350,9 +1371,9 @@ class EcosystemRegistryStore:
             raw = json.loads(self.path.read_text(encoding='utf-8'))
             if isinstance(raw, dict) and 'revisions' in raw and 'active_revision' in raw:
                 return raw
-        except (OSError, ValueError):
-            pass
-        return self._empty_state()
+        except (OSError, ValueError) as exc:
+            raise ValueError('Registro de ecossistema ilegivel; restauracao necessaria.') from exc
+        raise ValueError('Formato de registro de ecossistema invalido.')
 
     def _persist(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -1385,6 +1406,7 @@ class EcosystemRegistryStore:
 
     def snapshot(self, revision: int | None = None) -> dict[str, Any]:
         with self._lock:
+            self._state = self._load_or_init()
             target = self.active_revision if revision is None else revision
             if target == 0:
                 return {
@@ -1427,7 +1449,8 @@ class EcosystemRegistryStore:
         artifact_class: str | None = None,
     ) -> list[dict[str, Any]]:
         snap = self.snapshot()
-        items = list((snap.get('approved_candidates') or {}).values())
+        items = [i for i in (snap.get('approved_candidates') or {}).values()
+                 if i.get('status') in ('approved','enabled') and not i.get('activation_required') and i.get('candidate',{}).get('id') not in self._state.get('blocked_candidates',{})]
         if capability:
             items = [i for i in items if (i.get('candidate') or {}).get('capability') == capability]
         if artifact_class:
@@ -1443,7 +1466,7 @@ class EcosystemRegistryStore:
     def get_approved(self, candidate_id: str) -> dict[str, Any] | None:
         snap = self.snapshot()
         entry = (snap.get('approved_candidates') or {}).get(candidate_id)
-        return deepcopy(entry) if entry is not None else None
+        return deepcopy(entry) if entry is not None and entry.get('status') in ('approved','enabled') and not entry.get('activation_required') and candidate_id not in self._state.get('blocked_candidates',{}) else None
 
     def list_approved_models(self) -> list[dict[str, Any]]:
         snap = self.snapshot()
@@ -1463,9 +1486,11 @@ class EcosystemRegistryStore:
         *,
         actor: str = 'discovery_lab',
         note: str = '',
+        enable: bool = True,
     ) -> dict[str, Any]:
         """Promote a qualified executable candidate into a new immutable versioned snapshot."""
         with self._lock:
+            self._state = self._load_or_init()
             if not candidate.can_execute_in_product:
                 self._record_audit(
                     'approval_blocked',
@@ -1477,6 +1502,12 @@ class EcosystemRegistryStore:
                 raise ValueError(
                     f"Artefato '{candidate.id}' ({candidate.artifact_class}) não pode ser aprovado para execução no produto."
                 )
+            if (qualification.candidate_id, qualification.capability, qualification.version) != (candidate.id, candidate.capability, candidate.version):
+                raise ValueError('Qualificacao pertence a outro candidato ou versao.')
+            if qualification.candidate_sha256 != digest(candidate.to_dict()):
+                raise ValueError('Metadados alterados desde a qualificacao.')
+            if candidate.id in self._state.get('blocked_candidates', {}):
+                raise ValueError('Candidato bloqueado; remediacao administrativa necessaria.')
             if not qualification.qualified or not qualification.compatibility.compatible:
                 reason_text = '; '.join(qualification.reasons or qualification.compatibility.reasons or ['não qualificado'])
                 self._record_audit(
@@ -1494,7 +1525,9 @@ class EcosystemRegistryStore:
             new_candidates[candidate.id] = {
                 'candidate': candidate.to_dict(),
                 'qualification': qualification.model_dump(mode='json'),
-                'status': 'approved',
+                'metadata_sha256': digest(candidate.to_dict()),
+                'status': 'enabled' if enable else 'approved',
+                'activation_required': not enable,
                 'approved_at': _utc_now(),
                 'revision_introduced': new_rev,
             }
@@ -1625,6 +1658,9 @@ class EcosystemRegistryStore:
     ) -> dict[str, Any]:
         """Qualify an update in isolation before promoting; reject incompatible updates without corrupting state."""
         with self._lock:
+            self._state = self._load_or_init()
+            if candidate_id in self._state.get('blocked_candidates', {}) or new_candidate.id in self._state.get('blocked_candidates', {}):
+                raise ValueError('Atualizacao de candidato bloqueado exige remediacao administrativa.')
             existing = self.get_approved(candidate_id)
             baseline_cand = CandidateArtifact(**existing['candidate']) if existing else None
             baseline_fn = (
@@ -1671,6 +1707,7 @@ class EcosystemRegistryStore:
             new_candidates[new_candidate.id] = {
                 'candidate': new_candidate.to_dict(),
                 'qualification': qual.model_dump(mode='json'),
+                'metadata_sha256': digest(new_candidate.to_dict()),
                 'status': 'approved',
                 'approved_at': _utc_now(),
                 'revision_introduced': new_rev,
@@ -1713,6 +1750,7 @@ class EcosystemRegistryStore:
     ) -> dict[str, Any]:
         """Deterministically restore a previous approved snapshot while keeping full immutable audit history."""
         with self._lock:
+            self._state = self._load_or_init()
             prev_rev = self.active_revision
             if prev_rev <= 1 and target_revision is None:
                 raise ValueError('Não há revisão anterior disponível para rollback.')
@@ -1724,6 +1762,9 @@ class EcosystemRegistryStore:
 
             new_rev = self._next_revision_number()
             restored_candidates = deepcopy(target_snap.get('approved_candidates') or {})
+            for cid, state in self._state.get('blocked_candidates', {}).items():
+                if cid in restored_candidates:
+                    restored_candidates[cid]['status'] = state
             restored_models = deepcopy(target_snap.get('model_benchmarks') or {})
             snapshot_row = {
                 'revision': new_rev,
@@ -1753,6 +1794,54 @@ class EcosystemRegistryStore:
                 'approved_candidates': restored_candidates,
             }
 
+    def set_candidate_state(self, candidate_id, state, *, actor='consultor', reason=''):
+        if state not in ('disabled','quarantined','revoked','enabled'):
+            raise ValueError('Estado invalido.')
+        with self._lock:
+            self._state = self._load_or_init()
+            current = self.snapshot()
+            rows = deepcopy(current.get('approved_candidates') or {})
+            if candidate_id not in rows:
+                raise ValueError('Candidato nao registrado.')
+            blocked = self._state.setdefault('blocked_candidates', {})
+            previous = blocked.get(candidate_id)
+            if state == 'enabled':
+                if previous in ('quarantined','revoked'):
+                    raise ValueError('Quarentena/revogacao exige remediacao e nova qualificacao.')
+                blocked.pop(candidate_id, None)
+            else:
+                if previous in ('quarantined','revoked') and state == 'disabled':
+                    raise ValueError('Nao e permitido reduzir a gravidade do bloqueio.')
+                blocked[candidate_id] = state
+            if state == 'enabled':
+                candidate = rows[candidate_id]['candidate']
+                if rows[candidate_id].get('metadata_sha256') and rows[candidate_id]['metadata_sha256'] != digest(candidate):
+                    raise ValueError('Metadados divergentes; requalificacao necessaria.')
+                rows[candidate_id]['activation_required'] = False
+            rows[candidate_id]['status'] = state
+            rev = self._next_revision_number()
+            row = {**current, 'revision':rev, 'created_at':_utc_now(), 'action':'state_change',
+                   'actor':actor, 'note':reason[:300], 'approved_candidates':rows}
+            self._state['revisions'].append(row)
+            self._state['active_revision'] = rev
+            self._record_audit('state_change', candidate_id=candidate_id, outcome=state, details=reason[:300])
+            self._persist()
+            return deepcopy(row)
+
+    def record_qualification_attempt(self, candidate, outcome):
+        with self._lock:
+            self._state = self._load_or_init()
+            self._record_audit('qualification',candidate_id=candidate.id,outcome=outcome,details=digest(candidate.to_dict()))
+            self._persist()
+
+    def quarantine_discovered(self, candidate, *, reason):
+        with self._lock:
+            self._state = self._load_or_init()
+            self._state.setdefault('blocked_candidates', {})[candidate.id] = 'quarantined'
+            self._record_audit('discovery_quarantine', candidate_id=candidate.id, outcome='quarantined',
+                               details=digest(candidate.to_dict())+' '+reason[:160])
+            self._persist()
+
     def provision_candidate(
         self,
         candidate: CandidateArtifact,
@@ -1764,6 +1853,7 @@ class EcosystemRegistryStore:
     ) -> dict[str, Any]:
         """Assisted/governed provisioning strictly within granted permissions; never runs arbitrary remote code."""
         with self._lock:
+            self._state = self._load_or_init()
             granted = {str(p).strip().lower() for p in (permissions or ())}
             if not candidate.can_execute_in_product:
                 msg = f"Provisionamento bloqueado: '{candidate.id}' é '{candidate.artifact_class}' (não executável)."
@@ -1838,7 +1928,7 @@ class EcosystemRegistryStore:
             else:
                 cmd = ['assisted:verify-and-configure', candidate.id]
 
-            status = 'planned_dry_run' if dry_run else 'provisioned'
+            status = 'planned_dry_run' if dry_run else 'manual_review_required'
             self._record_audit(
                 'provision',
                 candidate_id=candidate.id,
@@ -1987,7 +2077,7 @@ class DiscoveryLab:
         promoted: list[str] = []
         skipped: list[str] = []
         for cid, base_id in pairs:
-            if self.store.get_approved(cid) is not None:
+            if cid in self.store.snapshot().get('approved_candidates',{}) or cid in self.store._state.get('blocked_candidates',{}):
                 skipped.append(cid)
                 continue
             cand = get_builtin_candidate(cid)

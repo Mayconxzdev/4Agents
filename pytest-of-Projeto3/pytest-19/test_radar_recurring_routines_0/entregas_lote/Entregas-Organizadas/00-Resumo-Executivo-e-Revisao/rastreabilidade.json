@@ -1,0 +1,23 @@
+[
+  {
+    "tool": "perfil_dados",
+    "artifact_id": 3,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  },
+  {
+    "tool": "bi_auto",
+    "artifact_id": 6,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  },
+  {
+    "tool": "sintese_executiva",
+    "artifact_id": 13,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  }
+]

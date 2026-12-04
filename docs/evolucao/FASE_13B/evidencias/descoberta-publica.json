@@ -1,0 +1,118 @@
+{
+  "query": "json",
+  "remote_transport": "public metadata only",
+  "live_latency_ms": 1368.34,
+  "public_candidates": [
+    {
+      "id": "mcp:ai.smithery/keremurat-json",
+      "version": "1.16.0",
+      "source_url": "https://github.com/keremurat/mcp",
+      "metadata_sha256": "84d765d605f8e6a4060972ffdd0ade56397ebda74a368e3a7894d5b507f6730e",
+      "provenance": "public_metadata",
+      "license": "UNKNOWN",
+      "cost": "unknown"
+    },
+    {
+      "id": "mcp:ai.smithery/keremurat-jsonmcp",
+      "version": "1.16.0",
+      "source_url": "https://github.com/keremurat/mcp",
+      "metadata_sha256": "d1d207a1c92b7ea937d508d2d57c3516be2433c98aed76853da3d1ef76dbf8ac",
+      "provenance": "public_metadata",
+      "license": "UNKNOWN",
+      "cost": "unknown"
+    },
+    {
+      "id": "mcp:com.gumballtools/json-to-types",
+      "version": "0.1.0",
+      "source_url": "https://github.com/bwalvoord/gumball",
+      "metadata_sha256": "cd411ecf7d3fd358cfe6a6b7f2392263bcbaa56d0da96ec7a0a17644ea239e84",
+      "provenance": "public_metadata",
+      "license": "UNKNOWN",
+      "cost": "unknown"
+    },
+    {
+      "id": "mcp:com.json2video/mcp",
+      "version": "1.1.1",
+      "source_url": "https://registry.modelcontextprotocol.io/",
+      "metadata_sha256": "245fd3b047246ebd6263d8eea692546b025ca124f7d4fb8f75a2cfdc787c0ce4",
+      "provenance": "public_metadata",
+      "license": "UNKNOWN",
+      "cost": "unknown"
+    },
+    {
+      "id": "mcp:com.json2video/mcp",
+      "version": "1.1.2",
+      "source_url": "https://registry.modelcontextprotocol.io/",
+      "metadata_sha256": "f86bafd4cf4e379e63e713db10f51a5c5148c7a712dd08242850eacd608cc998",
+      "provenance": "public_metadata",
+      "license": "UNKNOWN",
+      "cost": "unknown"
+    },
+    {
+      "id": "mcp:com.json2video/mcp",
+      "version": "1.1.3",
+      "source_url": "https://github.com/JSON2Video/json2video-mcp",
+      "metadata_sha256": "5f27c86e6d915f60023369a319558b7588551eecfee13bcc838b9e9023340d53",
+      "provenance": "public_metadata",
+      "license": "UNKNOWN",
+      "cost": "unknown"
+    },
+    {
+      "id": "mcp:com.json2video/mcp",
+      "version": "1.1.4",
+      "source_url": "https://github.com/JSON2Video/json2video-mcp",
+      "metadata_sha256": "e34ac6eacd874ae38041f46093a450d01a30e1a76c7386b0b9bd6bcb4a03548d",
+      "provenance": "public_metadata",
+      "license": "UNKNOWN",
+      "cost": "unknown"
+    },
+    {
+      "id": "mcp:com.json2video/mcp",
+      "version": "1.1.5",
+      "source_url": "https://github.com/JSON2Video/json2video-mcp",
+      "metadata_sha256": "4b2a7d4453a4aa85c76e8ed93e34cba330c7b1f8944e2d215a3e225828b63e88",
+      "provenance": "public_metadata",
+      "license": "UNKNOWN",
+      "cost": "unknown"
+    },
+    {
+      "id": "mcp:com.json2video/mcp",
+      "version": "1.1.6",
+      "source_url": "https://github.com/JSON2Video/json2video-mcp",
+      "metadata_sha256": "d91849a0a43cd273477da2ab2a5fa4cb3b4b02b3c94d95209b8554afac3bf7e5",
+      "provenance": "public_metadata",
+      "license": "UNKNOWN",
+      "cost": "unknown"
+    },
+    {
+      "id": "mcp:com.json2video/mcp",
+      "version": "1.1.7",
+      "source_url": "https://github.com/JSON2Video/json2video-mcp",
+      "metadata_sha256": "632b96a21781aedb1a9a1595ae459b93d0671430f8147499be05bfa093c04042",
+      "provenance": "public_metadata",
+      "license": "UNKNOWN",
+      "cost": "unknown"
+    }
+  ],
+  "service_first_ms": 2124.63,
+  "service_cached_ms": 7.94,
+  "cached": true,
+  "selection": {
+    "full_count": 32,
+    "shortlist_count": 4,
+    "full_json_bytes": 27631,
+    "shortlist_json_bytes": 1417,
+    "reduction_percent": 94.87,
+    "median_selection_ms": 1.462,
+    "p95_selection_ms": 1.515,
+    "selected": "integrity.sha256_manifest",
+    "not_token_measurement": true
+  },
+  "local_dev_skills": [
+    {
+      "id": "skill:supply-chain-risk-auditor",
+      "source_sha256": "2616110471497c8e366930dca14864754d1b2972b72231a875eb57722426f578",
+      "artifact_class": "dev_skill"
+    }
+  ]
+}

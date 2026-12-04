@@ -1,0 +1,10 @@
+flowchart LR
+    START((Início))
+    P1["Processo 1: Recebimento de Aço\n(Almoxarifado Técnico)"]
+    P2["Processo 2: Torneamento CNC\n(Líder de Usinagem)"]
+    P3["Processo 3: Inspeção Dimensional e Expedição\n(Inspetor da Qualidade)"]
+    END(((Fim)))
+    START --> P1
+    P1 -->|"sequência documentada"| P2
+    P2 -->|"sequência documentada"| P3
+    P3 --> END

@@ -1,0 +1,15 @@
+{
+  "app_name": "Portal SGI",
+  "current_version": "2.0.0",
+  "previous_version": "1.2.0",
+  "last_pre_upgrade_snapshot": "C:\\Users\\Projeto3\\Desktop\\Gui\\pytest-of-Projeto3\\pytest-7\\test_backup_upgrade_rollback_s0\\portal_data\\snapshots\\portal_sgi_pre_upgrade_1.2.0_to_2.0.0_20261204_103736_a1249a.zip",
+  "history": [
+    {
+      "from_version": "1.2.0",
+      "to_version": "2.0.0",
+      "timestamp": "2026-12-04T13:37:36.529030+00:00",
+      "pre_upgrade_snapshot": "C:\\Users\\Projeto3\\Desktop\\Gui\\pytest-of-Projeto3\\pytest-7\\test_backup_upgrade_rollback_s0\\portal_data\\snapshots\\portal_sgi_pre_upgrade_1.2.0_to_2.0.0_20261204_103736_a1249a.zip"
+    }
+  ],
+  "updated_at": "2026-12-04T13:37:36.529030+00:00"
+}

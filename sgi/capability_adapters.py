@@ -112,6 +112,18 @@ def builtin_registry(approvals=(), *, ecosystem_store=None, data_dir=None):
             aliases=('ocr documental', 'reconhecer texto digitalizado'), domain='Dados e documentos',
             focus='texto em documentos digitalizados',
         ), (lambda invocation: run_ocr(invocation, remote=True)) if mode == 'cloud' else run_ocr)
+    from .cloud_vision import run_visual
+    for mode, quality, permissions in (
+        ('cloud', 90, ('external_data',)), ('local', 70, ()),
+    ):
+        registry.register(CapabilitySpec(
+            key=f'portal.visual_imagem.{mode}', output='visual_imagem', quality=quality,
+            preconditions=(Condition(path='visual_documents', operation='nonempty'),),
+            postconditions=(Condition(path='pages', operation='nonempty'),),
+            permissions=frozenset(permissions), label='Analise visual para revisao',
+            aliases=('analise visual', 'interprete a imagem', 'interpretar imagem', 'analise a imagem', 'descreva a imagem'),
+            domain='Dados e documentos', focus='observacoes visuais com revisao humana',
+        ), (lambda invocation: run_visual(invocation, remote=True)) if mode == 'cloud' else run_visual)
     store_target = ecosystem_store
     if store_target is None and data_dir is not None:
         reg_file = Path(data_dir) / 'ecosystem_registry.json'
@@ -186,6 +198,7 @@ def normalize_request(objective, request, options, registry, *, auto, form, proc
 
 def planning_facts(goal, options, docs, hardware, *, external_allowed):
     from .cloud_ocr import supported
+    from .cloud_vision import supported as visual_supported
     from .goals import ExecutionProfile
     has_memory = bool(goal.context.get('enterprise_memory') or goal.context.get('guided_answers'))
     return {
@@ -193,6 +206,8 @@ def planning_facts(goal, options, docs, hardware, *, external_allowed):
         'documents': bool(docs),
         'ocr_documents': (goal.execution_profile != ExecutionProfile.SYMBOLIC
                           and bool(docs) and all(supported(doc.filename) for doc in docs)),
+        'visual_documents': (goal.execution_profile != ExecutionProfile.SYMBOLIC and bool(docs)
+                             and all(visual_supported(doc.filename) for doc in docs)),
         'derivable_context': bool(docs or options.get('criterion_ids') or has_memory or options.get('facts')),
         'spreadsheets': any(Path(d.filename).suffix.lower() in ('.xlsx', '.csv') for d in docs),
         'criteria': bool(options.get('criterion_ids')),

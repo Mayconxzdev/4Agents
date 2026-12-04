@@ -310,6 +310,40 @@ class ConsultationJob(Scoped, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class WorkerTask(Base):
+    """Specialized sub-task of a consultation job, executed by a separate worker.
+
+    Lives in the same SQLite database as the durable queue: no broker, no
+    central acervo. A lease makes a crashed worker's task reclaimable and the
+    unique key makes duplicate delivery idempotent.
+    """
+    __tablename__ = 'worker_tasks'
+    __table_args__ = (UniqueConstraint('company_id', 'job_id', 'node', 'attempt'),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey('companies.id'), index=True)
+    scope_id: Mapped[int | None] = mapped_column(ForeignKey('enterprise_scopes.id'), nullable=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey('consultation_jobs.id'), index=True)
+    node: Mapped[str] = mapped_column(String(80))
+    capability: Mapped[str] = mapped_column(String(60), default='pdf_rasterize')
+    attempt: Mapped[int] = mapped_column(Integer, default=1)
+    status: Mapped[str] = mapped_column(String(20), default='queued')
+    privacy: Mapped[str] = mapped_column(String(20), default='internal')
+    authorized: Mapped[bool] = mapped_column(Boolean, default=False)
+    dpi: Mapped[int] = mapped_column(Integer, default=144)
+    max_pages: Mapped[int] = mapped_column(Integer, default=30)
+    input_name: Mapped[str] = mapped_column(String(120), default='')
+    input_sha256: Mapped[str] = mapped_column(String(64), default='')
+    output_dir: Mapped[str] = mapped_column(String(120), default='')
+    lease_owner: Mapped[str] = mapped_column(String(80), default='')
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    progress: Mapped[dict] = mapped_column(JSON, default=dict)
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    last_error: Mapped[str] = mapped_column(Text, default='')
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class KnowledgeNode(Base):
     __tablename__ = 'knowledge_nodes'
     __table_args__ = (

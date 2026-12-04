@@ -1,0 +1,108 @@
+{
+  "branding": {
+    "id": "saude_laboratorio",
+    "label": "Saúde, Alimentos & Laboratório",
+    "primary_hex": "0F5E59",
+    "accent_hex": "0284C7",
+    "didactic_tone": "Rigoroso em rastreabilidade, higiene, biossegurança e integridade de registros.",
+    "audience_focus": "Misto / Equipe multidisciplinar"
+  },
+  "pedagogical_audit": {
+    "duration_hours": 2.58,
+    "planned_minutes": 155,
+    "module_count": 6,
+    "question_count": 15,
+    "objective_questions": 6,
+    "essay_questions": 9,
+    "total_substantive_words": 889,
+    "words_per_hour": 344.6,
+    "avg_words_per_module": 148.2,
+    "time_breakdown_minutes": {
+      "teoria": 93,
+      "pratica_e_casos": 43,
+      "avaliacao_e_sintese": 19
+    },
+    "objectives_total": 6,
+    "objectives_covered": 6,
+    "objectives_covered_pct": 100.0,
+    "practical_coverage_pct": 100.0,
+    "rubric_coverage_pct": 100.0,
+    "grounded_modules_pct": 100.0,
+    "grounded_questions_pct": 100.0,
+    "bloom_distribution": {
+      "Aplicar": 5,
+      "Compreender": 1
+    },
+    "depth_status": "adequada (sujeita a validação do instrutor)",
+    "issues": [],
+    "pedagogical_review_status": "pendente de validação externa por instrutor habilitado",
+    "external_validation_performed": false
+  },
+  "consistency_audit": {
+    "consistent": true,
+    "checks_count": 6,
+    "checks": [
+      {
+        "check": "Paridade Avaliação x Gabarito (1:1)",
+        "ok": true,
+        "detail": "15 questão(ões) com resposta e justificativa correspondente."
+      },
+      {
+        "check": "Coerência apostila.docx / apostila.pdf",
+        "ok": true,
+        "detail": "Alinhado à especificação única do curso."
+      },
+      {
+        "check": "Coerência slides.pptx",
+        "ok": true,
+        "detail": "Alinhado à especificação única do curso."
+      },
+      {
+        "check": "Coerência plano-de-aula.docx / cronograma.xlsx",
+        "ok": true,
+        "detail": "Alinhado à especificação única do curso."
+      },
+      {
+        "check": "Coerência avaliacao.docx / gabarito.docx",
+        "ok": true,
+        "detail": "Alinhado à especificação única do curso."
+      },
+      {
+        "check": "Coerência pacote-interativo-scorm12.zip",
+        "ok": true,
+        "detail": "Alinhado à especificação única do curso."
+      }
+    ],
+    "discrepancies": []
+  },
+  "video": {
+    "available": true,
+    "engine": "ffmpeg",
+    "tts_engine": "silent_timed_wav",
+    "duration_sec": 47.0,
+    "slides_rendered": 8
+  },
+  "artifacts_generated": [
+    "apostila.docx",
+    "apostila.pdf",
+    "avaliacao.docx",
+    "caderno-exercicios.docx",
+    "cronograma-plano-de-aula.xlsx",
+    "distribuicao-carga-horaria.png",
+    "divulgacao-curso.png",
+    "divulgacao.pdf",
+    "gabarito.docx",
+    "grafo-aprendizagem.png",
+    "kit-divulgacao-multicanal.docx",
+    "legendas-acessiveis.srt",
+    "legendas-acessiveis.vtt",
+    "material-de-apoio-guia-rapido.docx",
+    "pacote-interativo-scorm12.zip",
+    "plano-de-aula.docx",
+    "roteiro-do-instrutor.docx",
+    "slides.pptx",
+    "transcricao-acessivel.txt",
+    "video-resumo-curso.mp4",
+    "video-resumo-curso.srt"
+  ]
+}

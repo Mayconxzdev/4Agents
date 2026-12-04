@@ -1,0 +1,31 @@
+{
+  "empresa": "Indústria Exportação",
+  "pedido": "Elaborar diagnóstico e plano de ação",
+  "estado": "concluído",
+  "etapas": [
+    "diagnostico"
+  ],
+  "objetivo_estruturado": null,
+  "plano_restante": null,
+  "dependencias": [],
+  "decisoes_de_replanejamento": [],
+  "objetivo_atendido": null,
+  "resultados": [
+    {
+      "tool": "diagnostico",
+      "label": "Diagnóstico SGI",
+      "data": {
+        "scope": "Sistema de Gestão Integrado",
+        "summary": "Diagnóstico inicial baseado no acervo.",
+        "rows": [
+          {
+            "area": "Qualidade",
+            "state": "Parcial",
+            "action": "Padronizar registros"
+          }
+        ]
+      },
+      "review_state": "aguardando revisão"
+    }
+  ]
+}

@@ -1,0 +1,1803 @@
+{
+  "schema_version": 1,
+  "development_skills": [
+    {
+      "name": "acad-arx-wizard",
+      "sha256": "6e18b2e098856059fb2f8926a44025e5ac8a55a8011e2bdcc67763113943cdd6",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "acad-cuix-builder",
+      "sha256": "2e023d7bec23cac7f23b6ec7a33cfd68c2207fadab0f42bd98b889ba52f69b6e",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "acad-dotnet",
+      "sha256": "32be7dd2b01a4ad33a76317ed8cd2c3bb68fcf2e52d2a862afac6713c157b2cf",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "accessibility-a11y-audit",
+      "sha256": "ef959f2552b4888af7ce663a57c8b22aa3297bde82574640d9ce046ed567d761",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "aps-docs-portal",
+      "sha256": "790a0d2cfbd247290a2732d284e965ac4b5223c1cc4c00924e763e9e885fcac4",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "aps-mcp-server-gen",
+      "sha256": "dd7b081c585255b58afb9aa49494e4de1a8a39ea74fab4105eb953ffcd315cb5",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "aps-viewer-v8-migration",
+      "sha256": "f70becf5a153282f44c84e9001d97e850c8165c39e7bb8906e3591bb45d05acd",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "aspnet-core",
+      "sha256": "1f487ef3565e5ac1ee6c93cbeb9ac666292b30285877c82ddb0a77c9777fe92f",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "database-migrations",
+      "sha256": "0a352986a4f6ab48f35f1d0165ab3644c6beaa142dd54f74069a2b659cc02b7b",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "differential-review",
+      "sha256": "dfdfebb578c6faae1086ec3183fd737e02a225d413185eb705b2e31fd5db9efe",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "excel-automation",
+      "sha256": "260ff6f345cb62a675edc68b41e0b28eed82a06c49ddea30c096e1d257c3f596",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "find-skills",
+      "sha256": "c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "flow-ptr-app",
+      "sha256": "28963424ec46b9f1170068b351c41ad4f78a987f076e4d97fa733998b317baf2",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "fusion-360",
+      "sha256": "cee19517b21c5df5a112ba5b433d3f3b3f7bdcf0c336a1a2109845aec1bdbbcd",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "fusion360-api",
+      "sha256": "547620067acb8c0124731e0e535ad99b51a4bf202d8744fb54506e3d937241b1",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "grill-me",
+      "sha256": "9f8c7f137f6d00fdb3b88a421f56b6f129e6ba24295bdca5b3bd611983fc24ab",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "humanizer",
+      "sha256": "3013910ef5433dab12f0d2b86d9cf9e3421a253ef986518a68ef07aa29629bdc",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "impeccable",
+      "sha256": "4a6ee50fa337237add4eab8c5754eee1a9e26ffdd59f1eedc0844d79e9365bc5",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "n8n-workflow-patterns",
+      "sha256": "6ef888da95138be5edd9e2764f955c2c68e2272c73bbab3d2412432f7ea04564",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "openapi-contract-design",
+      "sha256": "460f0f455734f1d811fc6c814a9ae87accfb12b6a1c7372e0395df27794edcc6",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "playwright-best-practices",
+      "sha256": "5cc781c28740f7e04fd124147591a0550ea2d7b85a70e5866484e3ef40e4370a",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "powershell-windows",
+      "sha256": "1d994a85497d9bb4ea054498a37c2c32b1bf235eecb5181be61d533e01b729b7",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "project-bootstrap",
+      "sha256": "f6f9de0f436b3cdc59fdc2aab5bf63d1143fe34c933917818675354fefa4372c",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "property-based-testing",
+      "sha256": "70965d420dd6d4324562ffb8eaef6df9881851701688d6b1f5a7aa404cb449f7",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "release-readiness",
+      "sha256": "2fd0618de13666787558082572d66384ab67bd7936792923147cbb3fdf25d076",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "reverse-engineer-anything",
+      "sha256": "46b495fe6459c283c1432294ebe67799a54391cd2ded197ee7df3f8ac0a8ac8f",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "sharp-edges",
+      "sha256": "3e2d2c7137a4c2920b8c6ba966599cb023bd9cd2897f2444fe1027ef49f68fa4",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "spec-driven-development",
+      "sha256": "8d067468a20808507371ec530491edef0ffa1bfab166240c6289a9dc82c34510",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "supply-chain-risk-auditor",
+      "sha256": "2616110471497c8e366930dca14864754d1b2972b72231a875eb57722426f578",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "systematic-debugging",
+      "sha256": "51c6435d98c83c42c96ba7c35725a0b2c376cd487fb1a4e6bd0ddbe7e33ef202",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "test-driven-development",
+      "sha256": "64b03fce4aee5a97a93160cea8111f3ba13a17b7c001db4bd5836d67fd10705d",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "vercel-composition-patterns",
+      "sha256": "e38e0eaa609316b10423a9a138ed95e35099accd3f735585295c8a8f165c28a3",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "vercel-react-best-practices",
+      "sha256": "71ed7794962fa6e803ee83030517b5b93a9f70fbfeb431ec4535c5480a8d8355",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "vesper-cost-engineering",
+      "sha256": "34d3bb18e831bc78ed6060866b596aefd35b65077d6825fd8ebe02f3b36e61c2",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "winui-app",
+      "sha256": "917341ec9eb688d73e21362910a7178a92b2ae49544b7d8f17ee9e19adfe2ea8",
+      "artifact_class": "dev_skill"
+    },
+    {
+      "name": "writing-for-agents",
+      "sha256": "551adca942227b44192edba88acd4e8db911f0121ce58ad16944ccf6a896a74a",
+      "artifact_class": "dev_skill"
+    }
+  ],
+  "codex_mcp_names": [
+    "context7",
+    "exa",
+    "node_repl",
+    "serena"
+  ],
+  "installed_packages": [
+    {
+      "name": "altgraph",
+      "version": "0.17.5"
+    },
+    {
+      "name": "annotated-doc",
+      "version": "0.0.7"
+    },
+    {
+      "name": "annotated-types",
+      "version": "0.8.0"
+    },
+    {
+      "name": "anyio",
+      "version": "4.16.0"
+    },
+    {
+      "name": "argon2-cffi",
+      "version": "25.1.0"
+    },
+    {
+      "name": "argon2-cffi-bindings",
+      "version": "26.2.0"
+    },
+    {
+      "name": "certifi",
+      "version": "2026.11.20"
+    },
+    {
+      "name": "cffi",
+      "version": "2.1.1"
+    },
+    {
+      "name": "charset-normalizer",
+      "version": "3.5.3"
+    },
+    {
+      "name": "click",
+      "version": "8.5.1"
+    },
+    {
+      "name": "colorama",
+      "version": "0.4.6"
+    },
+    {
+      "name": "et_xmlfile",
+      "version": "2.0.0"
+    },
+    {
+      "name": "fastapi",
+      "version": "0.165.0"
+    },
+    {
+      "name": "greenlet",
+      "version": "3.5.6"
+    },
+    {
+      "name": "h11",
+      "version": "0.16.0"
+    },
+    {
+      "name": "httpcore",
+      "version": "1.0.9"
+    },
+    {
+      "name": "httpx",
+      "version": "0.28.1"
+    },
+    {
+      "name": "idna",
+      "version": "3.20"
+    },
+    {
+      "name": "iniconfig",
+      "version": "2.3.1"
+    },
+    {
+      "name": "itsdangerous",
+      "version": "2.2.0"
+    },
+    {
+      "name": "jaraco.classes",
+      "version": "3.4.0"
+    },
+    {
+      "name": "jaraco.context",
+      "version": "6.1.2"
+    },
+    {
+      "name": "jaraco.functools",
+      "version": "4.6.0"
+    },
+    {
+      "name": "Jinja2",
+      "version": "3.1.6"
+    },
+    {
+      "name": "keyring",
+      "version": "25.7.0"
+    },
+    {
+      "name": "lxml",
+      "version": "6.1.3"
+    },
+    {
+      "name": "MarkupSafe",
+      "version": "3.0.4"
+    },
+    {
+      "name": "more-itertools",
+      "version": "11.2.1"
+    },
+    {
+      "name": "openpyxl",
+      "version": "3.1.5"
+    },
+    {
+      "name": "opentelemetry-api",
+      "version": "1.45.2"
+    },
+    {
+      "name": "packaging",
+      "version": "26.4"
+    },
+    {
+      "name": "pefile",
+      "version": "2024.8.26"
+    },
+    {
+      "name": "pillow",
+      "version": "12.3.0"
+    },
+    {
+      "name": "pip",
+      "version": "25.0.1"
+    },
+    {
+      "name": "playwright",
+      "version": "1.65.2"
+    },
+    {
+      "name": "pluggy",
+      "version": "1.7.0"
+    },
+    {
+      "name": "pycparser",
+      "version": "3.12"
+    },
+    {
+      "name": "pydantic",
+      "version": "2.14.4"
+    },
+    {
+      "name": "pydantic_core",
+      "version": "2.50.5"
+    },
+    {
+      "name": "Pygments",
+      "version": "2.21.0"
+    },
+    {
+      "name": "pyinstaller",
+      "version": "6.22.3"
+    },
+    {
+      "name": "pyinstaller-hooks-contrib",
+      "version": "2026.10"
+    },
+    {
+      "name": "pypdf",
+      "version": "6.21.4"
+    },
+    {
+      "name": "pypdfium2",
+      "version": "5.15.2"
+    },
+    {
+      "name": "PySide6",
+      "version": "6.12.0"
+    },
+    {
+      "name": "PySide6_Addons",
+      "version": "6.12.0"
+    },
+    {
+      "name": "PySide6_Essentials",
+      "version": "6.12.0"
+    },
+    {
+      "name": "PySide6_Pdf",
+      "version": "6.12.0.140"
+    },
+    {
+      "name": "PySide6_WebEngine",
+      "version": "6.12.0.140"
+    },
+    {
+      "name": "pytest",
+      "version": "9.2.0"
+    },
+    {
+      "name": "python-docx",
+      "version": "1.2.0"
+    },
+    {
+      "name": "python-multipart",
+      "version": "0.0.34"
+    },
+    {
+      "name": "python-pptx",
+      "version": "1.0.2"
+    },
+    {
+      "name": "pywin32-ctypes",
+      "version": "0.2.3"
+    },
+    {
+      "name": "reportlab",
+      "version": "5.1.0"
+    },
+    {
+      "name": "setuptools",
+      "version": "84.2.1"
+    },
+    {
+      "name": "shiboken6",
+      "version": "6.12.0"
+    },
+    {
+      "name": "SQLAlchemy",
+      "version": "2.1.9"
+    },
+    {
+      "name": "starlette",
+      "version": "1.10.0"
+    },
+    {
+      "name": "tesserocr",
+      "version": "2.13.0"
+    },
+    {
+      "name": "typing-inspection",
+      "version": "0.4.5"
+    },
+    {
+      "name": "typing_extensions",
+      "version": "4.16.0"
+    },
+    {
+      "name": "uvicorn",
+      "version": "0.54.0"
+    },
+    {
+      "name": "xlsxwriter",
+      "version": "3.3.4"
+    }
+  ],
+  "catalog": [
+    {
+      "id": "integrity.sha256_manifest",
+      "name": "Verificacao de integridade documental SHA-256",
+      "capability": "integridade_documental",
+      "version": "1.0.0",
+      "origin_ecosystem": "builtin",
+      "source_url": "builtin://sgi/ecosystem_integrity/verify_manifest",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.05,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 85.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.9,
+      "param_billions": 0.0,
+      "runtime_format": "python_callable",
+      "implementation_ref": "integrity.sha256_manifest",
+      "tags": [
+        "integridade documental",
+        "checksum",
+        "sha256",
+        "hash",
+        "documentos"
+      ],
+      "description": "Confere a revisao dos arquivos locais contra os hashes registrados no acervo.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "bundled"
+    },
+    {
+      "id": "lgpd.regex_checksum",
+      "name": "Anonimizador LGPD Regex + Mod-11 (v1)",
+      "capability": "anonimizacao_lgpd",
+      "version": "1.0.0",
+      "origin_ecosystem": "builtin",
+      "source_url": "builtin://sgi/ecosystem_catalog/lgpd.regex_checksum",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "pydantic>=2.0"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.15,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 92.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.95,
+      "param_billions": 0.0,
+      "runtime_format": "python_callable",
+      "implementation_ref": "lgpd.regex_checksum",
+      "tags": [
+        "lgpd",
+        "pii",
+        "privacy",
+        "pt-br",
+        "baseline"
+      ],
+      "description": "Detecção e mascaramento determinístico de CPF/CNPJ (mod-11), e-mail, telefone, RG e CEP.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "lgpd.contextual_nlp",
+      "name": "Anonimizador LGPD Contextual PT-BR (v2)",
+      "capability": "anonimizacao_lgpd",
+      "version": "2.0.0",
+      "origin_ecosystem": "builtin",
+      "source_url": "builtin://sgi/ecosystem_catalog/lgpd.contextual_nlp",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "pydantic>=2.0"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.45,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 95.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.99,
+      "param_billions": 0.0,
+      "runtime_format": "python_callable",
+      "implementation_ref": "lgpd.contextual_nlp",
+      "tags": [
+        "lgpd",
+        "pii",
+        "contextual",
+        "pt-br",
+        "audit"
+      ],
+      "description": "Detecção contextual PT-BR de nomes, endereços, dados sensíveis Art. 5º II e CPF/CNPJ mod-11 com relatório de auditoria.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "rerank.bm25_lexical",
+      "name": "Reranker Lexical BM25 PT-BR (v1)",
+      "capability": "reranking_ptbr",
+      "version": "1.0.0",
+      "origin_ecosystem": "builtin",
+      "source_url": "builtin://sgi/ecosystem_catalog/rerank.bm25_lexical",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.15,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 90.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.94,
+      "param_billions": 0.0,
+      "runtime_format": "python_callable",
+      "implementation_ref": "rerank.bm25_lexical",
+      "tags": [
+        "search",
+        "bm25",
+        "pt-br",
+        "baseline"
+      ],
+      "description": "Reordenação lexical Okapi BM25 com normalização de acentos e stopwords PT-BR.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "rerank.tfidf_phrase",
+      "name": "Reranker TF-IDF + Frases e Códigos NR/ISO (v2)",
+      "capability": "reranking_ptbr",
+      "version": "2.0.0",
+      "origin_ecosystem": "builtin",
+      "source_url": "builtin://sgi/ecosystem_catalog/rerank.tfidf_phrase",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.35,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 94.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.98,
+      "param_billions": 0.0,
+      "runtime_format": "python_callable",
+      "implementation_ref": "rerank.tfidf_phrase",
+      "tags": [
+        "search",
+        "tfidf",
+        "phrase",
+        "pt-br",
+        "sgi"
+      ],
+      "description": "Similaridade cosseno TF-IDF sublinear com reforço de bigramas e códigos técnicos NR/ISO/ABNT.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "tabular.stdlib_openpyxl",
+      "name": "Extrator Tabular Stdlib + OpenPyXL (v1)",
+      "capability": "extracao_tabular",
+      "version": "1.0.0",
+      "origin_ecosystem": "builtin",
+      "source_url": "builtin://sgi/ecosystem_catalog/tabular.stdlib_openpyxl",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "openpyxl>=3.1"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.25,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 92.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.95,
+      "param_billions": 0.0,
+      "runtime_format": "python_callable",
+      "implementation_ref": "tabular.stdlib_openpyxl",
+      "tags": [
+        "tabular",
+        "csv",
+        "xlsx",
+        "baseline"
+      ],
+      "description": "Extração e resumo estatístico de CSV/XLSX com parsing numérico brasileiro.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "tabular.streaming_typed",
+      "name": "Extrator Tabular Tipado com Perfilamento (v1.2)",
+      "capability": "extracao_tabular",
+      "version": "1.2.0",
+      "origin_ecosystem": "builtin",
+      "source_url": "builtin://sgi/ecosystem_catalog/tabular.streaming_typed",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "openpyxl>=3.1"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.4,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 93.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.96,
+      "param_billions": 0.0,
+      "runtime_format": "python_callable",
+      "implementation_ref": "tabular.streaming_typed",
+      "tags": [
+        "tabular",
+        "profiling",
+        "csv",
+        "xlsx"
+      ],
+      "description": "Extrator tabular com inferência de tipos, taxa de nulos e desvio-padrão.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "tabular.pandas_duckdb",
+      "name": "Extrator Tabular Pandas + DuckDB (v2)",
+      "capability": "extracao_tabular",
+      "version": "2.0.0",
+      "origin_ecosystem": "pypi",
+      "source_url": "https://pypi.org/project/duckdb/",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "pandas>=2.0",
+        "duckdb>=1.0"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 1.5,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 95.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.95,
+      "param_billions": 0.0,
+      "runtime_format": "python_callable",
+      "implementation_ref": "tabular.pandas_duckdb",
+      "tags": [
+        "tabular",
+        "pandas",
+        "duckdb",
+        "analytics"
+      ],
+      "description": "Motor analítico acelerado via DuckDB/Pandas para grandes planilhas industriais.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "pypi:openpyxl",
+      "name": "openpyxl",
+      "capability": "extracao_tabular",
+      "version": "3.1.5",
+      "origin_ecosystem": "pypi",
+      "source_url": "https://pypi.org/project/openpyxl/",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "et-xmlfile>=1.1"
+      ],
+      "min_python": ">=3.8",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.25,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 91.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.95,
+      "param_billions": 0.0,
+      "runtime_format": "python_package",
+      "implementation_ref": "tabular.stdlib_openpyxl",
+      "tags": [
+        "xlsx",
+        "tabular",
+        "spreadsheet"
+      ],
+      "description": "Leitura e escrita nativa de planilhas Excel XLSX em Python.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "pypi:rapidfuzz",
+      "name": "rapidfuzz",
+      "capability": "reranking_ptbr",
+      "version": "3.12.1",
+      "origin_ecosystem": "pypi",
+      "source_url": "https://pypi.org/project/rapidfuzz/",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "rapidfuzz>=3.0"
+      ],
+      "min_python": ">=3.9",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.2,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 94.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.96,
+      "param_billions": 0.0,
+      "runtime_format": "python_package",
+      "implementation_ref": "",
+      "tags": [
+        "fuzzy",
+        "matching",
+        "search",
+        "pt-br"
+      ],
+      "description": "Correspondência aproximada de strings em C++ com licença MIT.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "pypi:presidio-analyzer",
+      "name": "presidio-analyzer",
+      "capability": "anonimizacao_lgpd",
+      "version": "2.2.357",
+      "origin_ecosystem": "pypi",
+      "source_url": "https://pypi.org/project/presidio-analyzer/",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "presidio-analyzer>=2.2",
+        "spacy>=3.7"
+      ],
+      "min_python": ">=3.9",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 1.8,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 90.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.88,
+      "param_billions": 0.0,
+      "runtime_format": "python_package",
+      "implementation_ref": "",
+      "tags": [
+        "lgpd",
+        "pii",
+        "anonymization",
+        "nlp"
+      ],
+      "description": "Framework Microsoft Presidio para reconhecimento de entidades PII.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "pypi:duckdb",
+      "name": "duckdb",
+      "capability": "extracao_tabular",
+      "version": "1.2.1",
+      "origin_ecosystem": "pypi",
+      "source_url": "https://pypi.org/project/duckdb/",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "duckdb>=1.0"
+      ],
+      "min_python": ">=3.9",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 1.2,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 96.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.95,
+      "param_billions": 0.0,
+      "runtime_format": "python_package",
+      "implementation_ref": "",
+      "tags": [
+        "sql",
+        "analytics",
+        "tabular",
+        "parquet"
+      ],
+      "description": "Banco analítico embarcado in-process para planilhas e grandes volumes.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "winget:UB-Mannheim.TesseractOCR",
+      "name": "Tesseract OCR (WinGet)",
+      "capability": "ocr_documentos",
+      "version": "5.4.0",
+      "origin_ecosystem": "winget",
+      "source_url": "https://winget.run/pkg/UB-Mannheim/TesseractOCR",
+      "license_spdx": "Apache-2.0",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "cli:tesseract"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32"
+      ],
+      "ram_gib": 0.6,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 88.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.92,
+      "param_billions": 0.0,
+      "runtime_format": "cli_binary",
+      "implementation_ref": "",
+      "tags": [
+        "ocr",
+        "pdf",
+        "tesseract",
+        "winget"
+      ],
+      "description": "Motor OCR local com suporte ao idioma português (por).",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "winget:TheDocumentFoundation.LibreOffice",
+      "name": "LibreOffice Headless (WinGet)",
+      "capability": "conversao_documentos",
+      "version": "24.8.4",
+      "origin_ecosystem": "winget",
+      "source_url": "https://winget.run/pkg/TheDocumentFoundation/LibreOffice",
+      "license_spdx": "MPL-2.0",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "cli:soffice"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 1.2,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 93.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.98,
+      "param_billions": 0.0,
+      "runtime_format": "cli_binary",
+      "implementation_ref": "",
+      "tags": [
+        "docx",
+        "xlsx",
+        "pdf",
+        "office",
+        "winget"
+      ],
+      "description": "Conversão e renderização offline de documentos DOCX/XLSX/PPTX.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "winget:Ollama.Ollama",
+      "name": "Ollama Runtime (WinGet)",
+      "capability": "runtime_ia_local",
+      "version": "0.6.2",
+      "origin_ecosystem": "winget",
+      "source_url": "https://winget.run/pkg/Ollama/Ollama",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "cli:ollama"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 2.0,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 96.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.95,
+      "param_billions": 0.0,
+      "runtime_format": "cli_binary",
+      "implementation_ref": "",
+      "tags": [
+        "ollama",
+        "llm",
+        "local",
+        "winget"
+      ],
+      "description": "Runtime local para inferência de modelos GGUF com privacidade total.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "ollama:qwen2.5:1.5b",
+      "name": "Qwen 2.5 1.5B (Ollama Local)",
+      "capability": "ia_texto_ptbr",
+      "version": "2.5-1.5b",
+      "origin_ecosystem": "ollama",
+      "source_url": "https://ollama.com/library/qwen2.5",
+      "license_spdx": "Apache-2.0",
+      "artifact_class": "ai_model",
+      "dependencies": [
+        "cli:ollama"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 2.2,
+      "vram_gib": 1.6,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 93.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.8,
+      "param_billions": 1.5,
+      "runtime_format": "gguf",
+      "implementation_ref": "",
+      "tags": [
+        "llm",
+        "local",
+        "compact",
+        "cpu-friendly",
+        "pt-br"
+      ],
+      "description": "Modelo compacto 1.5B para classificação rápida e estações com pouca RAM.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "ollama:qwen3.5:4b",
+      "name": "Qwen 3.5 4B (Ollama Local)",
+      "capability": "ia_texto_ptbr",
+      "version": "3.5-4b",
+      "origin_ecosystem": "ollama",
+      "source_url": "https://ollama.com/library/qwen3.5",
+      "license_spdx": "Apache-2.0",
+      "artifact_class": "ai_model",
+      "dependencies": [
+        "cli:ollama"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 4.5,
+      "vram_gib": 3.6,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 96.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.9,
+      "param_billions": 4.0,
+      "runtime_format": "gguf",
+      "implementation_ref": "",
+      "tags": [
+        "llm",
+        "local",
+        "balanced",
+        "json",
+        "pt-br"
+      ],
+      "description": "Modelo intermediário 4B equilibrado para CPU 16 GiB ou GPU de entrada.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "ollama:llama3.1:8b",
+      "name": "Llama 3.1 8B (Ollama Local)",
+      "capability": "ia_texto_ptbr",
+      "version": "3.1-8b",
+      "origin_ecosystem": "ollama",
+      "source_url": "https://ollama.com/library/llama3.1",
+      "license_spdx": "Llama-3.1",
+      "artifact_class": "ai_model",
+      "dependencies": [
+        "cli:ollama"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 8.5,
+      "vram_gib": 6.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 94.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.92,
+      "param_billions": 8.0,
+      "runtime_format": "gguf",
+      "implementation_ref": "",
+      "tags": [
+        "llm",
+        "local",
+        "8b",
+        "pt-br"
+      ],
+      "description": "Modelo 8B de alta aderência documental para estações com >=16 GiB RAM ou GPU 8 GiB.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "ollama:qwen2.5:14b",
+      "name": "Qwen 2.5 14B (Ollama Local)",
+      "capability": "ia_texto_ptbr",
+      "version": "2.5-14b",
+      "origin_ecosystem": "ollama",
+      "source_url": "https://ollama.com/library/qwen2.5",
+      "license_spdx": "Apache-2.0",
+      "artifact_class": "ai_model",
+      "dependencies": [
+        "cli:ollama"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 14.0,
+      "vram_gib": 10.5,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 95.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.96,
+      "param_billions": 14.0,
+      "runtime_format": "gguf",
+      "implementation_ref": "",
+      "tags": [
+        "llm",
+        "local",
+        "14b",
+        "gpu",
+        "pt-br"
+      ],
+      "description": "Modelo 14B de alta precisão PT-BR para workstations com GPU >=12 GiB VRAM.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "ollama:qwen2.5:32b",
+      "name": "Qwen 2.5 32B (Ollama Local)",
+      "capability": "ia_texto_ptbr",
+      "version": "2.5-32b",
+      "origin_ecosystem": "ollama",
+      "source_url": "https://ollama.com/library/qwen2.5",
+      "license_spdx": "Apache-2.0",
+      "artifact_class": "ai_model",
+      "dependencies": [
+        "cli:ollama"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 26.0,
+      "vram_gib": 21.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 95.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.98,
+      "param_billions": 32.0,
+      "runtime_format": "gguf",
+      "implementation_ref": "",
+      "tags": [
+        "llm",
+        "local",
+        "32b",
+        "workstation",
+        "pt-br"
+      ],
+      "description": "Modelo 32B de altíssima qualidade para servidores/GPU 24 GiB+ VRAM.",
+      "requires_gpu": true,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "openrouter:google/gemini-2.5-flash",
+      "name": "Gemini 2.5 Flash (OpenRouter Cloud)",
+      "capability": "ia_texto_ptbr",
+      "version": "2.5-flash",
+      "origin_ecosystem": "openrouter",
+      "source_url": "https://openrouter.ai/google/gemini-2.5-flash",
+      "license_spdx": "Apache-2.0",
+      "artifact_class": "ai_model",
+      "dependencies": [],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.1,
+      "vram_gib": 0.0,
+      "offline_capable": false,
+      "privacy_scope": "external",
+      "cost_tier": "low",
+      "cost_estimate": 0.002,
+      "maintenance_score": 97.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.98,
+      "param_billions": 30.0,
+      "runtime_format": "api_http",
+      "implementation_ref": "",
+      "tags": [
+        "cloud",
+        "external",
+        "fast",
+        "pt-br"
+      ],
+      "description": "Modelo externo de baixa latência (somente permitido para documentos públicos autorizados).",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "openrouter:openai/gpt-4.1-mini",
+      "name": "GPT-4.1 Mini (OpenRouter Cloud)",
+      "capability": "ia_texto_ptbr",
+      "version": "4.1-mini",
+      "origin_ecosystem": "openrouter",
+      "source_url": "https://openrouter.ai/openai/gpt-4.1-mini",
+      "license_spdx": "MIT",
+      "artifact_class": "ai_model",
+      "dependencies": [],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.1,
+      "vram_gib": 0.0,
+      "offline_capable": false,
+      "privacy_scope": "external",
+      "cost_tier": "medium",
+      "cost_estimate": 0.015,
+      "maintenance_score": 96.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.97,
+      "param_billions": 32.0,
+      "runtime_format": "api_http",
+      "implementation_ref": "",
+      "tags": [
+        "cloud",
+        "external",
+        "json",
+        "pt-br"
+      ],
+      "description": "Modelo externo pago via API HTTPS para documentos públicos.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "hf:Qwen/Qwen2.5-7B-Instruct-GGUF",
+      "name": "Qwen2.5-7B-Instruct (Hugging Face)",
+      "capability": "ia_texto_ptbr",
+      "version": "2.5-7b",
+      "origin_ecosystem": "huggingface",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF",
+      "license_spdx": "Apache-2.0",
+      "artifact_class": "ai_model",
+      "dependencies": [
+        "cli:ollama"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 7.5,
+      "vram_gib": 5.5,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 95.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.93,
+      "param_billions": 7.0,
+      "runtime_format": "gguf",
+      "implementation_ref": "",
+      "tags": [
+        "huggingface",
+        "gguf",
+        "open-weights",
+        "pt-br"
+      ],
+      "description": "Pesos abertos Apache-2.0 para execução local offline.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "hf:BAAI/bge-m3",
+      "name": "BGE-M3 Multilingual Embeddings (Hugging Face)",
+      "capability": "reranking_ptbr",
+      "version": "1.0.0",
+      "origin_ecosystem": "huggingface",
+      "source_url": "https://huggingface.co/BAAI/bge-m3",
+      "license_spdx": "MIT",
+      "artifact_class": "ai_model",
+      "dependencies": [],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 2.8,
+      "vram_gib": 1.8,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 94.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.97,
+      "param_billions": 0.6,
+      "runtime_format": "safetensors",
+      "implementation_ref": "",
+      "tags": [
+        "embeddings",
+        "reranking",
+        "multilingual",
+        "pt-br"
+      ],
+      "description": "Modelo multilíngue denso/esparso para recuperação e reordenação PT-BR.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "cloud:openrouter:openrouter/free",
+      "name": "OpenRouter Auto Free Router (OpenRouter (:free pool))",
+      "capability": "ia_texto_ptbr",
+      "version": "catalog",
+      "origin_ecosystem": "free_cloud_hub",
+      "source_url": "https://openrouter.ai/docs/api_reference/limits",
+      "license_spdx": "NOASSERTION",
+      "artifact_class": "ai_model",
+      "dependencies": [],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.1,
+      "vram_gib": 0.0,
+      "offline_capable": false,
+      "privacy_scope": "external",
+      "cost_tier": "unknown",
+      "cost_estimate": 0.0,
+      "maintenance_score": 0.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.0,
+      "param_billions": 0.0,
+      "runtime_format": "api_http",
+      "implementation_ref": "",
+      "tags": [
+        "cloud",
+        "external",
+        "franquia_recorrente",
+        "text",
+        "vision"
+      ],
+      "description": "Roteador unificado com política ZDR opcional (provider.zdr) e modelos :free sem cobrança.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "cloud:ocr_space:ocr-space-free",
+      "name": "OCR.space Free (português) (OCR.space (Free OCR REST))",
+      "capability": "ocr_nuvem_publico",
+      "version": "catalog",
+      "origin_ecosystem": "free_cloud_hub",
+      "source_url": "https://ocr.space/OCRAPI",
+      "license_spdx": "NOASSERTION",
+      "artifact_class": "ai_model",
+      "dependencies": [],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.1,
+      "vram_gib": 0.0,
+      "offline_capable": false,
+      "privacy_scope": "external",
+      "cost_tier": "unknown",
+      "cost_estimate": 0.0,
+      "maintenance_score": 0.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.0,
+      "param_billions": 0.0,
+      "runtime_format": "api_http",
+      "implementation_ref": "",
+      "tags": [
+        "cloud",
+        "external",
+        "franquia_recorrente",
+        "ocr"
+      ],
+      "description": "API gratuita recorrente para OCR em documentos públicos.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "github:ggml-org/llama.cpp",
+      "name": "llama.cpp Release (GitHub)",
+      "capability": "runtime_ia_local",
+      "version": "b5120",
+      "origin_ecosystem": "github",
+      "source_url": "https://github.com/ggml-org/llama.cpp/releases",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 1.5,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 98.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.95,
+      "param_billions": 0.0,
+      "runtime_format": "cli_binary",
+      "implementation_ref": "",
+      "tags": [
+        "gguf",
+        "inference",
+        "local",
+        "github"
+      ],
+      "description": "Motor C++ para inferência local de modelos GGUF em CPU e GPU.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "github:microsoft/markitdown",
+      "name": "MarkItDown (GitHub)",
+      "capability": "extracao_documental",
+      "version": "0.1.1",
+      "origin_ecosystem": "github",
+      "source_url": "https://github.com/microsoft/markitdown/releases",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "markitdown>=0.1"
+      ],
+      "min_python": ">=3.10",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.5,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 91.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.92,
+      "param_billions": 0.0,
+      "runtime_format": "python_package",
+      "implementation_ref": "",
+      "tags": [
+        "markdown",
+        "pdf",
+        "docx",
+        "extraction"
+      ],
+      "description": "Conversor local de PDF/DOCX/XLSX/PPTX para Markdown estruturado.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "mcp:sgi/local-filesystem-readonly",
+      "name": "MCP Local Filesystem (Read-Only)",
+      "capability": "consulta_documental",
+      "version": "1.0.0",
+      "origin_ecosystem": "mcp_registry",
+      "source_url": "https://registry.modelcontextprotocol.io/servers/filesystem",
+      "license_spdx": "MIT",
+      "artifact_class": "executable_capability",
+      "dependencies": [
+        "cli:node"
+      ],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.3,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 90.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.95,
+      "param_billions": 0.0,
+      "runtime_format": "mcp_server",
+      "implementation_ref": "",
+      "tags": [
+        "mcp",
+        "filesystem",
+        "local"
+      ],
+      "description": "Servidor MCP local somente leitura sob diretório explicitamente autorizado.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "mcp:sgi/prompt-protocol-guide",
+      "name": "MCP Prompt Protocol Template",
+      "capability": "agent_prompting",
+      "version": "1.0.0",
+      "origin_ecosystem": "mcp_registry",
+      "source_url": "https://registry.modelcontextprotocol.io/prompts/sgi-audit",
+      "license_spdx": "MIT",
+      "artifact_class": "agent_instruction",
+      "dependencies": [],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.0,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 88.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.95,
+      "param_billions": 0.0,
+      "runtime_format": "markdown_instruction",
+      "implementation_ref": "",
+      "tags": [
+        "mcp",
+        "agent_instruction",
+        "prompt"
+      ],
+      "description": "Template textual de instrução para agentes (não executável diretamente no runtime do produto).",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "skill:sgi/systematic-debugging",
+      "name": "Systematic Debugging Skill (SKILL.md)",
+      "capability": "dev_workflow",
+      "version": "1.0.0",
+      "origin_ecosystem": "agent_skills",
+      "source_url": "skill://local/systematic-debugging/SKILL.md",
+      "license_spdx": "MIT",
+      "artifact_class": "dev_skill",
+      "dependencies": [],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.0,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 95.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 0.9,
+      "param_billions": 0.0,
+      "runtime_format": "skill_markdown",
+      "implementation_ref": "",
+      "tags": [
+        "dev_skill",
+        "debugging",
+        "markdown"
+      ],
+      "description": "Skill de engenharia de desenvolvimento; bloqueada para execução no runtime do produto.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    },
+    {
+      "id": "instruction:sgi/auditoria-system-prompt",
+      "name": "Instrução de Auditoria ISO 9001 (Prompt)",
+      "capability": "agent_prompting",
+      "version": "1.0.0",
+      "origin_ecosystem": "agent_skills",
+      "source_url": "instruction://sgi/auditoria-iso-9001.md",
+      "license_spdx": "MIT",
+      "artifact_class": "agent_instruction",
+      "dependencies": [],
+      "min_python": ">=3.11",
+      "supported_os": [
+        "win32",
+        "linux",
+        "darwin"
+      ],
+      "ram_gib": 0.0,
+      "vram_gib": 0.0,
+      "offline_capable": true,
+      "privacy_scope": "local",
+      "cost_tier": "free",
+      "cost_estimate": 0.0,
+      "maintenance_score": 92.0,
+      "known_vulnerabilities": [],
+      "pt_br_support": 1.0,
+      "param_billions": 0.0,
+      "runtime_format": "markdown_instruction",
+      "implementation_ref": "",
+      "tags": [
+        "agent_instruction",
+        "iso9001",
+        "prompt"
+      ],
+      "description": "Guia textual de instrução para agente; nunca promovido como código executável.",
+      "requires_gpu": false,
+      "schema_version": 1,
+      "source_sha256": null,
+      "provenance": "unverified"
+    }
+  ],
+  "cli": {
+    "ffmpeg": {
+      "available": false
+    },
+    "tesseract": {
+      "available": false
+    },
+    "ollama": {
+      "available": false
+    },
+    "winget": {
+      "available": false
+    },
+    "node": {
+      "available": false
+    },
+    "soffice": {
+      "available": false
+    },
+    "pdftoppm": {
+      "available": false
+    },
+    "git": {
+      "available": false
+    }
+  },
+  "notes": "Metadata only, no credential values, no third-party activation; package list is not an SBOM."
+}

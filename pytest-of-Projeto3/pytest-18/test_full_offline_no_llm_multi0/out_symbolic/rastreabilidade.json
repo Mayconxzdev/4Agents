@@ -1,0 +1,79 @@
+[
+  {
+    "tool": "diagnostico",
+    "artifact_id": 6,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  },
+  {
+    "tool": "perfil_dados",
+    "artifact_id": 11,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  },
+  {
+    "tool": "bi_auto",
+    "artifact_id": 16,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  },
+  {
+    "tool": "processos",
+    "artifact_id": 26,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  },
+  {
+    "tool": "nrs",
+    "artifact_id": 30,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  },
+  {
+    "tool": "auditoria",
+    "artifact_id": 68,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  },
+  {
+    "tool": "nc_5w2h",
+    "artifact_id": 74,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  },
+  {
+    "tool": "procedimento",
+    "artifact_id": 83,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  },
+  {
+    "tool": "formulario",
+    "artifact_id": 93,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  },
+  {
+    "tool": "curso",
+    "artifact_id": 113,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  },
+  {
+    "tool": "sintese_executiva",
+    "artifact_id": 135,
+    "revision": 1,
+    "stale": false,
+    "stale_parts": []
+  }
+]

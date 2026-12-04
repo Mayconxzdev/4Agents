@@ -1,0 +1,38 @@
+TRANSCRIÇÃO ACESSÍVEL E DESCRIÇÃO VISUAL — [Rascunho] Capacitação Técnica — Biossegurança e EPIs na Coleta
+========================================================================
+
+[00:00:00.000 - 00:00:05.000] Capacitação Técnica — Biossegurança e EPIs na Coleta
+[Descrição visual]: Tela de capa com identidade institucional da Laboratório Horizonte Diagnósticos Ltda, título do curso e resumo da carga horária.
+Narração: Bem-vindos ao treinamento Capacitação Técnica — Biossegurança e EPIs na Coleta, preparado para Colaboradores e responsáveis operacionais de Laboratório Horizonte Diagnósticos Ltda (confirmar público-alvo) da Laboratório Horizonte Diagnósticos Ltda, com carga horária planejada de 2.58 horas.
+
+[00:00:05.000 - 00:00:10.000] Roteiro e Objetivos de Aprendizagem
+[Descrição visual]: Slide de agenda exibindo a sequência dos módulos e o fluxo de progressão pedagógica.
+Narração: O programa está organizado em 6 módulos progressivos, combinando base técnica, estudos de caso e prática verificável.
+
+[00:00:10.000 - 00:00:18.000] Biossegurança e EPIs na Coleta
+[Descrição visual]: Slide conceitual do módulo 1 com pontos-chave e destaque da atividade prática.
+Narração: Módulo 1: Biossegurança e EPIs na Coleta. Uso obrigatório de luvas nitrílicas, jaleco fechado e descarte em coletor perfurocortante conforme rotina do laboratório. Na atividade prática, a equipe aplicará os critérios e registros previstos.
+
+[00:00:18.000 - 00:00:26.000] 1. Recebimento e Conferência
+[Descrição visual]: Slide conceitual do módulo 2 com pontos-chave e destaque da atividade prática.
+Narração: Módulo 2: 1. Recebimento e Conferência. - Verificar integridade do frasco e vedação da tampa antes do cadastro. - Conferir nome completo, data de nascimento e código de barras do paciente. Na atividade prática, a equipe aplicará os critérios e registros previstos.
+
+[00:00:26.000 - 00:00:34.000] 1. Controle de Calibração de Termômetros
+[Descrição visual]: Slide conceitual do módulo 3 com pontos-chave e destaque da atividade prática.
+Narração: Módulo 3: 1. Controle de Calibração de Termômetros. Todos os termômetros de geladeira e caixas térmicas devem possuir certificado de calibração vigente. - Verificar etiqueta de validade da calibração semanalmente. Na atividade prática, a equipe aplicará os critérios e registros previstos.
+
+[00:00:34.000 - 00:00:42.000] Controle Térmico e Rastreabilidade
+[Descrição visual]: Slide conceitual do módulo 4 com pontos-chave e destaque da atividade prática.
+Narração: Módulo 4: Controle Térmico e Rastreabilidade. Conferir etiqueta com nome, data de nascimento e código de barras e monitorar a temperatura entre 2°C e 8°C a cada 2 horas. Na atividade prática, a equipe aplicará os critérios e registros previstos.
+
+[00:00:42.000 - 00:00:50.000] 2. Armazenamento e Transporte Interno
+[Descrição visual]: Slide conceitual do módulo 5 com pontos-chave e destaque da atividade prática.
+Narração: Módulo 5: 2. Armazenamento e Transporte Interno. - Registrar temperatura da caixa térmica a cada 2 horas na planilha de controle. - Utilizar luvas nitrílicas e jaleco fechado durante o manuseio de materiais biológicos. Na atividade prática, a equipe aplicará os critérios e registros previstos.
+
+[00:00:50.000 - 00:00:58.000] notas_unidade.txt
+[Descrição visual]: Slide conceitual do módulo 6 com pontos-chave e destaque da atividade prática.
+Narração: Módulo 6: notas_unidade.txt. - [ ] Verificar estoque de coletores perfurocortantes no início do plantão. Na atividade prática, a equipe aplicará os critérios e registros previstos.
+
+[00:00:58.000 - 00:01:02.500] Verificação de Aprendizagem e Próximos Passos
+[Descrição visual]: Slide de encerramento destacando a avaliação final, gabarito comentado e governança do instrutor.
+Narração: Concluímos os módulos técnicos. Na sequência, realize a avaliação de aprendizagem com 15 questões e utilize o checklist de campo.

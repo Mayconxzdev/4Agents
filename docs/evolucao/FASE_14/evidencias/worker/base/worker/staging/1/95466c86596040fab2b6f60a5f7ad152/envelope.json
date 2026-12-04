@@ -1,0 +1,17 @@
+{
+  "protocol": 1,
+  "task_id": "d93175f7d9ab527f2e130fd44859880137080a5ef56f2762ced7631f55ff7242",
+  "company_id": 1,
+  "scope_id": null,
+  "job_id": 1,
+  "node": "renderizar_paginas_adulterado",
+  "capability": "pdf_rasterize",
+  "attempt": 3,
+  "privacy": "internal",
+  "dpi": 144,
+  "max_pages": 30,
+  "input_name": "input.pdf",
+  "input_sha256": "23be1348725e0905df8c0006ca739bb332d6a4941d8e64b3e77d8534948cf4c5",
+  "expires_at": "2026-12-05T11:02:57.376986",
+  "token": "ffc00ff269d4068489e369b71caee24c8aca0d410e1352d681b32f6677cf9433"
+}

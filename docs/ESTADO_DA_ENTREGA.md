@@ -16,3 +16,17 @@
 - Validação em estação Windows da contratante com acervos reais (ex.: Vesper e Vent Rio).
 - Fornecimento de texto normativo licenciado caso deseje uso literal da `ISO/IEC 80079-34`.
 - Confirmação de escopo quanto a vídeo MP4 final/divulgação externa (item pedido como *"se possível"* no Áudio 4).
+
+
+## Estado do workspace — Missão 13A (03/12/2026)
+
+Main local sobre c8fbf677, alterações não commitadas; sem push. Regressão de código 326 aprovados, 1 ignorado. Descoberta pública real e teste GUI Windows offline de quatro domínios concluídos; inferência multicloud, benchmark remoto, modalidades adicionais e revisão independente pendentes. Estado da fase: **parcial, não homologada comercialmente**. O binário congelado v2.0.0 não foi reconstruído e não representa essas alterações. Consulte [relatório da fase](evolucao/FASE_13A/REVISAO_EXECUCAO_2026-12-03.md).
+
+
+## Missao 13B - 03/12/2026
+
+main local com 13A preservada. Discovery Lab: descoberta publica e lexical, metadados versionados, qualificacao/aprovacao/habilitacao, revogacao e rollback; integridade documental demonstrada no Windows com dados sinteticos. Regressao 347 passed, 1 skipped. Adaptador MCP loopback restrito testado; sandbox de terceiros, OAuth/transporte externo e homologacao comercial nao concluidos. Instalador congelado v2.0.0 inalterado. Ver docs/evolucao/FASE_13B/REVISAO_EXECUCAO_2026-12-03.md e GUIA_EXTENSAO.md.
+
+## Missao 14 - 04/12/2026
+
+Worker especializado separado, sobre a mesma base SQLite: envelope versionado com HMAC, lease, progresso, cancelamento cooperativo, retomada apos morte, checksum de entrada e saida, retry limitado, TTL e isolamento por empresa/escopo. Rasterizacao real de PDF (pypdfium2) executada em processo separado no Windows: 6 paginas em 547 ms contra 562 ms no modo local, 6/6 hashes conferidos; cancelamento e retomada comprovados. O app abre sem worker e sem rede. Hospedagem remota gratuita nao foi homologada: nenhuma conta autorizada e nenhuma opcao verificada oferece CPU/OCR sustentavel sem cartao. Instalador congelado v2.0.0 inalterado. Ver docs/evolucao/FASE_14/README.md.

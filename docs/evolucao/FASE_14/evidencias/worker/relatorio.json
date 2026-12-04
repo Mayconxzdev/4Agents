@@ -1,0 +1,199 @@
+{
+  "date": "2026-12-04T08:02:13",
+  "platform": "win32",
+  "python": "3.12.10",
+  "network_used": false,
+  "scenarios": {
+    "local_render": {
+      "mode": "local",
+      "pages": 6,
+      "duration_ms": 577,
+      "checksums": [
+        "489342b0f9755df3f1bfa406bfcd631ba15d6a0c6f9bf0b451a96796c414894f",
+        "476d31754bfc9e7f6bf08c2431a3b7d00ad23d3025e7b86b06f2c14e473b96f1",
+        "cb2b552ee825235a6870fef1a4b8f434d568b07a2404ba58988728b6000df701",
+        "1fa8650aa61ca94bc58b0a7eb9b0ad7e075dc07aef33c9cb07ac7127672c3405",
+        "f5cf022947ddb339bc811a3e0705b98b42d0e4a84794cf11f2fa8ed6ac6287fe",
+        "b6fe10b883deb60031ab920a6f118dba0119f1dac1d76ededccb6a0919434110"
+      ]
+    },
+    "separate_worker": {
+      "exit_code": 0,
+      "status": "done",
+      "attempt": 1,
+      "pages": 6,
+      "duration_ms": 685,
+      "progress_samples": [
+        {
+          "status": "queued",
+          "stage": "na fila",
+          "percent": 0
+        },
+        {
+          "status": "running",
+          "stage": "reivindicada",
+          "percent": 1
+        },
+        {
+          "status": "running",
+          "stage": "renderizando",
+          "percent": 20,
+          "pages_done": 1
+        },
+        {
+          "status": "running",
+          "stage": "renderizando",
+          "percent": 35,
+          "pages_done": 2
+        },
+        {
+          "status": "running",
+          "stage": "renderizando",
+          "percent": 50,
+          "pages_done": 3
+        },
+        {
+          "status": "running",
+          "stage": "renderizando",
+          "percent": 65,
+          "pages_done": 4
+        },
+        {
+          "status": "running",
+          "stage": "renderizando",
+          "percent": 80,
+          "pages_done": 5
+        },
+        {
+          "status": "done",
+          "stage": "concluida",
+          "percent": 100,
+          "pages_done": 6
+        }
+      ],
+      "artifacts": [
+        {
+          "name": "pagina-001.png",
+          "present": true,
+          "sha256_matches": true,
+          "bytes": 312073
+        },
+        {
+          "name": "pagina-002.png",
+          "present": true,
+          "sha256_matches": true,
+          "bytes": 312461
+        },
+        {
+          "name": "pagina-003.png",
+          "present": true,
+          "sha256_matches": true,
+          "bytes": 312551
+        },
+        {
+          "name": "pagina-004.png",
+          "present": true,
+          "sha256_matches": true,
+          "bytes": 312277
+        },
+        {
+          "name": "pagina-005.png",
+          "present": true,
+          "sha256_matches": true,
+          "bytes": 312549
+        },
+        {
+          "name": "pagina-006.png",
+          "present": true,
+          "sha256_matches": true,
+          "bytes": 311937
+        }
+      ],
+      "envelope": {
+        "protocol": 1,
+        "task_id": "4b29b588f83e05753d6ab1b6aaa9c5c4fa6175cd8e1ede38d8baec561c91ead9",
+        "company_id": 1,
+        "scope_id": null,
+        "job_id": 1,
+        "node": "renderizar_paginas",
+        "capability": "pdf_rasterize",
+        "attempt": 1,
+        "privacy": "internal",
+        "dpi": 180,
+        "max_pages": 6,
+        "input_name": "input.pdf",
+        "input_sha256": "23be1348725e0905df8c0006ca739bb332d6a4941d8e64b3e77d8534948cf4c5",
+        "expires_at": "2026-12-05T11:02:47.730115"
+      },
+      "worker_stdout": [
+        "{\"worker_id\": \"evidencia-14\", \"health\": {\"status\": \"ok\", \"queued\": 1, \"running\": 0, \"done\": 0, \"failed\": 0, \"cancelled\": 0, \"expired\": 0, \"stale_leases\": 0, \"last_update\": \"2026-12-04T11:02:47.731656\", \"staging\": \"C:\\\\Users\\\\Projeto3\\\\Desktop\\\\Gui\\\\docs\\\\evolucao\\\\FASE_14\\\\evidencias\\\\worker\\\\base\\\\worker\\\\staging\", \"secret_present\": true, \"protocol\": 1}}",
+        "{\"task_id\": 1, \"company_id\": 1, \"status\": \"done\", \"attempt\": 1, \"last_error\": \"\", \"progress\": {\"stage\": \"concluida\", \"percent\": 100, \"pages_done\": 6}}"
+      ]
+    },
+    "cancel": {
+      "reached_running": true,
+      "status": "cancelled",
+      "staging_removed": true,
+      "exit_code": 0
+    },
+    "resume_after_kill": {
+      "status": "done",
+      "attempt": 1,
+      "last_error": "",
+      "recovery_exit": 0,
+      "pages": 12
+    },
+    "refusals": {
+      "enqueue": {
+        "wrong_company": "PolicyRefusal",
+        "private_data": "PolicyRefusal"
+      },
+      "tampered_attempts": [
+        {
+          "status": "queued",
+          "attempt": 2,
+          "error": "checksum_mismatch"
+        },
+        {
+          "status": "queued",
+          "attempt": 3,
+          "error": "checksum_mismatch"
+        },
+        {
+          "status": "failed",
+          "attempt": 3,
+          "error": "checksum_mismatch"
+        }
+      ]
+    }
+  },
+  "app_open_without_worker_s": 33.219,
+  "health_before_worker": {
+    "status": "ok",
+    "queued": 0,
+    "running": 0,
+    "done": 0,
+    "failed": 0,
+    "cancelled": 0,
+    "expired": 0,
+    "stale_leases": 0,
+    "last_update": null,
+    "staging": "C:\\Users\\Projeto3\\Desktop\\Gui\\docs\\evolucao\\FASE_14\\evidencias\\worker\\base\\worker\\staging",
+    "secret_present": false,
+    "protocol": 1
+  },
+  "health_after": {
+    "status": "ok",
+    "queued": 0,
+    "running": 0,
+    "done": 2,
+    "failed": 1,
+    "cancelled": 1,
+    "expired": 0,
+    "stale_leases": 0,
+    "last_update": "2026-12-04T11:03:00.773286",
+    "staging": "C:\\Users\\Projeto3\\Desktop\\Gui\\docs\\evolucao\\FASE_14\\evidencias\\worker\\base\\worker\\staging",
+    "secret_present": true,
+    "protocol": 1
+  }
+}

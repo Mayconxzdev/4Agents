@@ -84,3 +84,10 @@ As duas configurações locais inicialmente salvas estavam com a conexão recusa
 | **Total** | **4/4** | **3,91 s em média** | **1.811** |
 
 Nenhuma credencial de inferência externa foi localizada na base e nas variáveis verificadas. A inferência autenticada, a recuperação entre serviços remotos em operação, a conferência em extrato do provedor e a comparação pareada de qualidade, latência e tokens ficaram pendentes. O resultado local mede exercícios sintéticos e serve como referência para essa futura comparação.
+
+
+## Atualização da Missão 13A — 03/12/2026
+
+No workspace, a política de preço usa Decimal exato e os resultados de chat distinguem teto de custo e custo reportado. Preço inesperado ou **custo não informado** interrompe a execução; não autoriza fallback faturável. No streaming OpenRouter o pedido inclui `stream_options.include_usage`; sem `usage.cost` explícito zero a rota é suspensa. O benchmark só grava rotas quando todas as amostras remotas bem-sucedidas comprovam custo zero observado. Visão remota requer SKU e endpoint concretos, preço de imagem explicitamente zero, retenção de segurança desabilitada, autorização vigente e dados públicos. Na descoberta desta rodada não houve endpoint de visão qualificado. A imagem é preparada com limites e sem metadados; OCR local é fallback parcial. O assistente dispõe de testes sintéticos de JSON e OCR com autorização explícita, sem envio automático de documentos. Não confundir recibo de teste, disponibilidade de catálogo e prova comercial da conta.
+
+Ver [relatório da fase 13A](evolucao/FASE_13A/REVISAO_EXECUCAO_2026-12-03.md). Regressão local: 326 aprovados, 1 ignorado. Nenhuma credencial remota configurada no ambiente verificado, nenhuma inferência real, e nenhuma nova rota direta multicloud habilitada. A fase permanece parcial. O instalador v2.0.0 anterior não inclui essas alterações.

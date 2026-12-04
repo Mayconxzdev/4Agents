@@ -1,0 +1,10 @@
+[
+  {
+    "name": "ocr_space",
+    "base_url": "https://openrouter.ai/api/v1",
+    "model": "openrouter/free",
+    "key_env": "vault:ocr_space",
+    "local": false,
+    "api_style": "compatible"
+  }
+]

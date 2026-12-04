@@ -14,6 +14,8 @@ import unicodedata
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from .ecosystem_metadata import digest
+from .ecosystem_integrity import verify_manifest
 
 ArtifactClass = Literal['executable_capability', 'ai_model', 'agent_instruction', 'dev_skill']
 PrivacyScope = Literal['local', 'external']
@@ -75,6 +77,9 @@ class CandidateArtifact(BaseModel):
     tags: tuple[str, ...] = ()
     description: str = ''
     requires_gpu: bool = False
+    schema_version: Literal[1] = 1
+    source_sha256: str | None = Field(default=None, pattern=r'^[0-9a-f]{64}$')
+    provenance: Literal['bundled', 'public_metadata', 'local_metadata', 'unverified'] = 'unverified'
 
     @field_validator('origin_ecosystem')
     @classmethod
@@ -790,6 +795,13 @@ def tabular_pandas_duckdb_execute(payload: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 BUILTIN_CANDIDATES: dict[str, CandidateArtifact] = {
+    'integrity.sha256_manifest': CandidateArtifact(
+        id='integrity.sha256_manifest', name='Verificacao de integridade documental SHA-256',
+        capability='integridade_documental', version='1.0.0', origin_ecosystem='builtin',
+        source_url='builtin://sgi/ecosystem_integrity/verify_manifest', license_spdx='MIT',
+        provenance='bundled', ram_gib=0.05, implementation_ref='integrity.sha256_manifest',
+        tags=('integridade documental','checksum','sha256','hash','documentos'),
+        description='Confere a revisao dos arquivos locais contra os hashes registrados no acervo.'),
     'lgpd.regex_checksum': CandidateArtifact(
         id='lgpd.regex_checksum',
         name='Anonimizador LGPD Regex + Mod-11 (v1)',
@@ -961,6 +973,7 @@ BUILTIN_CANDIDATES: dict[str, CandidateArtifact] = {
 }
 
 BUILTIN_IMPLEMENTATIONS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
+    'integrity.sha256_manifest': verify_manifest,
     'lgpd.regex_checksum': lgpd_regex_checksum_execute,
     'lgpd.contextual_nlp': lgpd_contextual_nlp_execute,
     'rerank.bm25_lexical': rerank_bm25_lexical_execute,
@@ -1875,13 +1888,21 @@ class MCPRegistryAdapter(EcosystemAdapter):
     ) -> list[CandidateArtifact]:
         if allow_network:
             try:
-                with client_factory(timeout=8, follow_redirects=True, trust_env=False) as client:
-                    resp = client.get('https://registry.modelcontextprotocol.io/v0.1/servers', params={'limit': min(limit, 20)})
+                with client_factory(timeout=8, follow_redirects=False, trust_env=False) as client:
+                    resp = client.get('https://registry.modelcontextprotocol.io/v0.1/servers', params={'limit': min(limit, 20), 'search': query[:120]})
                     resp.raise_for_status()
                     data = resp.json()
                 servers = data.get('servers') if isinstance(data, dict) else (data if isinstance(data, list) else [])
                 found: list[CandidateArtifact] = []
-                for srv in servers:
+                for entry in (servers or [])[:20]:
+                    if not isinstance(entry, dict):
+                        continue
+                    srv = entry.get('server', entry)
+                    if not isinstance(srv, dict):
+                        continue
+                    official = (entry.get('_meta') or {}).get('io.modelcontextprotocol.registry/official', {})
+                    if official.get('status') not in (None, 'active'):
+                        continue
                     name = str(srv.get('name') or srv.get('id') or '').strip()
                     if not name:
                         continue
@@ -1889,7 +1910,8 @@ class MCPRegistryAdapter(EcosystemAdapter):
                         id=f'mcp:{name}',
                         name=name[:140],
                         capability='mcp_connector',
-                        version=str(srv.get('version') or '1.0.0'),
+                        version=str(srv.get('version') or 'unknown')[:64],
+                        source_sha256=digest(srv), provenance='public_metadata',
                         origin_ecosystem='mcp_registry',
                         source_url=str(srv.get('repository', {}).get('url') or 'https://registry.modelcontextprotocol.io/'),
                         license_spdx='UNKNOWN',
@@ -1897,9 +1919,9 @@ class MCPRegistryAdapter(EcosystemAdapter):
                         ram_gib=0.35,
                         offline_capable=False,
                         privacy_scope='external',
-                        cost_tier='free',
-                        maintenance_score=80.0,
-                        pt_br_support=0.85,
+                        cost_tier='unknown',
+                        maintenance_score=0.0,
+                        pt_br_support=0.0,
                         runtime_format='mcp_server',
                         tags=('mcp', 'live'),
                         description=str(srv.get('description') or '')[:240],
@@ -1908,8 +1930,7 @@ class MCPRegistryAdapter(EcosystemAdapter):
                         found.append(cand)
                         if len(found) >= limit:
                             break
-                if found:
-                    return found
+                return found
             except (httpx.HTTPError, ValueError, KeyError, AttributeError):
                 pass
         return [c for c in self._OFFLINE_SEED if _matches_query(c, query)][:limit]
@@ -1977,7 +1998,9 @@ class AgentSkillsAdapter(EcosystemAdapter):
         for root in self.skills_dirs:
             if not root.exists() or not root.is_dir():
                 continue
-            for skill_md in sorted(root.glob('*/SKILL.md'))[:limit]:
+            for skill_md in sorted(root.glob('*/SKILL.md'))[:500]:
+                if not skill_md.resolve().is_relative_to(root.resolve()) or skill_md.stat().st_size > 256_000:
+                    continue
                 slug = skill_md.parent.name
                 cid = f'skill:{slug}'
                 if cid in seen:
@@ -1989,13 +2012,15 @@ class AgentSkillsAdapter(EcosystemAdapter):
                     version='1.0.0',
                     origin_ecosystem='agent_skills',
                     source_url=skill_md.as_uri(),
-                    license_spdx='MIT',
+                    license_spdx='UNKNOWN',
+                    source_sha256=__import__('hashlib').sha256(skill_md.read_bytes()).hexdigest(),
+                    provenance='local_metadata',
                     artifact_class='dev_skill',
                     ram_gib=0.0,
                     offline_capable=True,
                     privacy_scope='local',
-                    cost_tier='free',
-                    maintenance_score=90.0,
+                    cost_tier='unknown',
+                    maintenance_score=0.0,
                     pt_br_support=0.85,
                     runtime_format='skill_markdown',
                     tags=('dev_skill', 'local'),

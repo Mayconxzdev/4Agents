@@ -1,0 +1,10 @@
+{
+  "fixture::openrouter/free": {
+    "state": "closed",
+    "consecutive_failures": 0,
+    "opened_until": 0.0,
+    "ewma_latency_ms": 32.0,
+    "success_count": 1,
+    "last_ok_at": "2026-12-04T14:21:24+00:00"
+  }
+}

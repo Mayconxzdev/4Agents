@@ -1,0 +1,7 @@
+ÍNDICE DE ENTREGAS ORGANIZADAS — Acme Industria Ltda (Trabalho #1)
+====================================================================
+
+[00-Resumo-Executivo-e-Revisao] (3 arquivo(s))
+  - agenda-prazos-sgi.ics
+  - rascunho-comunicado-revisao.eml
+  - revisao-consolidada.json

@@ -17,14 +17,16 @@ from .ecosystem_catalog import (
     EXECUTABLE_ARTIFACT_CLASSES,
     CandidateArtifact,
     classify_artifact,
-    get_builtin_implementation,
+    get_builtin_implementation, get_builtin_candidate,
 )
-from .goals import ExecutionProfile, InputRequired
+from .goals import ExecutionProfile, InputRequired, Condition
+from .ecosystem_metadata import digest
 
 _SAFE_KEY_RE = re.compile(r'[^a-z0-9_.-]+')
 _MAJOR_VERSION_RE = re.compile(r'(\d+)')
 
 CAPABILITY_ALIASES: dict[str, tuple[str, ...]] = {
+    'integridade_documental': ('integridade documental','verificar hash','checksum documental','verificar integridade'),
     'anonimizacao_lgpd': (
         'lgpd',
         'anonimizacao',
@@ -232,6 +234,8 @@ def _extract_approved_records(registry_store: Any, capability: str) -> list[dict
     if hasattr(registry_store, 'store') and hasattr(registry_store.store, 'list_approved'):
         registry_store = registry_store.store
 
+    if hasattr(registry_store, 'path'):
+        registry_store = ensure_runtime_store(registry_store.path, bootstrap=False)
     if hasattr(registry_store, 'list_approved'):
         try:
             raw_items = list(registry_store.list_approved(capability=capability) or ())
@@ -349,7 +353,8 @@ def _normalize_record(item: Any) -> dict[str, Any] | None:
         'tags': [str(t).strip().lower() for t in (cand.get('tags') or ())],
         'description': str(cand.get('description') or ''),
         'status': status,
-        'approved': bool(approved_flag) and status not in ('rejected', 'revoked', 'disabled', 'quarantined'),
+        'approved': bool(approved_flag) and not extra.get('activation_required') and status in ('approved','enabled') and (not extra.get('metadata_sha256') or extra['metadata_sha256']==digest(cand)),
+        'metadata_sha256': extra.get('metadata_sha256'),
         'composite_score': composite_100,
         'quality_score': quality_100,
         'latency_ms': round(latency_ms, 3),
@@ -610,6 +615,10 @@ def _resolve_callable(
             return fn
     if callable(rec.get('callable')):
         return rec['callable']
+    canonical = get_builtin_candidate(rec['id'])
+    if (rec['origin_ecosystem'] != 'builtin' or canonical is None or canonical.capability != rec['capability']
+            or canonical.implementation_ref != rec['implementation_ref']):
+        return None
     for ref in (rec.get('implementation_ref'), rec.get('id')):
         if ref:
             fn = get_builtin_implementation(str(ref))
@@ -781,6 +790,12 @@ def _build_invocation_payload(capability: str, invocation: Any) -> dict[str, Any
     goal = getattr(invocation, 'goal', None)
     native = getattr(invocation, 'native', None)
 
+    if capability == 'integridade_documental':
+        if native is None:
+            raise InputRequired('Acervo local autorizado necessario.')
+        from .ecosystem_integrity import manifest_from_job
+        return manifest_from_job(native)
+
     if capability == 'anonimizacao_lgpd':
         if inputs.get('text') or inputs.get('texts'):
             return inputs
@@ -860,6 +875,9 @@ def register_ecosystem_capabilities(
             0 if rec['cost_tier'] == 'free' else 10
         )
 
+        # Catalog metadata cannot grant a callable from another artifact.
+        if rec['origin_ecosystem'] != 'builtin' and implementation_resolver is None:
+            continue
         spec = CapabilitySpec(
             key=spec_key,
             version=spec_version,
@@ -873,12 +891,24 @@ def register_ecosystem_capabilities(
             aliases=CAPABILITY_ALIASES.get(cap_output, tuple(rec['tags'][:6])),
             domain=CAPABILITY_DOMAINS.get(cap_output, 'ecossistema_adaptativo'),
             focus=f"{cap_output} {' '.join(rec['tags'])}".strip(),
+            preconditions=(Condition(path='documents',operation='nonempty'),) if cap_output=='integridade_documental' else (),
+            postconditions=(Condition(path='rows',operation='nonempty'),) if cap_output=='integridade_documental' else (),
         )
         if registry.get(spec.identity) is not None:
             continue
 
+        def _still_active(bound_rec):
+            # Read current on-disk approval, not a closure over an obsolete snapshot.
+            if not hasattr(registry_store, 'path'):
+                return True
+            current = ensure_runtime_store(registry_store.path, bootstrap=False).get_approved(bound_rec['id'])
+            return bool(current and digest(current['candidate']) == digest(bound_rec['raw_candidate'])
+                        and (not current.get('metadata_sha256') or current['metadata_sha256']==digest(current['candidate'])))
+
         def _make_available(bound_rec: dict[str, Any]):
             def _available(facts: dict[str, Any]) -> bool:
+                if not _still_active(bound_rec):
+                    return False
                 unavail = set(facts.get('unavailable_implementations') or ())
                 if bound_rec['id'] in unavail or bound_rec['implementation_ref'] in unavail:
                     return False
@@ -889,6 +919,8 @@ def register_ecosystem_capabilities(
 
         def _make_execute(bound_rec: dict[str, Any], bound_cap: str):
             def _execute(invocation: Any) -> dict[str, Any]:
+                if not _still_active(bound_rec):
+                    raise InputRequired('Capacidade desativada ou revisao alterada.')
                 fn = _resolve_callable(bound_rec, implementation_resolver)
                 if fn is None:
                     raise InputRequired(f"Implementação '{bound_rec['id']}' indisponível no runtime.")
@@ -900,6 +932,8 @@ def register_ecosystem_capabilities(
                     raise InputRequired(f"{bound_rec['id']}: {type(exc).__name__}: {exc}") from exc
                 if not isinstance(data, dict):
                     raise InputRequired(f"{bound_rec['id']} retornou payload fora do contrato.")
+                if not _still_active(bound_rec):
+                    raise InputRequired('Capacidade desativada durante a execucao.')
                 latency_ms = round((time.monotonic() - t0) * 1000.0, 3)
                 out_data = dict(data)
                 out_data.setdefault('implementation_id', bound_rec['id'])

@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import httpx
 from pypdf import PdfReader
 
-from .cloud_gate import CloudMeter, OCR_LIMITS, OCR_SPACE
+from .cloud_gate import CloudMeter, OCR_LIMITS, OCR_SPACE, credential_scope
 from .goals import InputRequired
 from .provider_settings import OCR_FREE_VAULT_NAME, get_secret
 
@@ -35,6 +35,20 @@ def configured(folder):
 
 def supported(filename):
     return Path(filename).suffix.lower() in _FORMATS
+
+
+def cache_identity(cache, *, company_id, scope_id, document_id, document_sha256, key):
+    """Cache key bound to provider, credential and the exact source hash.
+
+    The credential scope keeps results produced under a different OCR.space
+    key/plan out of the cache, mirroring the chat cache rule; company, scope
+    and source hash keep tenants and documents apart.
+    """
+    return cache.build_key(
+        company_id=company_id, scope_id=scope_id,
+        schema_name=f'ocr.space/free:por:v1:{credential_scope("ocr.space", key)}',
+        prompt='', sources=[{'id': document_id, 'sha256': document_sha256}],
+        privacy_mode='external_public', task_kind='ocr')
 
 
 def recognize_public(path, classification, key, folder, *, expected_hash=None, authorize=None,
@@ -133,9 +147,8 @@ def run_ocr(invocation, *, remote=False):
                 if not _accept_key(key) or not current_permission():
                     raise ValueError('O OCR externo exige chave própria e autorização vigente da empresa e do documento.')
                 cache = CloudResultCache(folder)
-                identity = cache.build_key(company_id=company.id, scope_id=job.scope_id,
-                    schema_name='ocr.space/free:por:v1', prompt='', sources=[{'id':doc.id,'sha256':doc.sha256}],
-                    privacy_mode='external_public', task_kind='ocr')
+                identity = cache_identity(cache, company_id=company.id, scope_id=job.scope_id,
+                    document_id=doc.id, document_sha256=doc.sha256, key=key)
                 try:
                     entry = cache.get(identity)
                 except (OSError, ValueError):

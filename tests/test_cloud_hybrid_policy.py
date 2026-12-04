@@ -142,7 +142,8 @@ def test_transient_error_moves_to_another_compatible_free_sku(tmp_path, monkeypa
         seen.append(body['model'])
         if body['model'] == 'new/unavailable:free':
             return httpx.Response(503)
-        return httpx.Response(200, json={'choices':[{'message':{'content':'{"title":"modelo alternativo"}'}}]})
+        return httpx.Response(200, json={'choices':[{'message':{'content':'{"title":"modelo alternativo"}'}}],
+                                         'usage':{'cost':0}})
 
     factory = lambda **kw: httpx.Client(transport=httpx.MockTransport(handle), **kw)
     data, meta = route_call(Draft,'Pedido público',[],{'_data_dir':tmp_path,'allow_external':True},
@@ -183,7 +184,7 @@ def test_cached_result_expires_with_passage_scope_and_remote_permission(tmp_path
         sent.append(json.loads(request.content))
         payload = json.loads(sent[-1]['messages'][-1]['content'])
         return httpx.Response(200, json={'choices':[{'message':{'content':json.dumps(
-            {'title':payload['fontes'][0]['text']})}}]})
+            {'title':payload['fontes'][0]['text']})}}], 'usage':{'cost':0}})
 
     factory = lambda **kw: httpx.Client(transport=httpx.MockTransport(handle), **kw)
     options = {'_data_dir':tmp_path, 'allow_external':True, 'enable_cache':True, 'scope_id':1}

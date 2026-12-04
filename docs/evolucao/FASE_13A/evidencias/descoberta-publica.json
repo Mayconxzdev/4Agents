@@ -1,0 +1,650 @@
+{
+  "schema_version": 1,
+  "executed_at": "2026-12-03T19:11:56+00:00",
+  "mode": "public_discovery",
+  "gateway": "openrouter",
+  "catalog": {
+    "method": "GET",
+    "endpoint": "https://openrouter.ai/api/v1/models",
+    "authorization": "none",
+    "http_status": 200,
+    "body_sha256": "b09369fa1ce69606e41044998c26197d884aa352e4c17d50ca7960bb8a493812",
+    "latency_ms": 1200.8
+  },
+  "catalog_row_count": 468,
+  "models": [
+    {
+      "id": "baidu/ernie-5.5-flash-preview:free",
+      "canonical_slug": "baidu/ernie-5.5-flash-preview-20261110",
+      "announced": true,
+      "account_verified": false,
+      "inference_tested": false,
+      "context_length": 1024000,
+      "input_modalities": [
+        "text"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supported_parameters": [
+        "include_reasoning",
+        "max_tokens",
+        "reasoning",
+        "reasoning_effort",
+        "response_format",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_p"
+      ],
+      "price_class": "catalog_zero",
+      "pricing_usd": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "weights_license": null,
+      "endpoint_discovery": {
+        "method": "GET",
+        "endpoint": "https://openrouter.ai/api/v1/models/baidu/ernie-5.5-flash-preview:free/endpoints",
+        "authorization": "none",
+        "http_status": 200,
+        "body_sha256": "06f33887c3d9bd609ea363f781cffb943783fd2c26e6dbc86d1f653899ebc21a",
+        "latency_ms": 94.3,
+        "announced_endpoints": [
+          {
+            "provider_name": "Baidu",
+            "context_length": 1024000,
+            "max_completion_tokens": 921600,
+            "supported_parameters": [
+              "include_reasoning",
+              "max_tokens",
+              "reasoning",
+              "reasoning_effort",
+              "response_format",
+              "structured_outputs",
+              "temperature",
+              "tool_choice",
+              "tools",
+              "top_p"
+            ],
+            "pricing_usd": {
+              "prompt": "0",
+              "completion": "0",
+              "discount": "0"
+            },
+            "price_class": "catalog_zero",
+            "zdr_reported": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "google/gemma-4-26b-a4b-it:free",
+      "canonical_slug": "google/gemma-4-26b-a4b-it-20260403",
+      "announced": true,
+      "account_verified": false,
+      "inference_tested": false,
+      "context_length": 262144,
+      "input_modalities": [
+        "image",
+        "text",
+        "video"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supported_parameters": [
+        "include_reasoning",
+        "max_tokens",
+        "reasoning",
+        "response_format",
+        "seed",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_p"
+      ],
+      "price_class": "catalog_zero",
+      "pricing_usd": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "weights_license": null,
+      "endpoint_discovery": {
+        "method": "GET",
+        "endpoint": "https://openrouter.ai/api/v1/models/google/gemma-4-26b-a4b-it:free/endpoints",
+        "authorization": "none",
+        "http_status": 200,
+        "body_sha256": "604c9a75386560f2a8d64554814473dae58f79e1840c912b9200482a43986df1",
+        "latency_ms": 88.4,
+        "announced_endpoints": [
+          {
+            "provider_name": "Google AI Studio",
+            "context_length": 262144,
+            "max_completion_tokens": 32768,
+            "supported_parameters": [
+              "include_reasoning",
+              "max_tokens",
+              "reasoning",
+              "response_format",
+              "seed",
+              "temperature",
+              "tool_choice",
+              "tools",
+              "top_p"
+            ],
+            "pricing_usd": {
+              "prompt": "0",
+              "completion": "0",
+              "discount": "0"
+            },
+            "price_class": "catalog_zero",
+            "zdr_reported": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "google/gemma-4-31b-it:free",
+      "canonical_slug": "google/gemma-4-31b-it-20260402",
+      "announced": true,
+      "account_verified": false,
+      "inference_tested": false,
+      "context_length": 262144,
+      "input_modalities": [
+        "image",
+        "text",
+        "video"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supported_parameters": [
+        "include_reasoning",
+        "max_tokens",
+        "reasoning",
+        "response_format",
+        "seed",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_p"
+      ],
+      "price_class": "catalog_zero",
+      "pricing_usd": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "weights_license": null,
+      "endpoint_discovery": {
+        "method": "GET",
+        "endpoint": "https://openrouter.ai/api/v1/models/google/gemma-4-31b-it:free/endpoints",
+        "authorization": "none",
+        "http_status": 200,
+        "body_sha256": "f6eaf8b4458cbde2e75694c29f770d4839ea9c7c4b352c1a79164f2bf980b3d0",
+        "latency_ms": 69.3,
+        "announced_endpoints": [
+          {
+            "provider_name": "Google AI Studio",
+            "context_length": 262144,
+            "max_completion_tokens": 32768,
+            "supported_parameters": [
+              "include_reasoning",
+              "max_tokens",
+              "reasoning",
+              "response_format",
+              "seed",
+              "temperature",
+              "tool_choice",
+              "tools",
+              "top_p"
+            ],
+            "pricing_usd": {
+              "prompt": "0",
+              "completion": "0",
+              "discount": "0"
+            },
+            "price_class": "catalog_zero",
+            "zdr_reported": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "liquid/lfm-3-1.7b:free",
+      "canonical_slug": "liquid/lfm-3-1.7b-20261106",
+      "announced": true,
+      "account_verified": false,
+      "inference_tested": false,
+      "context_length": 262144,
+      "input_modalities": [
+        "text"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logprobs",
+        "max_completion_tokens",
+        "max_tokens",
+        "min_p",
+        "presence_penalty",
+        "reasoning",
+        "repetition_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_logprobs",
+        "top_p"
+      ],
+      "price_class": "catalog_zero",
+      "pricing_usd": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "weights_license": null
+    },
+    {
+      "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "canonical_slug": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning-20260428",
+      "announced": true,
+      "account_verified": false,
+      "inference_tested": false,
+      "context_length": 256000,
+      "input_modalities": [
+        "audio",
+        "image",
+        "text",
+        "video"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supported_parameters": [
+        "include_reasoning",
+        "max_tokens",
+        "reasoning",
+        "seed",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_p"
+      ],
+      "price_class": "catalog_zero",
+      "pricing_usd": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "weights_license": null,
+      "endpoint_discovery": {
+        "method": "GET",
+        "endpoint": "https://openrouter.ai/api/v1/models/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free/endpoints",
+        "authorization": "none",
+        "http_status": 200,
+        "body_sha256": "740e36fe3ef2fe50d62b96786c86a384eb2c9da7ae5013cdd017747b10398978",
+        "latency_ms": 109.2,
+        "announced_endpoints": [
+          {
+            "provider_name": "Nvidia",
+            "context_length": 256000,
+            "max_completion_tokens": 65536,
+            "supported_parameters": [
+              "include_reasoning",
+              "max_tokens",
+              "reasoning",
+              "seed",
+              "temperature",
+              "tool_choice",
+              "tools",
+              "top_p"
+            ],
+            "pricing_usd": {
+              "prompt": "0",
+              "completion": "0",
+              "discount": "0"
+            },
+            "price_class": "catalog_zero",
+            "zdr_reported": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "canonical_slug": "nvidia/nemotron-3-ultra-550b-a55b-20260604",
+      "announced": true,
+      "account_verified": false,
+      "inference_tested": false,
+      "context_length": 1000000,
+      "input_modalities": [
+        "text"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supported_parameters": [
+        "include_reasoning",
+        "max_tokens",
+        "reasoning",
+        "reasoning_effort",
+        "seed",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_p"
+      ],
+      "price_class": "catalog_zero",
+      "pricing_usd": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "weights_license": null
+    },
+    {
+      "id": "nvidia/nemotron-3.5-lightning:free",
+      "canonical_slug": "nvidia/nemotron-3.5-lightning-20260807",
+      "announced": true,
+      "account_verified": false,
+      "inference_tested": false,
+      "context_length": 1000000,
+      "input_modalities": [
+        "text"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supported_parameters": [
+        "include_reasoning",
+        "max_tokens",
+        "reasoning",
+        "seed",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_p"
+      ],
+      "price_class": "catalog_zero",
+      "pricing_usd": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "weights_license": null
+    },
+    {
+      "id": "nvidia/nemotron-3.5-super-vl:free",
+      "canonical_slug": "nvidia/nemotron-3.5-super-vl-20261015",
+      "announced": true,
+      "account_verified": false,
+      "inference_tested": false,
+      "context_length": 1000000,
+      "input_modalities": [
+        "image",
+        "text",
+        "video"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supported_parameters": [
+        "include_reasoning",
+        "max_tokens",
+        "reasoning",
+        "response_format",
+        "seed",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_p"
+      ],
+      "price_class": "catalog_zero",
+      "pricing_usd": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "weights_license": null,
+      "endpoint_discovery": {
+        "method": "GET",
+        "endpoint": "https://openrouter.ai/api/v1/models/nvidia/nemotron-3.5-super-vl:free/endpoints",
+        "authorization": "none",
+        "http_status": 200,
+        "body_sha256": "1b9428ddf642cde4103669d1ac87729b980d61d1d4df361e5ab89c69a0ead030",
+        "latency_ms": 117.5,
+        "announced_endpoints": [
+          {
+            "provider_name": "Nvidia",
+            "context_length": 1000000,
+            "max_completion_tokens": 131072,
+            "supported_parameters": [
+              "include_reasoning",
+              "max_tokens",
+              "reasoning",
+              "response_format",
+              "seed",
+              "structured_outputs",
+              "temperature",
+              "tool_choice",
+              "tools",
+              "top_p"
+            ],
+            "pricing_usd": {
+              "prompt": "0",
+              "completion": "0",
+              "discount": "0"
+            },
+            "price_class": "catalog_zero",
+            "zdr_reported": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "openrouter/free",
+      "canonical_slug": "openrouter/free",
+      "announced": true,
+      "account_verified": false,
+      "inference_tested": false,
+      "context_length": 200000,
+      "input_modalities": [
+        "image",
+        "text"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logprobs",
+        "max_completion_tokens",
+        "max_tokens",
+        "min_p",
+        "presence_penalty",
+        "reasoning",
+        "reasoning_effort",
+        "repetition_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_logprobs",
+        "top_p"
+      ],
+      "price_class": "catalog_zero",
+      "pricing_usd": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "weights_license": null
+    },
+    {
+      "id": "particle-ai/particle-1:free",
+      "canonical_slug": "particle-ai/particle-1-20261027",
+      "announced": true,
+      "account_verified": false,
+      "inference_tested": false,
+      "context_length": 1048576,
+      "input_modalities": [
+        "image",
+        "text"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supported_parameters": [
+        "frequency_penalty",
+        "include_reasoning",
+        "logprobs",
+        "max_tokens",
+        "min_p",
+        "presence_penalty",
+        "reasoning",
+        "reasoning_effort",
+        "repetition_penalty",
+        "response_format",
+        "seed",
+        "stop",
+        "structured_outputs",
+        "temperature",
+        "tool_choice",
+        "tools",
+        "top_k",
+        "top_logprobs",
+        "top_p"
+      ],
+      "price_class": "catalog_zero",
+      "pricing_usd": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "weights_license": null,
+      "endpoint_discovery": {
+        "method": "GET",
+        "endpoint": "https://openrouter.ai/api/v1/models/particle-ai/particle-1:free/endpoints",
+        "authorization": "none",
+        "http_status": 200,
+        "body_sha256": "d700b18733e372c5283325eb414febb410f0c0d662cfe552f4ce7e357b4123aa",
+        "latency_ms": 82.5,
+        "announced_endpoints": [
+          {
+            "provider_name": "Particle AI",
+            "context_length": 1048576,
+            "max_completion_tokens": 943718,
+            "supported_parameters": [
+              "frequency_penalty",
+              "include_reasoning",
+              "logprobs",
+              "max_tokens",
+              "min_p",
+              "presence_penalty",
+              "reasoning",
+              "reasoning_effort",
+              "repetition_penalty",
+              "response_format",
+              "seed",
+              "stop",
+              "structured_outputs",
+              "temperature",
+              "tool_choice",
+              "tools",
+              "top_k",
+              "top_logprobs",
+              "top_p"
+            ],
+            "pricing_usd": {
+              "prompt": "0",
+              "completion": "0",
+              "discount": "0"
+            },
+            "price_class": "catalog_zero",
+            "zdr_reported": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "recursive/flint-v1.1:free",
+      "canonical_slug": "recursive/flint-v1.1-20261202",
+      "announced": true,
+      "account_verified": false,
+      "inference_tested": false,
+      "context_length": 262144,
+      "input_modalities": [
+        "text"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supported_parameters": [
+        "include_reasoning",
+        "logprobs",
+        "max_tokens",
+        "reasoning",
+        "response_format",
+        "seed",
+        "stop",
+        "temperature",
+        "tools",
+        "top_logprobs",
+        "top_p"
+      ],
+      "price_class": "catalog_zero",
+      "pricing_usd": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "weights_license": null
+    },
+    {
+      "id": "scaledown/toolcall:free",
+      "canonical_slug": "scaledown/toolcall-20261201",
+      "announced": true,
+      "account_verified": false,
+      "inference_tested": false,
+      "context_length": 1000000,
+      "input_modalities": [
+        "text"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supported_parameters": [
+        "tool_choice",
+        "tools"
+      ],
+      "price_class": "catalog_zero",
+      "pricing_usd": {
+        "prompt": "0",
+        "completion": "0"
+      },
+      "weights_license": null
+    }
+  ],
+  "configuration_inspected": false,
+  "inference_requests": 0,
+  "account_limits_verified": false,
+  "portal_local_limits": {
+    "rpm": 20,
+    "rpd": 50,
+    "tpm": 64000,
+    "tpd": 400000
+  },
+  "references": {
+    "limits": "https://openrouter.ai/docs/api/reference/limits",
+    "privacy_and_price_guard": "https://openrouter.ai/docs/guides/routing/provider-selection",
+    "metadata": "https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties",
+    "endpoints": "https://openrouter.ai/docs/api/api-reference/endpoints/list-all-endpoints-for-a-model"
+  }
+}

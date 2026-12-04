@@ -1,0 +1,41 @@
+{
+  "platform": "windows",
+  "window_visible": true,
+  "status": "aguardando revisão",
+  "tools": [
+    "diagnostico",
+    "integridade_documental",
+    "bi_auto"
+  ],
+  "new_capability": "integridade_documental",
+  "data": {
+    "rows": [
+      {
+        "document_id": 1,
+        "expected_sha256": "4a17b915a3a74ce784abe68a7d1d5762486135cef222392d0322e20b9f10be77",
+        "actual_sha256": "4a17b915a3a74ce784abe68a7d1d5762486135cef222392d0322e20b9f10be77",
+        "state": "match"
+      }
+    ],
+    "all_match": true,
+    "review_required": true,
+    "implementation_id": "integrity.sha256_manifest",
+    "ecosystem_trace": {
+      "capability": "integridade_documental",
+      "selected_id": "integrity.sha256_manifest",
+      "selected_version": "1.0.0",
+      "privacy_scope": "local",
+      "latency_ms": 0.0
+    }
+  },
+  "bundle_members": [
+    "LEIA-ME.txt",
+    "relatorio-geral.docx",
+    "resultados.json",
+    "01-diagnostico/relatorio.docx",
+    "02-integridade_documental/relatorio.docx",
+    "03-bi_auto/relatorio.docx",
+    "rastreabilidade.json"
+  ],
+  "notes": "QtTest native widgets, actual confirmation dialog buttons; no external UIA."
+}

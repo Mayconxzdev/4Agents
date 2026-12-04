@@ -1,0 +1,17 @@
+{
+  "watch_folders": [],
+  "recurring_routines": [
+    {
+      "id": "rot-c0037158",
+      "company_id": 1,
+      "scope_id": null,
+      "title": "Revisão Mensal de Indicadores e Ações",
+      "request_text": "A partir da planilha de indicadores, atualizar BI e plano 5W2H de desvios",
+      "cadence_days": 30,
+      "next_due_date": "2027-01-03",
+      "last_run_job_id": 1,
+      "last_run_at": "2026-12-04T14:33:17.371566+00:00"
+    }
+  ],
+  "integrations": {}
+}

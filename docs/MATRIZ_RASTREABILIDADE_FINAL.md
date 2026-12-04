@@ -39,3 +39,41 @@ Os pontos abaixo dependem exclusivamente de validação comercial, jurídica ou 
 2. **Prioridade comercial de vídeo final e peças de divulgação (Áudio 4):** O áudio original pediu cursos com apostila e apresentação *"e, se for possível, até a construção já do vídeo e material de divulgação"*. O Portal SGI gera o plano pedagógico completo, apostila PDF, slides PPTX com notas de narração e estrutura de roteiro; a renderização de vídeo MP4 narrado/editado ou peças gráficas publicitárias externas não foi empacotada no instalador offline (`107,90 MB`) para manter leveza e ausência de dependências pesadas (`FFmpeg`/TTS pesado), cabendo à contratante confirmar se o formato atual (apostila + slides + roteiro + kit didático) encerra o escopo ou se deseja orçamento/módulo complementar.
 3. **Homologação prática com dados reais da Vesper e Vent Rio:** Por sigilo e separação de ambientes, a homologação definitiva usou apenas perfis sintéticos inéditos. A validação final com documentos confidenciais reais dessas clientes deve ser conduzida diretamente pela consultora na sua máquina Windows.
 4. **Parecer legal, certificação e assinatura técnica:** Todo documento, enquadramento de NR ou plano de ação gerado sai em modo de **revisão obrigatória**, cabendo à profissional habilitada assinar, datar e assumir responsabilidade técnica (ART/RT/SESMT).
+
+
+## Adendo de rastreabilidade — Missão 13A (03/12/2026)
+
+Preserva-se a matriz histórica. Este adendo registra exclusivamente evidências novas, não uma nova homologação comercial. Objetivos resumidos dos áudios 0–4 conforme missão; transcrições integrais não foram revalidadas nesta execução.
+
+| Áudio | Requisito preservado | Evidência nova / pendência |
+|---|---|---|
+| 0 | Quatro especialidades cooperativas | Pedido único executado na GUI Windows offline, 4 domínios e 7 resultados; nuvem multicloud pendente. |
+| 1 | Gestão e ISO 9001/14001/45001/80079-34 | Auditoria sintética exportada; sem redistribuição de normas, julgamento profissional preservado. Benchmark remoto pendente. |
+| 2 | GED, formulários, indicadores e relatórios | Formulário e indicador (total 20) exportados; novos testes de visão, OCR parcial, escopo e cache. |
+| 3 | SST/NRs | Resultado NR sintético exportado, revisão técnica obrigatória; sem validação comercial. |
+| 4 | Curso, apostila, apresentação, vídeo e divulgação quando viável | Curso e pacote gerados pelo pipeline existente no teste Windows; não se declara homologação visual integral nem novas rotas STT/TTS/imagem. |
+
+[Evidências da fase 13A](evolucao/FASE_13A/REVISAO_EXECUCAO_2026-12-03.md). Status geral: parcial, 326 testes aprovados/1 ignorado; sem credenciais externas, sem inferência remota autenticada. A versão congelada do instalador permanece inalterada.
+
+
+## Adendo Missao 13B (03/12/2026)
+
+Objetivos dos audios 0-4 mantidos, sem presumir transcricoes nao acessadas:
+- 0: registro, coordenador e fila compartilhados preservados; extensao integrada.
+- 1: capacidades de gestao e normas mantidas; verificacao SHA-256 apoia acervo, nao certifica conformidade.
+- 2: nova capacidade integridade_documental, com revisao, hash e exportacao rastreavel.
+- 3: SST/NRs mantidos; nenhuma conclusao normativa automatica nova.
+- 4: cursos e exportacoes existentes preservados pela regressao; nenhuma nova homologacao de video/audio.
+
+Evidencia: docs/evolucao/FASE_13B/REVISAO_EXECUCAO_2026-12-03.md. 347 testes aprovados, 1 ignorado; homologacao parcial, MCP externo/sandbox de terceiros pendentes.
+
+
+## Adendo Missao 14 (04/12/2026)
+
+| Audio | Requisito preservado | Evidencia nova / pendencia |
+|---|---|---|
+| 0 | Quatro especialidades integradas | Fila e coordenador compartilhados; worker e sub-tarefa do trabalho, nao uma segunda fila. |
+| 2 | GED, formularios, indicadores e relatorios | Rasterizacao real de paginas de PDF com checksum, progresso e cancelamento; documento privado recusado. |
+| 4 | Curso, apostila, apresentacao, video e divulgacao | Renderizacao de PDF habilitada como servico; video/audio continuam sem rota nova. |
+
+Evidencia: docs/evolucao/FASE_14/README.md. Worker local separado homologado; hospedagem remota gratuita bloqueada por ausencia de conta autorizada e por limites verificados (Cloudflare Free: 10 ms de CPU; Render Free: 512 MB e hibernacao). Instalador congelado inalterado.

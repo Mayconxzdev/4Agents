@@ -89,6 +89,12 @@ def initialize_storage(folder):
                 ''')
         if 'replay_key' not in job_columns:
             conn.exec_driver_sql('ALTER TABLE consultation_jobs ADD COLUMN replay_key VARCHAR(64)')
+        task_columns={r[1] for r in conn.exec_driver_sql('PRAGMA table_info(worker_tasks)')}
+        for name,definition in [
+            ('dpi','INTEGER NOT NULL DEFAULT 144'),
+            ('max_pages','INTEGER NOT NULL DEFAULT 30'),
+        ]:
+            if task_columns and name not in task_columns:conn.exec_driver_sql(f'ALTER TABLE worker_tasks ADD COLUMN {name} {definition}')
         conn.exec_driver_sql('CREATE UNIQUE INDEX IF NOT EXISTS ix_job_replay ON consultation_jobs(replay_key)')
         for operation in ('UPDATE', 'DELETE'):
             conn.exec_driver_sql(f'''

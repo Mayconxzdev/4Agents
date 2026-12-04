@@ -31,3 +31,12 @@ Consulta executada em `02/12/2026` na API pública OSV (`https://api.osv.dev/v1/
 3. **Vídeos finais e materiais gráficos publicitários (Áudio 4):** O sistema gera a estrutura didática, apostila PDF, slides PPTX com notas de locução e roteiro; não realiza renderização automática de vídeo MP4 narrado nem peças publicitárias externas.
 4. **Limitação visual pontual em gráfico de apostila longa (`v2.0.0`):** Em apostilas com 8 ou mais módulos simultâneos no gráfico horizontal da capa interna, os rótulos curtos do eixo X (`M1: ...` a `M8: ...`) podem ficar muito próximos uns dos outros (sem afetar páginas internas ou legibilidade do conteúdo).
 5. **Responsabilidade técnica e parecer legal:** O Portal SGI apoia o diagnóstico, a organização e a redação técnica; ele não substitui auditoria certificadora oficial, laudos assinados de insalubridade/periculosidade ou parecer jurídico formal.
+
+
+## Adendo de seguranca - Missao 13B
+
+Descoberta nao instala nem autoriza codigo. Skills de desenvolvimento permanecem dados instrucionais separados; candidatas externas nao passam a executar pela interface. Benchmark no processo nao equivale a sandbox de sistema operacional. Hash de metadados nao equivale a assinatura de codigo. MCP experimental restringe HTTP loopback, schemas e dados sinteticos; sem autenticacao externa ou acesso a acervo real. Registro tem lock no processo; revisao independente e isolamento de terceiros pendentes. Guia e evidencias em docs/evolucao/FASE_13B/.
+
+## Adendo de seguranca - Missao 14 (04/12/2026)
+
+O worker de renderizacao recebe apenas uma copia autorizada do PDF em pasta de staging por empresa, envelope JSON assinado com HMAC-SHA256 e o checksum do arquivo. Nunca recebe o banco, o acervo privado, credenciais ou documentos marcados como locais; documento privado e recusado antes da copia. A entrada e reverificada no worker e a saida e conferida de novo pelo Portal antes da conclusao. Tarefas vivem na mesma base SQLite do trabalho, com lease, retry limitado (3), TTL e purga; o app abre e opera sem o worker e sem rede, caindo para execucao local. Riscos residuais: cancelamento e cooperativo; residuo de uma pagina em renderizacao depende do TTL; o worker local confia no sistema de arquivos e no segredo HMAC do proprio PC; nao ha atestacao remota nem worker remoto homologado. Evidencias em docs/evolucao/FASE_14/.
