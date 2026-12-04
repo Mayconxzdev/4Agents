@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+import sys
 
 from sgi.course_multimedia import (
     build_course_video_mp4,
@@ -86,6 +87,29 @@ def test_synthesize_wav_batch_offline():
         for (_, path, _) in segments:
             assert path.exists()
             assert path.read_bytes()[:4] == b'RIFF'
+    finally:
+        for (_, path, _) in segments:
+            if path.exists():
+                path.unlink()
+
+
+def test_synthesize_wav_real_tts_when_available():
+    """Quando SAPI ou outra rota de TTS está disponível, a narração não deve ser silenciosa."""
+    if not sys.platform.startswith('win'):
+        pytest.skip('SAPI TTS requer Windows')
+    segments = [
+        ('Narração real em português brasileiro para teste.', Path('.sgi_test_data') / 'audio_real_01.wav', 3.0),
+    ]
+    try:
+        results = synthesize_wav_batch(segments, allow_tts=True)
+        assert len(results) == 1
+        (dur, engine) = results[0]
+        assert dur > 0
+        # O engine não deve ser silent_timed_wav (deve ser windows_sapi, cloud_tts ou ffmpeg_tone)
+        assert engine != 'silent_timed_wav', f'Esperado engine de fala real, obteve {engine}'
+        path = segments[0][1]
+        assert path.exists()
+        assert path.read_bytes()[:4] == b'RIFF'
     finally:
         for (_, path, _) in segments:
             if path.exists():

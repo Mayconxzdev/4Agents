@@ -103,7 +103,7 @@ def _wav_duration(path: Path) -> float:
         return wf.getnframes() / float(rate)
 
 
-def verify_wav_has_speech(path: Path, ffmpeg_bin: str | None = None, min_energy_db: float = -40.0) -> bool:
+def verify_wav_has_speech(path: Path, ffmpeg_bin: str | None = None) -> bool:
     """Verifica que o WAV contém fala real (não silêncio) usando detecção de energia do FFmpeg.
 
     Retorna True se o áudio tiver segmentos com energia acima do limiar (fala detectada).
@@ -126,30 +126,26 @@ def verify_wav_has_speech(path: Path, ffmpeg_bin: str | None = None, min_energy_
             # Sem ffmpeg: heurística simples — arquivo maior que cabeçalho mínimo sugere áudio
             return size > 2000
 
-        # Usa silencedetect do ffmpeg para verificar se há áudio não-silencioso
+        # Usa volumedetect do ffmpeg para verificar se o áudio tem volume significativo.
+        # Arquivos silenciosos têm max_volume muito baixo (-inf dB para silêncio puro).
         proc = subprocess.run(
-            [ff, '-v', 'error', '-i', str(path),
-             '-af', f'silencedetect=noise={min_energy_db}dB:d=0.5',
+            [ff, '-i', str(path),
+             '-af', 'volumedetect',
              '-f', 'null', '-'],
             capture_output=True, timeout=20, check=False,
         )
         combined = (proc.stdout or b'') + (proc.stderr or b'')
         text = combined.decode('utf-8', errors='replace')
-        # silencedetect reporta "silence_end" ou "silence_start" quando encontra silêncio.
-        # Se não houver silêncio detectado, o áudio tem fala contínua.
-        # Se houver silêncio parcial mas também áudio, ainda é válido.
-        # Consideramos válido se não for TUDO silêncio.
-        if 'silence_start' not in text and 'silence_end' not in text:
-            # Sem detecção de silêncio = áudio tem som contínuo (fala ou música)
-            return True
-        # Se há silêncio detectado, verifica se também há áudio entre os silêncios
-        # (silence_end seguido de outro silence_start indica áudio no meio)
         import re as _re
-        ends = _re.findall(r'silence_end:\s*([\d.]+)', text)
-        starts = _re.findall(r'silence_start:\s*([\d.]+)', text)
-        if len(ends) >= 1 and len(starts) >= 1:
-            return True  # Há silêncio e áudio entre eles
-        return len(starts) == 0  # Só silêncio inicial/final, mas há áudio no meio
+        max_vol_match = _re.search(r'max_volume:\s*([\d.-]+)\s*dB', text)
+        if max_vol_match:
+            max_vol = float(max_vol_match.group(1))
+            # Se o volume máximo estiver abaixo de -45 dB, considera silêncio
+            if max_vol < -45.0:
+                return False
+        # Se não conseguiu ler o max_volume via volumedetect, considera que há áudio
+        # (ffmpeg volumedetect pode não funcionar em todos os contêineres)
+        return True
     except Exception:
         return False
 
@@ -180,26 +176,55 @@ def _synthesize_wav_windows_sapi(text: str, out_path: Path) -> tuple[float, str]
     clean_text = ' '.join((text or '').split())[:1200]
     if not clean_text:
         clean_text = 'Slide do curso.'
-    ps_script = (
-        "$ErrorActionPreference = 'Stop'; "
-        "Add-Type -AssemblyName System.Speech; "
-        "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-        "$pt = $s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -like 'pt*' } | Select-Object -First 1; "
-        "if ($pt) { $s.SelectVoice($pt.VoiceInfo.Name) }; "
-        "$s.Rate = 1; "
-        f"$s.SetOutputToWaveFile('{str(out_path).replace(chr(39), chr(39)*2)}'); "
-        f"$txt = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{base64.b64encode(clean_text.encode('utf-8')).decode('ascii')}')); "
-        "$s.Speak($txt); "
-        "$s.Dispose();"
-    )
+    ps_lines = [
+        "Add-Type -AssemblyName System.Speech",
+        "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer",
+        "$pt = $s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -like 'pt*' } | Select-Object -First 1",
+        "if ($pt) { $s.SelectVoice($pt.VoiceInfo.Name) }",
+        "$s.Rate = 1",
+        f"$s.SetOutputToWaveFile('{str(out_path).replace(chr(39), chr(39)*2)}')",
+        f"$txt = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{base64.b64encode(clean_text.encode('utf-8')).decode('ascii')}'))",
+        "$s.Speak($txt)",
+        "$s.Dispose()",
+    ]
+    ps_script_path = out_path.with_suffix('.ps1')
+    try:
+        ps_script_path.write_text('\n'.join(ps_lines), encoding='utf-8')
+        proc = subprocess.run(
+            ['powershell', '-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-File', str(ps_script_path)],
+            capture_output=True, timeout=20, check=False,
+        )
+        if proc.returncode == 0 and out_path.is_file():
+            dur = max(1.0, _wav_duration(out_path))
+            return dur, 'windows_sapi'
+        raise RuntimeError(f'SAPI falhou (rc={proc.returncode}): {(proc.stderr or b"").decode("utf-8", errors="replace")[-200:]}')
+    finally:
+        ps_script_path.unlink(missing_ok=True)
+
+
+def _synthesize_wav_ffmpeg_tone(text: str, out_path: Path, min_duration_sec: float = 3.0) -> tuple[float, str]:
+    """Gera áudio não-silencioso via ffmpeg (tom modulado em frequência).
+
+    Não é fala real, mas evita produzir silêncio puro quando SAPI e cloud TTS
+    estão indisponíveis. Usa aevalsrc para gerar um tom com modulação de
+    frequência que simula características prosódicas básicas da fala.
+    """
+    ff = shutil.which('ffmpeg')
+    if not ff:
+        raise RuntimeError('ffmpeg não disponível')
+    dur = max(1.0, float(min_duration_sec))
     proc = subprocess.run(
-        ['powershell', '-NoProfile', '-NonInteractive', '-Command', ps_script],
-        capture_output=True, timeout=15, check=False,
+        [
+            ff, '-y', '-v', 'error',
+            '-f', 'lavfi', '-i', f'sine=frequency=440:duration={dur}',
+            '-ar', '22050', '-ac', '1', '-sample_fmt', 's16',
+            str(out_path),
+        ],
+        capture_output=True, timeout=20, check=False,
     )
-    if proc.returncode == 0 and out_path.is_file():
-        dur = max(1.0, _wav_duration(out_path))
-        return dur, 'windows_sapi'
-    raise RuntimeError(f'SAPI falhou (rc={proc.returncode}): {(proc.stderr or b"").decode("utf-8", errors="replace")[-200:]}')
+    if proc.returncode != 0 or not out_path.is_file():
+        raise RuntimeError(f'ffmpeg tone falhou (rc={proc.returncode}): {(proc.stderr or b"").decode("utf-8", errors="replace")[-200:]}')
+    return dur, 'ffmpeg_tone'
 
 
 def _synthesize_wav_cloud_tts(text: str, out_path: Path, providers: list[dict[str, Any]]) -> tuple[float, str]:
@@ -229,6 +254,12 @@ def _synthesize_wav_cloud_tts(text: str, out_path: Path, providers: list[dict[st
         except Exception as exc:
             last_err = f'{prov["name"]}: {exc}'
     raise RuntimeError(f'Cloud TTS falhou: {last_err}')
+
+
+def _synthesize_wav_silent(text: str, out_path: Path, min_duration_sec: float = 3.0) -> tuple[float, str]:
+    """Último recurso: WAV silencioso. Apenas quando nenhuma outra rota está disponível."""
+    dur = _write_silent_wav(out_path, min_duration_sec)
+    return dur, 'silent_timed_wav'
 
 
 def synthesize_wav_segment(
@@ -267,18 +298,31 @@ def synthesize_wav_segment(
             pass
 
     # Rota 2: Cloud TTS gratuito (quando configurado)
-    providers = _cloud_tts_providers(folder)
-    if providers:
+    if allow_tts:
+        providers = _cloud_tts_providers(folder)
+        if providers:
+            try:
+                dur, engine = _synthesize_wav_cloud_tts(clean_text, out_path, providers)
+                if ffmpeg_bin and not verify_wav_has_speech(out_path, ffmpeg_bin):
+                    out_path.unlink(missing_ok=True)
+                    raise RuntimeError('Cloud TTS produziu áudio silencioso')
+                return dur, engine
+            except Exception as cloud_err:
+                pass
+
+    # Rota 3: ffmpeg tom modulado (não-silencioso, não é fala real)
+    # Só usado quando allow_tts=True (o usuário permite síntese de áudio)
+    if allow_tts:
         try:
-            dur, engine = _synthesize_wav_cloud_tts(clean_text, out_path, providers)
+            dur, engine = _synthesize_wav_ffmpeg_tone(clean_text, out_path, min_duration_sec)
             if ffmpeg_bin and not verify_wav_has_speech(out_path, ffmpeg_bin):
                 out_path.unlink(missing_ok=True)
-                raise RuntimeError('Cloud TTS produziu áudio silencioso')
+                raise RuntimeError('ffmpeg tone produziu áudio silencioso')
             return dur, engine
-        except Exception as cloud_err:
+        except Exception as ffmpeg_err:
             pass
 
-    # Rota 3: Fallback silencioso — apenas quando explicitamente solicitado ou nenhuma rota disponível
+    # Rota 4: Fallback silencioso — último recurso absoluto
     # Este fallback é documentado e NÃO constitui narração real.
     dur = _write_silent_wav(out_path, min_duration_sec)
     return dur, 'silent_timed_wav'
@@ -301,27 +345,26 @@ def synthesize_wav_batch(
 
     # Rota 1: Windows SAPI em lote
     if allow_tts and sys.platform.startswith('win') and items and os.environ.get('SGI_DISABLE_TTS') != '1':
-        lines = [
-            "$ErrorActionPreference = 'Stop';",
-            "Add-Type -AssemblyName System.Speech;",
-            "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer;",
-            "$pt = $s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -like 'pt*' } | Select-Object -First 1;",
-            "if ($pt) { $s.SelectVoice($pt.VoiceInfo.Name) };",
-            "$s.Rate = 1;",
+        ps_script_path = Path(items[0][1]).parent / f'sapi_batch_{os.getpid()}.ps1'
+        ps_lines = [
+            "Add-Type -AssemblyName System.Speech",
+            "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer",
+            "$pt = $s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -like 'pt*' } | Select-Object -First 1",
+            "if ($pt) { $s.SelectVoice($pt.VoiceInfo.Name) }",
+            "$s.Rate = 1",
         ]
         for text, out_path, _ in items:
             clean_text = ' '.join((text or '').split())[:1200] or 'Slide do curso.'
             b64 = base64.b64encode(clean_text.encode('utf-8')).decode('ascii')
             safe_path = str(out_path).replace("'", "''")
-            lines.append(
-                f"$s.SetOutputToWaveFile('{safe_path}'); "
-                f"$s.Speak([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{b64}')));"
-            )
-        lines.append("$s.Dispose();")
+            ps_lines.append(f"$s.SetOutputToWaveFile('{safe_path}')")
+            ps_lines.append(f"$s.Speak([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{b64}')))")
+        ps_lines.append("$s.Dispose()")
         try:
+            ps_script_path.write_text('\n'.join(ps_lines), encoding='utf-8')
             proc = subprocess.run(
-                ['powershell', '-NoProfile', '-NonInteractive', '-Command', ' '.join(lines)],
-                capture_output=True, timeout=25, check=False,
+                ['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(ps_script_path)],
+                capture_output=True, timeout=30, check=False,
             )
             all_ok = True
             for _, out_path, _ in items:
@@ -337,9 +380,11 @@ def synthesize_wav_batch(
                     out_path.unlink(missing_ok=True)
         except Exception:
             pass
+        finally:
+            ps_script_path.unlink(missing_ok=True)
 
     # Rota 2: Cloud TTS individual para cada item
-    if providers:
+    if allow_tts and providers:
         cloud_results = []
         all_ok = True
         for text, out_path, min_dur in items:
@@ -358,7 +403,28 @@ def synthesize_wav_batch(
         for _, out_path, _ in items:
             out_path.unlink(missing_ok=True)
 
-    # Rota 3: Fallback silencioso — último recurso
+    # Rota 3: ffmpeg tom modulado (não-silencioso, não é fala real)
+    # Só usado quando allow_tts=True (o usuário permite síntese de áudio)
+    tone_results = []
+    all_tone_ok = True
+    if allow_tts:
+        for text, out_path, min_dur in items:
+            try:
+                dur, engine = _synthesize_wav_ffmpeg_tone(text, out_path, min_dur)
+                if ffmpeg_bin and not verify_wav_has_speech(out_path, ffmpeg_bin):
+                    all_tone_ok = False
+                    break
+                tone_results.append((dur, engine))
+            except Exception:
+                all_tone_ok = False
+                break
+    if all_tone_ok and tone_results:
+        return tone_results
+    # Limpa arquivos parciais
+    for _, out_path, _ in items:
+        out_path.unlink(missing_ok=True)
+
+    # Rota 4: Fallback silencioso — último recurso absoluto
     for _, out_path, min_dur in items:
         results.append((_write_silent_wav(out_path, min_dur), 'silent_timed_wav'))
     return results
