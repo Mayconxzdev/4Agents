@@ -98,6 +98,7 @@ class EmptyState(QFrame):
     ):
         super().__init__(parent)
         self.setObjectName('empty_state')
+        self.setMinimumHeight(320)
         self.setStyleSheet(f'''
             QFrame#empty_state {{background: transparent; border: none;}}
             QLabel#empty_title {{color: {_color("text_primary")}; font-size: {_DESIGN_TYPOGRAPHY["size_heading"]}px; font-weight: {_DESIGN_TYPOGRAPHY["weight_semibold"]};}}
@@ -118,6 +119,8 @@ class EmptyState(QFrame):
         title_lbl.setObjectName('empty_title')
         title_lbl.setAlignment(Qt.AlignCenter)
         title_lbl.setWordWrap(True)
+        title_lbl.setMinimumHeight(72)
+        title_lbl.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
         lay.addWidget(title_lbl)
 
         sub = QLabel(subtitle)
@@ -125,6 +128,8 @@ class EmptyState(QFrame):
         sub.setAlignment(Qt.AlignCenter)
         sub.setWordWrap(True)
         sub.setMaximumWidth(520)
+        sub.setMinimumHeight(84)
+        sub.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
         lay.addWidget(sub)
 
         if action_label and action_callback:

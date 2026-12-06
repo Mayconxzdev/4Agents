@@ -537,7 +537,7 @@ def record_course_review(service, cid, course_id, status, notes, reviewer, *, sc
         return node.id
 
 
-def export_course_kit(service, cid, course_id, out_path=None, *, include_video=True, scope_id=None) -> bytes:
+def export_course_kit(service, cid, course_id, out_path=None, *, include_video=False, scope_id=None) -> bytes:
     from io import BytesIO
     from pathlib import Path
     from zipfile import ZipFile, ZIP_DEFLATED

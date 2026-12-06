@@ -52,6 +52,9 @@ _COMPANY = SimpleNamespace(name='Acme Indústria Ltda')
 def test_hours_requested():
     assert hours_requested('curso de 8 horas') == 8.0
     assert hours_requested('capacitação de 16h') == 16.0
+    assert hours_requested('treinamento de duas horas com apostila') == 2.0
+    assert hours_requested('curso de oito horas para operadores') == 8.0
+    assert hours_requested('treinamento de meia hora') == 0.5
     assert hours_requested('treinamento rápido') is None
 
 
@@ -208,9 +211,13 @@ def test_build_full_course_artifacts():
             self._extra = None
 
     course_data = SimpleCourse()
-    artifacts, meta = build_full_course_artifacts(course_data, _COMPANY, include_video=False, allow_tts=False)
+    artifacts, meta = build_full_course_artifacts(course_data, _COMPANY, allow_tts=False)
     assert isinstance(artifacts, dict)
     assert len(artifacts) >= 1
+    assert 'apostila.pdf' in artifacts and 'slides.pptx' in artifacts
+    assert not any(name.endswith(('.mp4', '.srt', '.vtt')) for name in artifacts)
+    assert 'video-status.txt' not in artifacts
+    assert meta['video']['available'] is False
 
 
 # ---------------------------------------------------------------------------
@@ -256,3 +263,47 @@ def test_build_scorm12_package():
     palette = resolve_course_branding(_COMPANY, 'operacional')
     zip_bytes = build_scorm12_package(course_data, lg, narration, 'Acme Indústria Ltda', palette)
     assert zip_bytes[:2] == b'PK'
+
+
+def test_requested_hours_in_words_does_not_complete_course_with_insufficient_sources(tmp_path):
+    """A UI não pode aprovar um curso de 30 min como um curso solicitado de 2h."""
+    import time
+    from sgi.native_service import Service
+    from sgi.goals import ExecutionProfile
+
+    svc = Service(tmp_path / "dados")
+    try:
+        cid = svc.add_company(
+            "Empresa Didática Fictícia", sector="Montagem industrial",
+            description="Bancadas de montagem e prensa de peças",
+        )
+        pop = tmp_path / "procedimento.md"
+        pop.write_text(
+            "# Montagem industrial\n"
+            "Conferir proteção da máquina e o checklist antes da montagem.\n"
+            "Registrar lote, inspeção e eventual não conformidade.\n"
+            "Documentar falhas e não liberar peças até uma nova verificação.\n",
+            encoding="utf-8",
+        )
+        docid = svc.import_file(cid, pop, execution_profile=ExecutionProfile.SYMBOLIC)
+        jid = svc.create_job(
+            cid, "treinamento",
+            "Crie um treinamento de duas horas sobre montagem industrial com apostila, "
+            "slides, exercícios, avaliação e gabarito revisáveis.",
+            [docid], research=False, execution_profile=ExecutionProfile.SYMBOLIC,
+        )
+        deadline = time.monotonic() + 40.0
+        job = None
+        while time.monotonic() < deadline:
+            job = next(j for j in svc.jobs(cid) if j["id"] == jid)
+            if job["status"] in ("aguardando revisão", "pausado", "cancelado"):
+                break
+            time.sleep(0.15)
+        assert job and job["status"] == "aguardando revisão"
+        course = next(r for r in job["results"] if r["tool"] == "curso")
+        assert course["data"]["duration_hours"] < 2.0
+        assert any(q["key"] == "course_extra_sources" for q in job.get("missing_questions", []))
+        assert job["goal_met"] is False
+        assert any("incompleto" in n.lower() for n in job.get("planning_notes", []))
+    finally:
+        svc.close()

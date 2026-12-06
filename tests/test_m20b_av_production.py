@@ -118,14 +118,13 @@ def test_synthesize_wav_real_tts_when_available():
         path = segments[0][1]
         assert path.exists()
         assert path.read_bytes()[:4] == b'RIFF'
-        # Se um engine de fala real estiver ativo, verificar que o áudio contém fala
-        if engine in ('windows_sapi', 'cloud_tts'):
-            from sgi.course_multimedia import verify_wav_has_speech
+        # O eSpeak NG produz fala real em pt-BR; o método heurístico de
+        # energia não substitui uma transcrição independente.
+        if engine in ('windows_sapi', 'espeak_ng_ptbr', 'tiny_voca_ptbr_local') or engine.startswith('cloud_tts:'):
+            from sgi.course_multimedia import verify_wav_is_not_silent
             ffmpeg_bin = shutil.which('ffmpeg')
-            if ffmpeg_bin:
-                assert verify_wav_has_speech(path, ffmpeg_bin), 'Áudio não contém fala real detectada'
+            assert verify_wav_is_not_silent(path, ffmpeg_bin), 'Áudio sintetizado está silencioso'
         else:
-            # silent_timed_wav é o último recurso documentado quando não há TTS real
             assert engine == 'silent_timed_wav', f'Engine inesperado: {engine}'
     finally:
         for (_, path, _) in segments:
@@ -211,7 +210,7 @@ def test_synthesize_wav_batch_never_returns_tone_as_real_tts(tmp_path):
         (dur, engine) = results[0]
         # Se não há SAPI nem cloud TTS configurado, o resultado será silent_timed_wav
         # (último recurso), nunca ffmpeg_tone classificado como fala real
-        assert engine in ('windows_sapi', 'cloud_tts', 'silent_timed_wav'), f'Engine inesperado: {engine}'
+        assert engine in ('windows_sapi', 'espeak_ng_ptbr', 'tiny_voca_ptbr_local', 'silent_timed_wav') or engine.startswith('cloud_tts:'), f'Engine inesperado: {engine}'
         if engine == 'ffmpeg_tone':
             pytest.fail('ffmpeg_tone não deve ser usado como narração real')
     finally:

@@ -177,7 +177,7 @@ class Window(QMainWindow):
         scopes.addWidget(button('Unidades',self.manage_scopes))
         scopes.addWidget(button('Memória',self.open_memory))
         bl.addLayout(scopes)
-        self.scroll=QScrollArea();self.scroll.setWidgetResizable(True);self.page=QWidget();self.page.setObjectName('canvas');self.content=QVBoxLayout(self.page);self.content.setContentsMargins(1,2,8,12);self.content.setSpacing(14);self.content.setSizeConstraint(QVBoxLayout.SetMinimumSize);self.scroll.setWidget(self.page);bl.addWidget(self.scroll,1)
+        self.scroll=QScrollArea();self.scroll.setWidgetResizable(True);self.page=QWidget();self.page.setObjectName('canvas');self.content=QVBoxLayout(self.page);self.content.setContentsMargins(1,2,8,12);self.content.setSpacing(14);self.content.setAlignment(Qt.AlignTop);self.content.setSizeConstraint(QVBoxLayout.SetMinimumSize);self.scroll.setWidget(self.page);bl.addWidget(self.scroll,1)
         self.status=label('Pronto para trabalhar offline. Seus dados ficam neste computador.','sub');bl.addWidget(self.status);outer.addWidget(body,1)
         QShortcut(QKeySequence('Ctrl+K'),self,activated=self.open_global_search)
         QShortcut(QKeySequence('Ctrl+N'),self,activated=lambda:self.work())
@@ -240,7 +240,15 @@ class Window(QMainWindow):
         self.active_page = _ACTIVE_MAP.get(title, title)
         for b in self.nav:
             b.setProperty('active',b.text()==self.active_page);b.style().unpolish(b);b.style().polish(b)
-        self.content.addWidget(label(title,'heading'));self.content.addWidget(label(subtitle,'sub',True))
+        # Evita que o layout vertical distribua 150px para cada rótulo.
+        heading_label=label(title,'heading')
+        heading_label.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Fixed)
+        heading_label.setFixedHeight(42)
+        subtitle_label=label(subtitle,'sub',True)
+        subtitle_label.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Fixed)
+        subtitle_label.setFixedHeight(46)
+        self.content.addWidget(heading_label)
+        self.content.addWidget(subtitle_label)
     def reload_companies(self,selected=None):
         previous=self.cid
         self.company_combo.blockSignals(True);self.company_combo.clear();self.company_combo.addItem('Selecione uma empresa',None)
@@ -497,8 +505,7 @@ class Window(QMainWindow):
             self.content.addWidget(ctx_card)
 
         # 4 clean agent cards + free-form prompt
-        w,l=card()
-        l.addWidget(label('Área principal do trabalho','cardtitle'))
+        w=ModernCard(title='Área principal do trabalho')
         agent_grid=QGridLayout();agent_grid.setSpacing(10)
         self.agent_cards={}
         for i,(key,(num,title,desc,_default_prompt)) in enumerate(OBJECTIVES.items()):
@@ -511,13 +518,13 @@ class Window(QMainWindow):
             btn.clicked.connect(lambda checked=False,k=key:self.work(k))
             agent_grid.addWidget(btn,i//2,i%2)
             self.agent_cards[key]=btn
-        l.addLayout(agent_grid)
-        l.addWidget(label('O que você precisa receber?','cardtitle'))
+        w.add_layout(agent_grid)
+        w.add_widget(label('O que você precisa receber?','cardtitle'))
         self.prompt=QPlainTextEdit()
         self.prompt.setPlaceholderText('Descreva o trabalho desejado (você pode combinar diagnóstico, NRs, indicadores, curso ou formulários no mesmo pedido).')
         self.prompt.setPlainText(OBJECTIVES[objective][3])
         self.prompt.setMinimumHeight(92);self.prompt.setMaximumHeight(150)
-        l.addWidget(self.prompt)
+        w.add_widget(self.prompt)
         self.execution_profile=QComboBox()
         self.execution_profile.setAccessibleName('Modo de execução')
         for profile, title in (
@@ -531,27 +538,26 @@ class Window(QMainWindow):
             if profile == ExecutionProfile.EXTERNAL_AI and not has_cloud_ai:
                 continue
             self.execution_profile.addItem(title, profile.value)
-        l.addWidget(label('Modo de execução','sub'))
-        l.addWidget(self.execution_profile)
+        w.add_widget(label('Modo de execução','sub'))
+        w.add_widget(self.execution_profile)
         self.content.addWidget(w)
 
         # Attachments with real drag-and-drop
-        w,l=card()
-        l.addWidget(label('Anexos e evidências','cardtitle'))
+        w=ModernCard(title='Anexos e evidências')
         r=QHBoxLayout()
         r.addWidget(button('+ Adicionar arquivos',self.import_files))
         r.addWidget(button('Local / Público',self.toggle_doc_confidentiality))
         r.addWidget(button('Nova revisão',self.replace_selected_doc))
         r.addWidget(button('Remover',self.delete_selected_doc))
         r.addStretch()
-        l.addLayout(r)
+        w.add_layout(r)
         self.doclist=FileDropListWidget()
         self.doclist.setMinimumHeight(105);self.doclist.setMaximumHeight(185)
         self.doclist.filesDropped.connect(self.import_file_paths)
         self.doclist.unsupportedDropped.connect(lambda names:QMessageBox.warning(self,'Formato não aceito','Arquivos ignorados (aceitos: PDF, DOCX, XLSX, CSV, PPTX, TXT, MD, imagens):\n'+'\n'.join(names)))
-        l.addWidget(self.doclist)
+        w.add_widget(self.doclist)
         self.load_docs()
-        l.addWidget(label('Arraste arquivos para a lista ou use “Adicionar arquivos”. O modo escolhido controla a leitura de imagens e digitalizações.','sub',True))
+        w.add_widget(label('Arraste arquivos para a lista ou use “Adicionar arquivos”. O modo escolhido controla a leitura de imagens e digitalizações.','sub',True))
         self.content.addWidget(w)
 
         # Smart defaults + collapsible "Opções avançadas" (closed by default)
@@ -1018,6 +1024,47 @@ class Window(QMainWindow):
         from native_ecosystem_ui import ecosystem_lab_dialog
         d=ecosystem_lab_dialog(self)
         d.exec()
+    def open_voice_setup(self):
+        """Provisiona voz offline opcional apenas após confirmação da usuária."""
+        import subprocess
+        if sys.platform != 'win32':
+            QMessageBox.warning(self,'Voz em português','A configuração automática está disponível no Windows.')
+            return
+        choices=[
+            Path(getattr(sys,'_MEIPASS',Path(sys.executable).parent))/'scripts'/'instalar_voz_ptbr.ps1',
+            Path(sys.executable).resolve().parent/'scripts'/'instalar_voz_ptbr.ps1',
+            Path(__file__).resolve().parent/'scripts'/'instalar_voz_ptbr.ps1',
+        ]
+        script=next((p for p in choices if p.is_file()),None)
+        if script is None:
+            QMessageBox.warning(self,'Voz em português','Instalador opcional de voz não foi incluído nesta distribuição.')
+            return
+        question=(
+            'Instalar recursos gratuitos de narração em português brasileiro?\n\n'
+            'Os modelos públicos serão baixados somente após sua autorização. '
+            'O eSpeak NG usa GPL; o Tiny Voca usa Apache 2.0. '
+            'O software de voz roda localmente, sem enviar os roteiros à nuvem.\n\n'
+            'A instalação pode exigir conexão com a internet e espaço em disco.'
+        )
+        approved=QMessageBox.question(
+            self,'Instalar narração pt-BR',question,
+            QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if approved!=QMessageBox.StandardButton.Yes:
+            return
+        try:
+            subprocess.Popen(
+                ['powershell.exe','-NoProfile','-NoExit','-File',str(script),'-AceitarLicencas'],
+                cwd=str(script.parent),
+                creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),
+                close_fds=True,
+            )
+        except OSError as exc:
+            QMessageBox.warning(self,'Voz em português',f'Não foi possível abrir o assistente de voz: {exc}')
+            return
+        self.status.setText('Assistente de voz aberto em janela separada. Confirme as opções na janela.')
+        QMessageBox.information(self,'Narração pt-BR','Assistente de instalação aberto. Ele verificará licenças, modelos e narração de teste. Reabra o Portal após a conclusão.')
     def settings(self):
         from native_ux_polish import apply_ux_theme
         self.page_start('Configurações','Ajustes simples de conforto visual, diagnóstico, backup e recursos opcionais.')
@@ -1034,7 +1081,7 @@ class Window(QMainWindow):
         cur_sc=float(prefs.get('font_scale',1.0))
         scale_idx=min(range(scale_cb.count()),key=lambda i:abs(scale_cb.itemData(i)-cur_sc))
         scale_cb.setCurrentIndex(scale_idx)
-        hc_chk=QCheckBox('Ativar modo Alto Contraste (WCAG AAA)')
+        hc_chk=QCheckBox('Alto contraste (WCAG AAA)')
         hc_chk.setChecked(bool(prefs.get('high_contrast',False)))
         def _apply_a11y():
             updated=self.s.save_ux_preferences({'font_scale':scale_cb.currentData(),'high_contrast':hc_chk.isChecked()})
@@ -1042,7 +1089,7 @@ class Window(QMainWindow):
             self.status.setText('Preferências de acessibilidade aplicadas.')
         a_row.addWidget(scale_cb)
         a_row.addWidget(hc_chk,1)
-        a_row.addWidget(button('Aplicar aparência',_apply_a11y,True))
+        a_row.addWidget(button('Aplicar',_apply_a11y,True))
         l.addLayout(a_row)
         self.content.addWidget(w)
 
@@ -1050,14 +1097,17 @@ class Window(QMainWindow):
         w,l=card();l.addWidget(label('Saúde do computador, backup e restauração','cardtitle'))
         l.addWidget(label(f"Pasta de dados local: {self.s.folder}",'sub',True))
         d_row=QHBoxLayout()
-        d_row.addWidget(button('Diagnóstico do computador',self.open_diagnostics,True))
-        d_row.addWidget(button('Gerenciador de Rollback',self.open_backup_manager))
+        d_row.addWidget(button('Diagnóstico',self.open_diagnostics,True))
+        d_row.addWidget(button('Rollback',self.open_backup_manager))
         d_row.addWidget(button('Assistente inicial',self.open_first_run))
         l.addLayout(d_row)
-        b_row=QHBoxLayout()
-        b_row.addWidget(button('Criar backup',self.backup))
-        b_row.addWidget(button('Restaurar backup em nova pasta',self.restore_backup))
-        b_row.addWidget(button('Abrir pasta de dados',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.s.folder)))))
+        # Duas linhas evitam corte e rolagem horizontal em telas pequenas.
+        b_row=QGridLayout()
+        b_row.setColumnStretch(0,1)
+        b_row.setColumnStretch(1,1)
+        b_row.addWidget(button('Criar backup',self.backup),0,0)
+        b_row.addWidget(button('Restaurar backup em nova pasta',self.restore_backup),0,1)
+        b_row.addWidget(button('Abrir pasta de dados',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.s.folder)))),1,0,1,2)
         l.addLayout(b_row)
         self.content.addWidget(w)
 
@@ -1088,8 +1138,26 @@ class Window(QMainWindow):
         l.addLayout(row)
         self.content.addWidget(w)
 
-        # 4) Opções avançadas (recolhidas por padrão para manter a interface limpa)
-        adv_chk=QCheckBox('Mostrar opções técnicas avançadas (Discovery Lab e provedores)')
+        # 4) Narração local gratuita; não obriga instalação no primeiro uso.
+        from sgi.tts_local import configured as local_voice_configured
+        from sgi.asr_local import configured as local_asr_configured
+        voice_status = 'Disponível' if local_voice_configured() else 'Não configurada'
+        asr_status = 'Disponível' if local_asr_configured() else 'Não configurado'
+        w,l=card();l.addWidget(label('Narração em português brasileiro (opcional)','cardtitle'))
+        l.addWidget(label(
+            'Voz neural local: '+voice_status+' · Conferência independente de idioma e roteiro: '+asr_status,
+            'sub',True))
+        l.addWidget(label(
+            'Instale uma vez, gratuitamente, quando precisar de vídeos com voz. '
+            'Os modelos rodam no PC e não recebem documentos pela internet.',
+            'sub',True))
+        l.addWidget(button('Preparar voz pt-BR gratuitamente',self.open_voice_setup))
+        voice_optional_card = w
+        voice_optional_card.setVisible(bool(prefs.get('show_advanced_controls',False)))
+        self.content.addWidget(voice_optional_card)
+
+        # 5) Opções avançadas (recolhidas por padrão para manter a interface limpa)
+        adv_chk=QCheckBox('Mostrar opções técnicas avançadas (Discovery Lab, modelos e recursos extras)')
         adv_chk.setChecked(bool(prefs.get('show_advanced_controls',False)))
         adv_card,al=card()
         al.addWidget(label('Ecossistema Tecnológico Adaptativo (Discovery Lab)','cardtitle'))
@@ -1098,6 +1166,7 @@ class Window(QMainWindow):
         adv_card.setVisible(adv_chk.isChecked())
         def _toggle_adv(checked):
             adv_card.setVisible(bool(checked))
+            voice_optional_card.setVisible(bool(checked))
             self.s.save_ux_preferences({'show_advanced_controls':bool(checked)})
         adv_chk.toggled.connect(_toggle_adv)
         self.content.addWidget(adv_chk)
@@ -1139,8 +1208,10 @@ def main():
         if args.smoke:
             def finish():
                 if win.pending:QTimer.singleShot(200,finish);return
+                app.processEvents()
                 win.grab().save(str(args.smoke));app.quit()
-            QTimer.singleShot(1000,finish)
+            # Windows/Qt pode demorar a concluir o primeiro paint.
+            QTimer.singleShot(2200,finish)
         elif not prefs.get('first_run_completed') and not service.companies():
             QTimer.singleShot(250, lambda: first_run_onboarding_dialog(win).exec())
         try:return app.exec()

@@ -342,7 +342,7 @@ def build_full_course_artifacts(
     course: Any,
     company: Any,
     *,
-    include_video: bool = True,
+    include_video: bool = False,
     allow_tts: bool = True,
 ) -> tuple[dict[str, bytes], dict[str, Any]]:
     """Build the complete Agent 04 artifact suite from one verified course source of truth."""
@@ -397,10 +397,13 @@ def build_full_course_artifacts(
         course, company, guides['promotional_kit'], flyer_png=flyer_png
     )
 
-    subs = generate_subtitles_and_transcript(narration, str(data.get('title') or 'Curso'))
-    files['legendas-acessiveis.srt'] = subs['srt'].encode('utf-8')
-    files['legendas-acessiveis.vtt'] = subs['vtt'].encode('utf-8')
-    files['transcricao-acessivel.txt'] = subs['transcript_txt'].encode('utf-8')
+    # O kit do freela não inclui vídeo ou arquivos de legenda avulsos.
+    # Eles só são produzidos em exportação audiovisual solicitada explicitamente.
+    if include_video:
+        subs = generate_subtitles_and_transcript(narration, str(data.get('title') or 'Curso'))
+        files['legendas-acessiveis.srt'] = subs['srt'].encode('utf-8')
+        files['legendas-acessiveis.vtt'] = subs['vtt'].encode('utf-8')
+        files['transcricao-acessivel.txt'] = subs['transcript_txt'].encode('utf-8')
 
     files['pacote-interativo-scorm12.zip'] = build_scorm12_package(
         data,
@@ -426,7 +429,7 @@ def build_full_course_artifacts(
                 "Os roteiros, legendas SRT/VTT e pacote interativo SCORM 1.2 foram gerados normalmente.\n"
             ).encode('utf-8')
     else:
-        video_meta = {'available': False, 'reason': 'Geração de vídeo desativada nesta exportação.'}
+        video_meta = {'available': False, 'reason': 'Vídeo narrado fora do escopo contratado; complemento opcional não solicitado.'}
 
     # Cross-material consistency audit across all produced specs
     spec_summary = {

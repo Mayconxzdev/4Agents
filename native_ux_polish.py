@@ -83,8 +83,10 @@ def build_stylesheet(*, font_scale: float = 1.0, high_contrast: bool = False) ->
     table_alt = '#F6F9FA'
     header_bg = '#E8EFF3'
     error = C['error']
+    error_bg = '#FDECEA'
     warning = C['warning']
     success = C['success']
+    success_bg = '#E4F3EC'
     info = C['info']
 
     return f"""

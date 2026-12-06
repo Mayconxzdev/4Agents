@@ -2,7 +2,7 @@
     [switch]$Installer,
     [switch]$SkipPipInstall,
     [string]$PythonPath,
-    [string]$Version = '2.0.0'
+    [string]$Version = '2.1.0'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -30,6 +30,7 @@ $pyiArgs = @(
     '--paths', "$root",
     '--add-data', "$root\templates;templates",
     '--add-data', "$root\static;static",
+    '--add-data', "$root\scripts\instalar_voz_ptbr.ps1;scripts",
     '--add-data', "$root\sgi\rule_packs;sgi/rule_packs",
     '--collect-all', 'pypdfium2',
     '--collect-submodules', 'sgi',
@@ -67,31 +68,23 @@ $distMetaDir = Join-Path $root "ENTREGA\Distribuicao-$Version"
 $null = New-Item -ItemType Directory -Path $distMetaDir -Force
 $payloadDir = Join-Path $root '.release\PortalSGI'
 
+# A edição gratuita do Qt exige avisos e textos de licença com a distribuição.
+$licensesSource = Join-Path $root 'licenses'
+if (-not (Test-Path (Join-Path $licensesSource 'LGPL-3.0.txt'))) {
+    throw 'Textos de licenciamento LGPLv3 ausentes; não distribuir.'
+}
+$licenseTarget = Join-Path $payloadDir 'LICENCAS'
+New-Item -ItemType Directory -Force -Path $licenseTarget | Out-Null
+Copy-Item -LiteralPath (Join-Path $licensesSource 'LGPL-3.0.txt') -Destination $licenseTarget
+Copy-Item -LiteralPath (Join-Path $licensesSource 'GPL-3.0.txt') -Destination $licenseTarget
+Copy-Item -LiteralPath (Join-Path $licensesSource 'NOTICES.txt') -Destination $licenseTarget
+
 & $python -c "from pathlib import Path; from sgi.windows_distribution import generate_sbom_and_licenses; import json; r=generate_sbom_and_licenses(r'$distMetaDir', payload_dir=r'$payloadDir', version=r'$Version'); print(json.dumps(r, ensure_ascii=False))"
 if ($LASTEXITCODE) { throw "Falha ao gerar SBOM, licenças e manifesto de integridade" }
 
-Copy-Item -LiteralPath (Join-Path $distMetaDir 'LICENCAS_TERCEIROS.txt') -Destination (Join-Path $payloadDir 'LICENCAS_TERCEIROS.txt') -Force
-Copy-Item -LiteralPath (Join-Path $distMetaDir "sbom-portal-sgi-$Version.cdx.json") -Destination (Join-Path $payloadDir "sbom-portal-sgi-$Version.cdx.json") -Force
-
 if ($Installer) {
-    $isccCandidates = @(
-        (Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -ErrorAction SilentlyContinue),
-        "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
-        "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe",
-        "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
-        "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
-    ) | Where-Object { $_ -and (Test-Path $_) }
-    $iscc = $isccCandidates | Select-Object -First 1
-    if (-not $iscc) {
-        throw "Inno Setup (ISCC.exe) não encontrado para gerar o instalador."
-    }
-    $issPath = Join-Path $PSScriptRoot 'installer.iss'
-    & $iscc "/DMyAppVersion=$Version" $issPath
-    if ($LASTEXITCODE) { throw "Falha na compilação do instalador Inno Setup" }
-
-    $setupExe = Join-Path $root "ENTREGA\Portal_SGI_Setup_${Version}_Windows_x64.exe"
-    if (Test-Path $setupExe) {
-        & $python -c "from sgi.windows_distribution import generate_sbom_and_licenses; import json; r=generate_sbom_and_licenses(r'$distMetaDir', payload_dir=r'$payloadDir', installer_path=r'$setupExe', version=r'$Version'); print(json.dumps(r, ensure_ascii=False))"
-        if ($LASTEXITCODE) { throw "Falha ao atualizar manifesto de integridade com o instalador" }
-    }
+    # Apenas uma rota de instalador ativa: NSIS (uso comercial gratuito).
+    # Evita a dependência anterior de Inno Setup e NÃO recompila o PyInstaller.
+    & (Join-Path $PSScriptRoot 'build_nsis.ps1') -Version $Version -SkipPyInstaller -SkipPipInstall
+    if ($LASTEXITCODE -ne 0) { throw 'Compilação do instalador NSIS falhou' }
 }

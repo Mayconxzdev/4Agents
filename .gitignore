@@ -24,4 +24,10 @@ ENTREGA/
 
 pytest-of-Projeto3/
 .sgi_test_data/
+.qa_tmp/
+# Diretórios temporários do PyInstaller (não são fontes ou entregáveis)
+build/
+dist/
+# Lista gerada pelo build NSIS, não é código-fonte
+scripts/generated_uninstall_payload.nsh
 

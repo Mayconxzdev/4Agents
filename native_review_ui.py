@@ -515,7 +515,7 @@ def review_page(win):
             if not path: return
             win.async_run(
                 lambda:review.export_course_kit(win.s,cid,crs['id'],path,scope_id=win.scope_id),
-                lambda _:(win.status.setText(f'Kit completo salvo em {path}'),QMessageBox.information(win,'Kit do curso','Pacote completo (apostila, slides, plano, SCORM, legendas e vídeo quando disponível) salvo.')),
+                lambda _:(win.status.setText(f'Kit completo salvo em {path}'),QMessageBox.information(win,'Kit do curso','Pacote pedagógico salvo: apostila, slides editáveis, plano de aula, exercícios, avaliações, gabarito e SCORM. Vídeo narrado não faz parte do freela.')),
                 'Gerando kit completo do curso...',
             )
         crow.addWidget(button('Exportar kit completo (ZIP)',_export_kit))

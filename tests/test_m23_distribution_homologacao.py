@@ -155,6 +155,27 @@ def test_generate_sbom_structure(tmp_path, monkeypatch):
     assert sbom['metadata']['component']['version'] == APP_VERSION
 
 
+def test_distribution_manifest_includes_licenses_and_sbom_and_detects_tampering(tmp_path):
+    from sgi.windows_distribution import generate_sbom_and_licenses, verify_distribution_integrity
+    import json
+
+    payload_dir = tmp_path / 'payload'
+    payload_dir.mkdir()
+    (payload_dir / 'PortalSGI.exe').write_bytes(b'synthetic-build')
+    info = generate_sbom_and_licenses(tmp_path / 'meta', payload_dir=payload_dir, version=APP_VERSION)
+    data = json.loads(Path(info['manifest_path']).read_text(encoding='utf-8'))
+    paths = {item['path'] for item in data['payload']}
+    assert 'PortalSGI.exe' in paths
+    assert 'LICENCAS_TERCEIROS.txt' in paths
+    assert f'sbom-portal-sgi-{APP_VERSION}.cdx.json' in paths
+
+    assert verify_distribution_integrity(payload_dir, info['manifest_path'])['valid'] is True
+    (payload_dir / 'LICENCAS_TERCEIROS.txt').write_bytes(b'adulterated')
+    result = verify_distribution_integrity(payload_dir, info['manifest_path'])
+    assert result['valid'] is False
+    assert 'LICENCAS_TERCEIROS.txt' in result['mismatched_files']
+
+
 # ---------------------------------------------------------------------------
 # Hardware checks (report-only sem display)
 # ---------------------------------------------------------------------------

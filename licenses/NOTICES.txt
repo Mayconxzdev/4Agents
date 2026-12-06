@@ -1,0 +1,54 @@
+NOTAS DE SOFTWARE DE TERCEIROS — PORTAL SGI PROFESSIONAL
+Versão de referência: 2.1.0 (2026-12-06)
+
+Este aplicativo contém bibliotecas de terceiros. Os direitos e obrigações
+de cada componente são regidos pela sua licença, não pelo nome do instalador.
+
+QT FOR PYTHON (PYSIDE6), SHIBOKEN E BIBLIOTECAS QT
+Licenciamento usado: componentes da edição aberta, sujeitos à LGPLv3/GPLv3.
+Os arquivos GPL-3.0.txt e LGPL-3.0.txt acompanham esta distribuição.
+Código-fonte e licenças: https://doc.qt.io/qtforpython-6/
+Aviso de obrigações: https://www.qt.io/development/open-source-lgpl-obligations
+Repositórios públicos: https://code.qt.io/cgit/pyside/pyside-setup.git/
+https://code.qt.io/cgit/qt/qtbase.git/
+
+A aplicação faz uso de bibliotecas compartilhadas Qt fornecidas separadamente
+no diretório interno da versão PyInstaller --onedir. Ao redistribuir o pacote,
+não proíba o usuário de examinar ou modificar os componentes cobertos pela LGPL,
+nem impeça a substituição/religação das bibliotecas LGPL quando tecnicamente
+aplicável. A equipe de distribuição deve conferir as obrigações concretas de
+cada módulo Qt incluído e fornecer os meios de recompilação/substituição
+necessários. A mera lista de bibliotecas não constitui prova de conformidade.
+
+PYINSTALLER (CONSTRUÇÃO DO PACOTE)
+O bootloader e as ferramentas estão sujeitos a GPL-2.0 com exceção própria
+que permite construir produtos comerciais. A regra não torna o próprio
+aplicativo automaticamente GPL.
+Fonte e termos: https://pyinstaller.org/en/stable/license.html
+
+NSIS (COMPILAÇÃO DO INSTALADOR)
+Licença zlib/libpng, inclusive para instaladores comerciais:
+https://nsis.sourceforge.io/License
+
+OCR TESSERACT
+Ferramenta instalada separadamente quando autorizada; Apache-2.0.
+https://github.com/tesseract-ocr/tesseract
+
+FFMPEG E ESPEAK NG
+Ferramentas externas opcionais, não distribuídas no pacote base.
+O FFmpeg pode ter obrigações LGPL/GPL conforme a compilação:
+https://ffmpeg.org/legal.html
+O eSpeak NG é GPL e deve ser instalado sob seus próprios termos:
+https://github.com/espeak-ng/espeak-ng
+
+MODELOS NEURAIS DE VOZ E TRANSCriÇÃO
+Fora do escopo obrigatório do freela. Se a usuária optar por instalar
+modelos por assistente separado, o instalador deve conferir os termos e
+informar explicitamente as licenças das respectivas versões.
+
+Demais bibliotecas: consulte LICENCAS_TERCEIROS.txt e
+sbom-portal-sgi-2.1.0.cdx.json. O SBOM lista o ambiente de build;
+a sua presença não significa que todos os pacotes foram incluídos no EXE.
+
+Este documento é um aviso técnico de redistribuição e não substitui uma
+avaliação jurídica especializada em licenciamento open source.

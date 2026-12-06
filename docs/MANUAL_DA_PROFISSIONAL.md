@@ -1,64 +1,57 @@
-# Manual da Profissional — Portal SGI v2.0.0
+# Manual da profissional — Portal SGI Professional 2.1
 
-O **Portal SGI** foi projetado para trabalhar diretamente no seu computador Windows, sem exigir conhecimento técnico, instalação de Python, pacote Office ou conexão obrigatória com a internet. Os dados das empresas ficam guardados localmente, com separação rígida entre clientes e filiais.
+## Para que serve
 
----
+O Portal SGI integra quatro áreas de consultoria e capacitação em um aplicativo Windows: **(1) Qualidade e ISO, (2) Segurança do Trabalho e NRs, (3) GED/OCR, Formulários e Indicadores, (4) Cursos e Materiais Educacionais**. Uma solicitação pode mobilizar mais de uma área, mas o sistema não substitui a revisão técnica da profissional.
 
-## 1. Conceitos Principais (Sem Complicação)
+**Vídeo narrado não integra o escopo do freela.** O complemento de voz criado durante a pesquisa está disponível nas opções avançadas e não é obrigatório para produzir cursos, apostilas, slides e avaliações.
 
-- **Empresa e Estabelecimentos / Unidades:** Tudo começa escolhendo a empresa ativa no topo da tela. Se a empresa tiver matriz, filiais, obras ou centros de distribuição distintos, cadastre cada unidade no botão **Unidades** para que documentos, NRs e auditorias nunca se misturem entre endereços diferentes.
-- **Modo Offline vs. IA Opcional:** Leitura de arquivos (PDF, Word, Excel, imagens/OCR), cálculos de qualidade/indicadores, investigação de NRs e geração de documentos padronizados funcionam **sem internet e sem IA paga**. Se quiser redação assistida mais rica, você pode ativar IA local gratuita (**Ollama**) ou uma chave em nuvem em **Configurações**.
-- **Documentos `[local]` são protegidos:** Documentos marcados como confidenciais/locais **nunca** são enviados para provedores de IA em nuvem, mesmo que você conecte uma chave externa.
-- **Revisão humana antes de publicar:** O sistema prepara minutas, planos, matrizes e cursos completos, mas **nada é incorporado ao acervo oficial da empresa sem a sua validação** na tela de **Revisão e acervo**.
+## Empresas e estabelecimentos
 
----
+Cadastre empresa, CNAE, porte, operações e suas unidades. Não presuma que um CNAE isolado determina todas as NRs: atividades, exposições, instalações, equipamentos e o texto normativo vigente também são necessários. Antes de reutilizar modelos de uma empresa, verifique se a unidade ativa corresponde ao trabalho.
 
-## 2. Roteiro do Dia a Dia na Interface
+Documentos e trabalhos são associados ao cliente e à unidade; teste o isolamento antes de usar dados sensíveis em ambiente real.
 
-### Passo 1 — Selecionar ou Cadastrar Empresa (`Empresas` ou `+ Empresa`)
-- Informe Nome/Razão Social, CNPJ (validado automaticamente), CNAE principal, porte/efetivo e breve descrição real das operações.
-- Quanto mais fiel o CNAE e a descrição operacional (máquinas, altura, inflamáveis, câmara fria, frota, laboratório etc.), mais preciso fica o enquadramento das NRs e processos.
+## Solicitação natural e cooperação entre agentes
 
-### Passo 2 — Organizar o Acervo (`Revisão e acervo` ou arrastar arquivos)
-- Importe POPs, manuais, planilhas de indicadores, registros de não conformidades ou fichas de equipamento individualmente ou usando **Importar em lote**.
-- O sistema extrai texto, tabelas e aplica OCR automático quando encontra PDFs escaneados.
-- Use **`Ctrl+K`** a qualquer momento para abrir a **Busca rápida** entre empresas, documentos, memória e trabalhos.
+Abra **Novo trabalho** (Ctrl+N), selecione o cliente/unidade e descreva o resultado pretendido. Não é necessário escolher manualmente modelos de IA, skills ou ferramentas.
 
-### Passo 3 — Solicitar um Trabalho (`Novo trabalho` ou `Ctrl+N`)
-Descreva em português natural o que você precisa. O coordenador identifica automaticamente se o pedido envolve um único especialista ou vários ao mesmo tempo:
+| Área | Exemplos de trabalho |
+|---|---|
+| Qualidade/ISO | Mapa de processos/SIPOC, diagnóstico, FMEA, não conformidades, ações 5W2H/CAPA, evidências para auditoria, indicadores/SPC |
+| Segurança/NRs | Investigação contextual de NRs, identificação de perigos, matriz de aplicabilidade, inspeção, medidas preventivas e plano de ação |
+| Documentos e dados | Importação e pesquisa, OCR quando disponível, comparação, formulários, análises de planilhas e dashboards |
+| Capacitação | Plano de aula, ementa, apostila, apresentação PPTX editável, exercícios, avaliações e gabaritos |
 
-1. **Qualidade, ISO e Implementação (Agente 1):** Diagnóstico, contexto organizacional, requisitos ISO 9001/14001/45001, SIPOC, fluxogramas/BPMN, FMEA, cálculo SPC/Cpk, planos 5W2H, CAPA 8D e planejamento/execução assistida de auditorias.
-2. **Segurança do Trabalho e NRs (Agente 2):** Investigação de NR-01 a NR-38 por estabelecimento, SESMT (NR-04), CIPA (NR-05), inventário de riscos/documentos obrigatórios e conferência de vigência/portarias do MTE.
-3. **GED, Formulários, Dados e Indicadores (Agente 3):** Organização documental, comparação de versões, formulários operacionais com lógica condicional e fórmulas, tratamento de planilhas heterogêneas, relatórios e painéis executivos.
-4. **Capacitação e Cursos (Agente 4):** Desenvolvimento de cursos novos a partir de uma norma, tema ou ementa, respeitando carga horária (`2h`, `4h`, `8h` etc.) com apostila do participante, apresentação em slides com notas do instrutor, exercícios e banco de questões com gabarito.
+Quando o sistema não tem dados necessários para cálculo ou afirmação normativa, registre a pendência e obtenha as evidências. **Não apresente hipóteses como achados confirmados**.
 
-> **Quando faltam dados:** Se você pedir um cálculo ou análise sem ter anexado os números ou evidências necessários, o Portal SGI fará perguntas objetivas em vez de inventar resultados.
+## Revisão e exportação
 
-### Passo 4 — Revisar e Exportar
-1. Acompanhe o andamento na própria tela (`Histórico de trabalhos` guarda tudo para reabrir depois).
-2. Ao concluir (`aguardando revisão`), acesse **Revisão consolidada**: verifique fontes citadas, vínculos entre domínios (por exemplo, um desvio de indicador que gerou plano 5W2H e reciclagem) e aprove o que deseja incorporar ao acervo.
-3. Exporte os entregáveis prontos:
-   - **Relatório Executivo (PDF)** e **Apresentação (PPTX)** com identidade visual adaptada ao perfil da empresa;
-   - **Apostila do Participante (PDF)** para treinamentos;
-   - **Formulário Operacional (PDF)** para impressão ou campo;
-   - **Painel de Indicadores (HTML interativo)** e **Diagrama de Fluxo (SVG)**;
-   - **Planilhas (XLSX)** e **Documentos editáveis (DOCX)**.
+Acompanhe o trabalho, abra os documentos e analise fontes, números e texto antes de aprovar. O acervo de referência deve preservar versões e permitir corrigir resultados. Arquivos típicos: PDF, DOCX, PPTX, XLSX, HTML, SVG e ZIP, conforme a operação escolhida.
 
----
+A validade de um PDF ou PPTX não comprova profundidade técnica. Confira aplicabilidade, referências verificáveis, clareza editorial e possibilidade de reutilização. Para cursos, valide carga horária, objetivos, material do participante, notas do instrutor e critérios de avaliação.
 
-## 3. Automação da Rotina (`Rotina e Automação`)
+## NRs, normas e responsabilidade técnica
 
-Para reduzir retrabalho em clientes recorrentes:
-- **Pastas monitoradas autorizadas:** Aponte uma pasta local (ou sincronizada pelo OneDrive/SharePoint/rede) da cliente; ao clicar em **Sincronizar agora**, o Portal importa apenas arquivos novos ou alterados, evita duplicatas, detecta novas revisões e aponta quais processos/auditorias precisam ser revisados.
-- **Radar de pendências e Agenda (`.ics`):** Centraliza ações vencidas, auditorias pendentes, documentos desatualizados, cursos aguardando validação e indicadores fora da meta. Exporte o arquivo `.ics` para importar lembretes no Outlook ou Google Agenda.
-- **Rotinas recorrentes:** Cadastre rotinas mensais/trimestrais (ex.: conferência mensal de indicadores ou reciclagem anual) para gerar novos ciclos reaproveitando evidências anteriores.
+Consulte fontes oficiais do Ministério do Trabalho para as redações e portarias das NRs. Não redistribua textos ABNT/ISO protegidos sem licença. A plataforma não emite laudos, certificados ou responsabilidade técnica automaticamente. Confirme exigências locais, datas de vigência, instrumentos de medição, escopo, exceções e assinatura profissional quando aplicáveis.
 
----
+## OCR e IA opcionais
 
-## 4. Acessibilidade, Atalhos e Suporte Rápido
+O uso local básico não exige internet, Docker, Office ou modelo de IA pago. A versão 2.1 foi empacotada com **tesserocr e dados de OCR em português/inglês**; há teste sintético offline do motor. O executável Tesseract externo é uma alternativa opcional. Em qualquer PC, o diagnóstico deve confirmar o funcionamento real antes de confiar na extração. Provedores gratuitos de IA podem mudar cotas e termos. Não confie em limites indefinidos nem envie acervos classificados como internos/privados sem autorização específica.
 
-- **`Ctrl+K`**: Busca rápida no acervo da empresa.
-- **`Ctrl+N`**: Abrir novo trabalho imediatamente.
-- **`F1`** ou botão **Diagnóstico**: Verificar saúde do computador (disco, memória, banco de dados, leitura de PDF/OCR e detecção de IA local).
-- **Conforto visual (`Configurações`):** Ative **Texto grande (115%)** e **Alto Contraste (WCAG AAA)** com um clique.
-- **Configurações avançadas (`Discovery Lab`):** Mantido recolhido por padrão para não poluir a tela; use apenas se desejar consultar catálogos técnicos ou provedores alternativos.
+Se um serviço cair, tente a função local determinística ou marque o resultado como parcial. Nunca escolha uma solução paga silenciosamente.
+
+## Backup, restauração, atualização e segurança
+
+- **Backup:** Configurações → Criar backup; teste o ZIP e armazene uma cópia em local autorizado.
+- **Restauração:** sempre em uma **nova pasta**, para não sobrescrever a base atual.
+- **Dados locais padrão:** `%USERPROFILE%\.portal_sgi`.
+- **Atualização:** preservar bancos, documentos, configurações e backups; validar o instalador ou ZIP portátil no computador de destino.
+- **Suporte:** F1 mostra diagnóstico, Ctrl+K busca e Ctrl+N abre trabalho. Ajuste escala e contraste nas Configurações.
+- **Recursos técnicos:** Discovery Lab, modelos alternativos, MCPs e voz avançada ficam recolhidos por padrão.
+
+## Limitações antes de entrega ao cliente
+
+Os testes automatizados e as 20 empresas **sintéticas** ajudam a detectar regressões. Para o aceite do freela, a cliente precisa executar jornadas completas e revisar entregáveis de casos reais autorizados. Integrações em nuvem e processamento realmente remoto dependem de contas/ambientes autorizados. O instalador não possui assinatura comercial, podendo gerar avisos de segurança do Windows.
+
+Consulte [Primeira Utilização](GUIA_PRIMEIRA_UTILIZACAO.md), [Aceite do Freela](ACEITE_FREELA.md) e a [Matriz de Auditoria](../MATRIZ_AUDITORIA.md).

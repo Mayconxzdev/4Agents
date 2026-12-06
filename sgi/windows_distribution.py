@@ -527,6 +527,14 @@ def generate_sbom_and_licenses(
     lic_path = out / 'LICENCAS_TERCEIROS.txt'
     lic_path.write_text('\n'.join(license_lines) + '\n', encoding='utf-8')
 
+    # Registre também SBOM/licenças no inventário de integridade do pacote.
+    # Antes, o manifesto era gerado ANTES da cópia desses dois arquivos e
+    # portanto não verificava os metadados distribuídos no instalador.
+    if payload_dir and Path(payload_dir).is_dir():
+        destination_root = Path(payload_dir).resolve()
+        for metadata_file in (sbom_path, lic_path):
+            (destination_root / metadata_file.name).write_bytes(metadata_file.read_bytes())
+
     manifest_path = None
     manifest_summary: dict[str, Any] = {'payload_files': 0, 'payload_bytes': 0, 'installer_sha256': None}
     if payload_dir or installer_path:

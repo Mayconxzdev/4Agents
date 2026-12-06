@@ -1,6 +1,6 @@
 # Fase 23 — Bateria sintética de 20 empresas
 
-**Base:** `a637cef`, branch `feat/sgi-n3-crosssector`. **Resultado independente atualizado em 06/12/2026:** `44 passed, 2 skipped` na execução Windows fora do sandbox (N2 de integração comprovado em 20 empresas; N3 GUI e N4 comercial não executados). A execução original em sandbox do Codex sofreu erro de permissão em diretórios temporários, que não se reproduziu fora do sandbox.
+**Base:** `a637cef`, branch `feat/sgi-n3-crosssector`. **Resultado independente atualizado em 06/12/2026:** `46 passed, 0 skipped` na execução Windows fora do sandbox (N2 de integração comprovado em 20 empresas; N3 GUI e N4 comercial não executados). A execução original em sandbox do Codex sofreu erro de permissão em diretórios temporários, que não se reproduziu fora do sandbox.
 
 ## Evidência por empresa
 
@@ -60,7 +60,7 @@ $testPython = 'C:/Users/Projeto3/Desktop/Gui/.venv/Scripts/python.exe'
 
 ## Atualização independente — Windows SERVIDOR, 06/12/2026
 
-A execução inicial descrita acima foi feita no sandbox de desenvolvimento do Codex e teve 26 erros de preparação de diretórios temporários. Posteriormente, os mesmos testes foram executados diretamente no Windows com acesso de leitura normal ao worktree e TEMP/TMP apontando para a pasta temporária do projeto principal, isolando também o banco com PORTAL_SGI_DATA. **Resultado medido: 44 passed, 2 skipped em 72,51 segundos.** Não houve falhas de teste. Logs reais em `Gui/.qa_tmp/n3-20-companies-first.log`.
+A execução inicial descrita acima foi feita no sandbox de desenvolvimento do Codex e teve 26 erros de preparação de diretórios temporários. Posteriormente, os mesmos testes foram executados diretamente no Windows com acesso de leitura normal ao worktree e TEMP/TMP apontando para a pasta temporária do projeto principal, isolando também o banco com PORTAL_SGI_DATA. **Resultado inicial: 44 passed, 2 skipped em 72,51 segundos. Após instalar Tesseract 5.5.3 com `por+eng`, a bateria integral passou: 46 passed, 0 skipped em 74,88 segundos (arquivo `.qa_tmp/n3_20_companies_ocr_20261206.log`).** Não houve falhas de teste. Logs reais em `Gui/.qa_tmp/n3-20-companies-first.log`.
 
 ```powershell
 Set-Location 'C:\Users\Projeto3\Desktop\SGI-N3-Worktree'
@@ -70,4 +70,4 @@ $env:PORTAL_SGI_DATA = Join-Path $env:TEMP 'n3-isolated'
 & 'C:\Users\Projeto3\Desktop\Gui\.venv\Scripts\python.exe' -m pytest -q tests\test_m23_twenty_new_companies.py -o cache_dir="$env:TEMP\pytest-n3-cache" --basetemp="$env:TEMP\pytest-n3-real-run" --tb=short
 ```
 
-Escopo confirmado: 20 empresas distintas passaram pelo fluxo real do `Service` com SQLite, cadastro/escopo, importação de POP, busca isolada, ferramentas de processo/matriz/auditoria e investigação normativa, exportação ZIP/XLSX; dois roteiros de curso geraram e abriram PDF/PPTX; os testes de contratos/negativas também passaram. **OCR real dos dois cenários de digitalização teve `skip` por Tesseract indisponível e não foi homologado.** O teste de comportamento de OCR indisponível passou. Nenhum caso atesta automaticamente certificação ISO/NR, aplicação de curso em campo, N3 de GUI ou N4 comercial. Todos os dados são sintéticos.
+Escopo confirmado: 20 empresas distintas passaram pelo fluxo real do `Service` com SQLite, cadastro/escopo, importação de POP, busca isolada, ferramentas de processo/matriz/auditoria e investigação normativa, exportação ZIP/XLSX; dois roteiros de curso geraram e abriram PDF/PPTX; os testes de contratos/negativas também passaram. **Na execução inicial, OCR real foi ignorado por Tesseract ausente. Na execução seguinte, Tesseract 5.5.3 foi instalado (português e inglês) e ambos os cenários passaram.** O teste de comportamento de OCR indisponível passou. Nenhum caso atesta automaticamente certificação ISO/NR, aplicação de curso em campo, N3 de GUI ou N4 comercial. Todos os dados são sintéticos.

@@ -689,7 +689,8 @@ def export_desktop(db, job, company):
                 from .consultation import course_from_result
                 from .course_exports import build_full_course_artifacts
                 course_obj = course_from_result(company, r)
-                artifacts, _report = build_full_course_artifacts(course_obj, company, include_video=True)
+                # Escopo comercial: materiais pedagógicos sim, vídeo narrado não.
+                artifacts, _report = build_full_course_artifacts(course_obj, company, include_video=False)
                 for fname, raw_bytes in artifacts.items():
                     # Core 8 COURSE_BUNDLE_FORMATS are already written by job_export.export_bundle; avoid duplicate zip entries
                     if fname in (

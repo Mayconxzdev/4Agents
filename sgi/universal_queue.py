@@ -113,7 +113,18 @@ def update_plan(job, registry, facts, failure=None):
     if not graph.nodes:
         missing = set((*goal.deliverables, *goal.requirements)) - evidence.keys()
         unmet = [c.path for c in goal.completion if not c.matches(facts)]
-        options['goal_met'] = not missing and not unmet
+        # Entregar um curso de 30 min quando foram solicitadas 2h NÃO cumpre
+        # o objetivo, mesmo se todos os arquivos DOCX/PPTX/ZIP foram gerados.
+        critical_gaps = {
+            q.get('key') for r in job.results
+            for q in (r.get('missing_questions') or ())
+            if isinstance(q, dict) and q.get('key') in {'course_extra_sources'}
+        }
+        options['goal_met'] = not missing and not unmet and not critical_gaps
+        if critical_gaps:
+            options['planning_notes'] = [*options.get('planning_notes', ()),
+                'Curso incompleto: carga horária solicitada não sustentada pelas fontes; '
+                'forneça materiais adicionais e revise a duração antes de aprovar.']
         if unmet:
             options['planning_notes'] = [*options.get('planning_notes', ()),
                                          'Condições de conclusão pendentes: ' + ', '.join(unmet)]

@@ -1,46 +1,41 @@
-# Guia de Primeira Utilização — Portal SGI v2.0.0
+# Guia de primeira utilização — Portal SGI 2.1
 
-Este guia conduz você do zero até o primeiro trabalho completo entregue no Windows em menos de 10 minutos.
+O Portal é um aplicativo Windows para quatro atividades: **qualidade/ISO, segurança e NRs, documentos/indicadores e cursos**. Não exige Python nem Microsoft Office no computador da profissional.
 
----
+## 1. Instalar
 
-## 1. Requisitos e Instalação
+- **Instalador:** `Portal_SGI_Setup_2.1.0_Windows_x64.exe`. Os arquivos são distribuídos com manifesto SHA-256 e o instalador pode apresentar avisos porque ainda não possui assinatura digital comercial. Não desative proteções do Windows para instalá-lo.
+- **Alternativa portátil:** extrair `Portal_SGI_2.1.0_Portatil_Windows_x64.zip` e abrir `PortalSGI-Portable/PortalSGI.exe` sem instalar. Preferir esta modalidade quando a política do Windows bloquear instaladores não assinados, mediante autorização da organização.
+- Ambas as modalidades usam uma base local no perfil Windows; faça backup pela interface antes de substituir qualquer instalação antiga. Nunca apague a pasta de dados manualmente.
 
-- **Sistema operacional:** Windows 10 ou Windows 11 (64 bits).
-- **O que você NÃO precisa instalar:** Python, Microsoft Office, Docker ou bancos de dados externos — tudo já vai empacotado no instalador.
-- **Passo a passo:**
-  1. Dê um duplo clique em `Portal_SGI_Setup_2.0.0_Windows_x64.exe`.
-  2. Siga o assistente padrão (`Avançar` -> `Instalar` -> `Concluir`).
-  3. Se o computador já possuía a versão `1.2.0`, o instalador preservará suas empresas e o Portal SGI criará automaticamente um backup de segurança antes de atualizar os dados.
+## 2. Abrir e diagnosticar
 
----
+1. Abra **Portal SGI Professional** pelo Menu Iniciar ou pelo executável portátil.
+2. Siga o **Assistente inicial**. Depois é possível reabri-lo em **Configurações**.
+3. Pressione **F1** para verificar banco local, espaço em disco, leitura de documentos e disponibilidade de OCR. **O build 2.1 inclui um mecanismo de OCR local com idiomas português e inglês**, testado em modo offline. Use o diagnóstico para verificar se funciona no seu computador; uma instalação adicional do Tesseract só é necessária como alternativa quando a biblioteca embarcada não estiver disponível.
+4. Em Configurações você pode ajustar tamanho do texto, contraste, backup e restauração. O Discovery Lab e a síntese de voz permanecem escondidos nas opções avançadas.
 
-## 2. Primeira Abertura e Checagem Rápida
+## 3. Criar empresa e trabalhar
 
-1. Abra o **Portal SGI** pelo atalho da Área de Trabalho ou Menu Iniciar.
-2. Na primeira inicialização, o **Assistente inicial** apresenta um resumo rápido de uso (você pode reabri-lo depois em **Configurações -> Assistente inicial**).
-3. Pressione **`F1`** (ou clique em **Diagnóstico** no canto superior direito) e confirme se os itens essenciais estão verdes:
-   - Banco local e busca instantânea FTS5 ativos;
-   - Leitura de PDFs (`pypdfium2`) e OCR prontos;
-   - Espaço livre em disco acima de `2 GB`.
+1. Clique em **+ Empresa**, informe nome, CNPJ e CNAE quando conhecidos, descreva operações e cadastre os estabelecimentos/filiais necessários.
+2. Abra **Revisão e acervo** e importe um POP, uma planilha ou um documento de teste que você tenha autorização para usar.
+3. Use **Ctrl+N → Novo trabalho** e descreva em linguagem natural. Exemplo: *“Analise os riscos do processo descrito no POP e crie um plano 5W2H e uma matriz de NRs candidatas, com justificativas.”*
+4. Verifique as fontes, dados e números antes de aprovar. Quando faltarem evidências, mantenha os pontos como pendentes — não transforme hipóteses em obrigações confirmadas.
+5. Exporte documentos editáveis, relatórios, indicadores, planilhas, cursos, slides e demais materiais pertinentes.
 
----
+## 4. Internet e IA gratuitas
 
-## 3. Escolhendo como Trabalhar (Sem IA ou com IA Opcional)
+O Portal permite operações locais sem serviço pago obrigatório. Provedores de IA em nuvem são **opcionais**, sujeitos a limites, indisponibilidade, autorização e política de custo. Nunca envie dados confidenciais, pessoais ou documentos internos para uma API gratuita sem autorização e classificação adequadas. A ausência de API não deve impedir criar e consultar empresas ou executar funções determinísticas.
 
-Você pode começar imediatamente no modo offline padrão, sem configurar nada:
+O Tesseract é um mecanismo de OCR gratuito opcional. Quando necessário e autorizado, pode ser instalado separadamente, com modelos português/inglês. Consulte diagnóstico para verificar se o mecanismo está disponível.
 
-- **Sem IA externa (Recomendado para começar rápido):** Leitura de documentos, cálculo estatístico/indicadores, enquadramento de NRs, formulários, matrizes, estruturação de cursos e exportações PDF/PPTX/XLSX/DOCX funcionam na hora, em segundos.
-- **Com IA local gratuita (Privacidade máxima via Ollama):**
-  - Se você já instalou o aplicativo **Ollama** no Windows e baixou um modelo leve (como `qwen3.5:4b` ou `qwen3:4b`), o Portal SGI detectará automaticamente na barra inferior (`Local: ...`).
-  - *Dica prática para computadores sem placa de vídeo dedicada:* dê preferência a `qwen3.5:4b` ou `qwen3:4b`. O Portal SGI já configura automaticamente respostas objetivas sem travar em raciocínio longo.
-- **Com IA em nuvem (Opcional):** Em **Configurações**, conecte uma chave de API se desejar usar modelos em nuvem apenas para arquivos **não marcados como `[local]`**.
+**Vídeos narrados não fazem parte do freela**. Cursos com planos, apostilas, apresentações e avaliações integram o escopo; recursos avançados de áudio são complementos opcionais.
 
----
+## 5. Revisão, backup e suporte
 
-## 4. Seu Primeiro Trabalho em 4 Passos
+- **Revisão profissional:** a ferramenta não substitui inspeções, medições, responsável técnico, licença de uso de normas ISO nem a decisão da especialista.
+- **Backup:** Configurações → Criar backup. Para restaurar, escolha **nova pasta**, confira o conteúdo e só então passe a utilizá-la.
+- **Dados:** por padrão permanecem em `%USERPROFILE%\.portal_sgi`; a desinstalação não deve apagá-los.
+- **Ajuda e diagnóstico:** F1. **Busca:** Ctrl+K. **Novo trabalho:** Ctrl+N.
 
-1. Clique em **`+ Empresa`** no topo e preencha o nome da empresa, CNPJ, CNAE e descrição da operação (pode usar uma empresa fictícia para treinar primeiro).
-2. Abra **Revisão e acervo**, clique em **Importar em lote** e selecione um procedimento ou planilha de exemplo da empresa.
-3. Pressione **`Ctrl+N`** (ou clique em **Novo trabalho**), escolha ou digite um objetivo — por exemplo: *"Diagnosticar NRs aplicáveis ao CNAE e montar plano de ação 5W2H para os pontos críticos"* — e clique em iniciar.
-4. Quando o status mudar para **aguardando revisão**, abra o resultado, confira as entregas e clique em **Exportar** para gerar o Relatório em PDF, a Apresentação em PowerPoint ou a Apostila.
+Consulte [Manual da Profissional](MANUAL_DA_PROFISSIONAL.md), [Aceite do Freela](ACEITE_FREELA.md) e [Limitações de Segurança](SEGURANCA_E_LIMITACOES.md).

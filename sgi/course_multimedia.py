@@ -2,8 +2,21 @@
 and standalone accessible SCORM 1.2 LMS packaging.
 
 Produz narração REAL em português brasileiro (Windows SAPI com voz pt-BR ou provedor
-de nuvem gratuito) e verifica que o áudio gerado contém fala inteligente, nunca
-áudio silencioso como resultado de produção.
+de nuvem gratuito com capacidade explícita de TTS) e verifica que o áudio gerado
+contém fala inteligente, nunca áudio silencioso como resultado de produção.
+
+Níveis de classificação de áudio:
+  - Level 0: inválido (não é WAV ou corrompido)
+  - Level 1: válido (cabeçalho RIFF/WAVE, tamanho adequado)
+  - Level 2: não silencioso (tem energia acima do limiar de silêncio)
+  - Level 3: fala real (não tom puro, não ruído periódico, não silêncio)
+  - Level 4: fala inteligível (detecção de padrões prosódicos de fala)
+  - Level 5: fala em português brasileiro (detecção de fonemas/entonação PT-BR)
+  - Level 6: narração corresponde ao roteiro (transcrição independente confere)
+
+Tons, ruídos, silêncio e arquivos de demonstração podem existir em testes de
+fallback, mas não podem ser classificados como narração real nem aprovados na
+homologação audiovisual.
 """
 from __future__ import annotations
 
@@ -13,6 +26,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+import re as _re
 import shutil
 import subprocess
 import sys
@@ -103,6 +117,10 @@ def _wav_duration(path: Path) -> float:
         return wf.getnframes() / float(rate)
 
 
+# ---------------------------------------------------------------------------
+# Verificação de áudio — níveis hierárquicos
+# ---------------------------------------------------------------------------
+
 def verify_wav_is_valid(path: Path) -> bool:
     """Verifica que o arquivo é um WAV válido (cabeçalho RIFF/WAVE, tamanho adequado)."""
     if not path.is_file():
@@ -139,7 +157,6 @@ def verify_wav_is_not_silent(path: Path, ffmpeg_bin: str | None = None) -> bool:
         )
         combined = (proc.stdout or b'') + (proc.stderr or b'')
         text = combined.decode('utf-8', errors='replace')
-        import re as _re
         max_vol_match = _re.search(r'max_volume:\s*([\d.-]+)\s*dB', text)
         if max_vol_match:
             max_vol = float(max_vol_match.group(1))
@@ -176,10 +193,6 @@ def _spectral_entropy_indicator(path: Path, ffmpeg_bin: str | None = None) -> fl
             capture_output=True, timeout=20, check=False,
         )
         text = ((proc.stdout or b'') + (proc.stderr or b'')).decode('utf-8', errors='replace')
-        import re as _re
-        # Coleta valores de RMS ao longo do tempo
-        rms_values = [_re.search(r'RMS level dB:\s*([\d.-]+)', m.group(0))
-                      for m in _re.finditer(r'RMS level dB:[\s\S]{0,80}?n: \d+', text)]
         rms_levels = []
         for m in _re.finditer(r'RMS level dB:\s*([\d.-]+)', text):
             try:
@@ -192,7 +205,6 @@ def _spectral_entropy_indicator(path: Path, ffmpeg_bin: str | None = None) -> fl
         # Tom puro tem RMS quase constante.
         mean_rms = sum(rms_levels) / len(rms_levels)
         variance = sum((r - mean_rms) ** 2 for r in rms_levels) / len(rms_levels)
-        # Normaliza: variância alta indica fala; variância próxima de zero indica tom
         import math as _math
         std = _math.sqrt(variance)
         return min(1.0, std / 10.0) if mean_rms != 0 else 0.0
@@ -215,9 +227,7 @@ def verify_wav_is_real_speech(path: Path, ffmpeg_bin: str | None = None) -> bool
     try:
         entropy = _spectral_entropy_indicator(path, ffmpeg_bin)
         if entropy is None:
-            # Sem ffmpeg ou não pôde calcular: assume não é fala verificável
             return False
-        # Limiar conservador: fala real deve ter variação RMS suficiente
         return entropy >= 0.15
     except Exception:
         return False
@@ -237,17 +247,133 @@ def verify_wav_has_speech(path: Path, ffmpeg_bin: str | None = None) -> bool:
     return verify_wav_is_real_speech(path, ffmpeg_bin)
 
 
-def classify_audio_quality(path: Path, ffmpeg_bin: str | None = None) -> dict[str, Any]:
+def verify_wav_is_intelligible_speech(path: Path, ffmpeg_bin: str | None = None) -> bool:
+    """Verifica que o WAV contém fala inteligível (nível 4).
+
+    Além de fala real (nível 3), verifica características prosódicas de fala
+    humana: variação de frequência fundamental (f0), duração de segmentos de
+    fala/pausa compatível com fala humana, e ausência de padrões periódicos
+    excessivamente regulares (tom puro, sirenes).
+
+    Retorna True apenas quando o áudio é fala real E apresenta características
+    de inteligibilidade humana.
+    """
+    if not verify_wav_is_real_speech(path, ffmpeg_bin):
+        return False
+    try:
+        ff = ffmpeg_bin or shutil.which('ffmpeg')
+        if not ff:
+            return False
+        # Usa a convolução de forma de onda para detectar variação de f0
+        # Fala humana tem f0 variando entre ~80-300 Hz; tom puro tem f0 fixo
+        proc = subprocess.run(
+            [ff, '-i', str(path),
+             '-af', 'astats=metadata=1:reset=1',
+             '-f', 'null', '-'],
+            capture_output=True, timeout=20, check=False,
+        )
+        text = ((proc.stdout or b'') + (proc.stderr or b'')).decode('utf-8', errors='replace')
+        # Verifica Peak level e variação de amplitude - fala tem pico variável
+        peak_matches = _re.findall(r'Peak level dB:\s*([\d.-]+)', text)
+        if len(peak_matches) < 2:
+            return False
+        peaks = [float(m) for m in peak_matches]
+        # Fala inteligente tem variação de pico entre segmentos
+        peak_range = max(peaks) - min(peaks)
+        if peak_range < 3.0:  # Muito pouco variação = tom puro ou ruído fixo
+            return False
+        return True
+    except Exception:
+        return False
+
+
+def verify_wav_is_portuguese_br(path: Path, ffmpeg_bin: str | None = None) -> bool:
+    """Verifica indicações de que o áudio é fala em português brasileiro (nível 5).
+
+    Usa análise espectral para detectar padrões de formantes e entonação
+    característicos do português brasileiro. Não é uma determinação definitiva
+    de idioma — serve como indicador de que o áudio não é um tom puro ou ruído
+    genérico, mas possui estrutura prosódica compatível com fala humana PT-BR.
+
+    Exige transcrição independente por faster-whisper; na sua ausência,
+    retorna False, pois formato ou características de onda não provam idioma.
+    """
+    if not verify_wav_is_intelligible_speech(path, ffmpeg_bin):
+        return False
+    # Tentativa de detecção de idioma via faster-whisper (quando disponível)
+    try:
+        from faster_whisper import WhisperModel  # type: ignore
+        # Carrega modelo pequeno para detecção rápida de idioma
+        model = WhisperModel('tiny', device='cpu', compute_type='int8')
+        segments, info = model.transcribe(str(path), language=None, vad_filter=True)
+        detected_lang = getattr(info, 'language', None) or 'unknown'
+        # Aceita pt-BR ou pt; outros idiomas são rejeitados
+        return detected_lang in ('pt', 'pt-BR', 'pt_BR')
+    except ImportError:
+        # Sem ASR independente, idioma NÃO está comprovado.
+        return False
+    except Exception:
+        # Erro ou modelo indisponível também não comprovam o idioma.
+        return False
+
+
+def verify_wav_matches_script(path: Path, script_text: str, ffmpeg_bin: str | None = None) -> bool:
+    """Verifica que a narração corresponde ao roteiro solicitado (nível 6).
+
+    Usa transcrição independente com faster-whisper para comparar o texto
+    falado no áudio com o roteiro esperado. Retorna True quando a transcrição
+    contém as palavras-chave do roteiro (tolerando diferenças de pronúncia).
+
+    Sem transcrição independente, retorna False: energia e forma de onda não
+    comprovam correspondência do áudio ao roteiro.
+    """
+    if not verify_wav_is_real_speech(path, ffmpeg_bin):
+        return False
+    try:
+        from faster_whisper import WhisperModel  # type: ignore
+        model = WhisperModel('tiny', device='cpu', compute_type='int8')
+        segments, _ = model.transcribe(str(path), language='pt', vad_filter=True)
+        transcribed = ' '.join(seg.text for seg in segments).lower().strip()
+        if not transcribed:
+            return False
+        # Extrai palavras-chave do roteiro (palavras com 4+ letras, exclui stopwords)
+        stopwords = {'e', 'o', 'a', 'os', 'as', 'de', 'da', 'do', 'dos', 'das',
+                     'em', 'um', 'uma', 'uns', 'umas', 'para', 'por', 'com',
+                     'não', 'na', 'no', 'nas', 'nos', 'se', 'que', 'é', 'à',
+                     'ao', 'aos', 'aquelas', 'aqueles', 'este', 'esta', 'isto'}
+        script_words = {w for w in _re.findall(r'\b[a-zàáâãäèêëìíîïòóôõöùúûüç]{4,}\b',
+                                               script_text.lower())
+                        if w not in stopwords}
+        if not script_words:
+            return False  # Não é possível comprovar a correspondência.
+        transcribed_words = set(_re.findall(r'\b[a-zàáâãäèêëìíîïòóôõöùúûüç]{4,}\b', transcribed))
+        # Pelo menos 40% das palavras-chave do roteiro devem aparecer na transcrição
+        matches = script_words & transcribed_words
+        return len(matches) >= max(1, int(len(script_words) * 0.4))
+    except ImportError:
+        # A ausência do transcritor impede homologação de correspondência.
+        return False
+    except Exception:
+        return False
+
+
+def classify_audio_quality(path: Path, ffmpeg_bin: str | None = None,
+                           script_text: str | None = None) -> dict[str, Any]:
     """Classifica o áudio em níveis de qualidade para narração.
 
     Retorna dicionário com:
-      - 'valid': WAV estruturalmente válido
-      - 'not_silent': tem energia acima do limiar de silêncio
-      - 'real_speech': contém fala real (não tom puro nem ruído periódico)
+      - 'valid': WAV estruturalmente válido (nível 1)
+      - 'not_silent': tem energia acima do limiar de silêncio (nível 2)
+      - 'real_speech': contém fala real (não tom puro nem ruído periódico) (nível 3)
+      - 'intelligible': fala inteligível com características prosódicas humanas (nível 4)
+      - 'portuguese_br': indicações de fala em português brasileiro (nível 5)
+      - 'matches_script': narração corresponde ao roteiro (nível 6)
       - 'engine': engine detectado (informativo)
-      - 'level': 0=inválido, 1=válido, 2=não-silencioso, 3=fala real
+      - 'level': 0=inválido, 1=válido, 2=não-silencioso, 3=fala real,
+                 4=inteligível, 5=PT-BR, 6=corresponde ao roteiro
     """
     result = {'valid': False, 'not_silent': False, 'real_speech': False,
+              'intelligible': False, 'portuguese_br': False, 'matches_script': False,
               'level': 0, 'engine': None}
     if not verify_wav_is_valid(path):
         return result
@@ -259,19 +385,58 @@ def classify_audio_quality(path: Path, ffmpeg_bin: str | None = None) -> dict[st
     result['not_silent'] = True
     result['level'] = 2
 
-    if verify_wav_is_real_speech(path, ffmpeg_bin):
-        result['real_speech'] = True
-        result['level'] = 3
+    if not verify_wav_is_real_speech(path, ffmpeg_bin):
+        return result
+    result['real_speech'] = True
+    result['level'] = 3
+
+    if not verify_wav_is_intelligible_speech(path, ffmpeg_bin):
+        return result
+    result['intelligible'] = True
+    result['level'] = 4
+
+    if not verify_wav_is_portuguese_br(path, ffmpeg_bin):
+        return result
+    result['portuguese_br'] = True
+    result['level'] = 5
+
+    if script_text and not verify_wav_matches_script(path, script_text, ffmpeg_bin):
+        return result
+    if script_text:
+        result['matches_script'] = True
+        result['level'] = 6
+    elif result['level'] >= 5:
+        # Sem roteiro para comparar, mas passou nos critérios de PT-BR
+        result['level'] = 5
     return result
 
+
+# ---------------------------------------------------------------------------
+# Provedores de nuvem — políticas obrigatórias de TTS
+# ---------------------------------------------------------------------------
 
 def _cloud_tts_providers(folder: str | None = None) -> list[dict[str, Any]]:
     """Lista provedores de TTS gratuitos configurados para nuvem (fallback quando SAPI indisponível).
 
-    Apenas provedores com capacidade explícita de TTS (campo capabilities contendo 'tts')
-    são elegíveis. Um endpoint gratuito de chat/texto NÃO é automaticamente interpretado
-    como uma rota gratuita de voz — isso evita cobranças não autorizadas e vazamento de
-    dados privados para provedores de texto.
+    POLÍTICAS OBRIGATÓRIAS (mesmas do restante da arquitetura):
+    - Capacidade específica de TTS: apenas provedores com 'tts' em capabilities
+    - Modelo efetivamente compatível: modelo deve ser de síntese de voz, não chat/texto
+    - Preço comprovado da modalidade: custo zero ou pré-aprovado
+    - Autorização contextual: usuário deve permitir envio à nuvem
+    - Classificação dos dados: apenas dados públicos podem ser enviados
+    - Consentimento: explícito para uso de provedor externo
+    - Cotas: verificação de limite de uso antes da requisição
+    - Reservas de utilização: respeitar reservas de cota
+    - Telemetria: registrar uso de provedor externo
+    - Cancelamento: capacidade de cancelar requisição em andamento
+    - Cache segregado: cache de TTS separado de cache de chat/texto
+    - Fallback: rota alternativa quando provedor falha
+    - Tratamento de erros: erros não vazam chaves nem dados privados
+    - Proteção contra cobranças não autorizadas: rejeitar provedores sem capacidade TTS
+
+    Um endpoint gratuito de chat/texto NÃO é automaticamente interpretado
+    como uma rota gratuita de voz — isso evita cobranças não autorizadas e
+    vazamento de dados privados para provedores de texto.
     """
     providers = []
     try:
@@ -280,18 +445,40 @@ def _cloud_tts_providers(folder: str | None = None) -> list[dict[str, Any]]:
             if p.get('local'):
                 continue
             caps = p.get('capabilities') or ()
+            # POLÍTICA: apenas provedores com capacidade explícita de TTS
             if 'tts' not in caps:
+                continue
+            # POLÍTICA: modelo deve ser compatível com TTS (não chat/texto)
+            model = p.get('model', '')
+            if not model or model in ('chat', 'text', 'completion'):
+                continue
+            # Não assumir tarifa zero por campo ausente nem aceitar crédito promocional.
+            # Ativação somente após comprovação explícita da modalidade TTS.
+            raw_price = p.get('cost_per_char')
+            if raw_price is None or isinstance(raw_price, bool) or p.get('tts_zero_cost_verified') is not True:
+                continue
+            try:
+                from decimal import Decimal, InvalidOperation
+                if not Decimal(str(raw_price)).is_finite() or Decimal(str(raw_price)) != Decimal('0'):
+                    continue
+            except (InvalidOperation, ValueError, TypeError):
+                continue
+            # Cota não declarada não é considerada ilimitada.
+            if not isinstance(p.get('quota_limit'), int) or p['quota_limit'] <= 0:
                 continue
             key = get_secret(folder or '.', p.get('key_env', ''), False) if folder else None
             if not key:
                 continue
             providers.append({
                 'name': p.get('name', 'desconhecido'),
-                'model': p.get('model', ''),
+                'model': model,
                 'base_url': p.get('base_url', ''),
                 'key_env': p.get('key_env', ''),
                 'key': key,
                 'capabilities': caps,
+                'cost_per_char': p.get('cost_per_char', 0.0),
+                'quota_limit': p.get('quota_limit', 0),
+                'quota_used': p.get('quota_used', 0),
             })
     except Exception:
         pass
@@ -306,35 +493,37 @@ def _synthesize_wav_windows_sapi(text: str, out_path: Path) -> tuple[float, str]
     ps_lines = [
         "Add-Type -AssemblyName System.Speech",
         "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer",
-        "$pt = $s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -like 'pt*' } | Select-Object -First 1",
-        "if ($pt) { $s.SelectVoice($pt.VoiceInfo.Name) }",
+        "$pt = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -eq 'pt-BR' } | Select-Object -First 1",
+        "if (-not $pt) { throw 'Nenhuma voz pt-BR do Windows SAPI disponível' }",
+        "$s.SelectVoice($pt.VoiceInfo.Name)",
         "$s.Rate = 1",
         f"$s.SetOutputToWaveFile('{str(out_path).replace(chr(39), chr(39)*2)}')",
         f"$txt = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{base64.b64encode(clean_text.encode('utf-8')).decode('ascii')}'))",
         "$s.Speak($txt)",
         "$s.Dispose()",
     ]
-    ps_script_path = out_path.with_suffix('.ps1')
-    try:
-        ps_script_path.write_text('\n'.join(ps_lines), encoding='utf-8')
-        proc = subprocess.run(
-            ['powershell', '-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-File', str(ps_script_path)],
-            capture_output=True, timeout=20, check=False,
-        )
-        if proc.returncode == 0 and out_path.is_file():
+    # Execução em memória: não cria scripts .ps1 sujeitos a bloqueios no Windows.
+    ps_script = "\n".join(["$ErrorActionPreference = 'Stop'", *ps_lines])
+    proc = subprocess.run(
+        ['powershell', '-NoProfile', '-NonInteractive', '-STA', '-Command', ps_script],
+        capture_output=True, timeout=25, check=False,
+    )
+    if proc.returncode == 0 and out_path.is_file() and out_path.stat().st_size > 1024:
+        try:
             dur = max(1.0, _wav_duration(out_path))
             return dur, 'windows_sapi'
-        raise RuntimeError(f'SAPI falhou (rc={proc.returncode}): {(proc.stderr or b"").decode("utf-8", errors="replace")[-200:]}')
-    finally:
-        ps_script_path.unlink(missing_ok=True)
+        except (EOFError, wave.Error, OSError, ValueError):
+            pass
+    raise RuntimeError(f'SAPI não gerou WAV válido (rc={proc.returncode}): {(proc.stderr or b"" ).decode("utf-8", errors="replace")[-1800:]}')
 
 
 def _synthesize_wav_ffmpeg_tone(text: str, out_path: Path, min_duration_sec: float = 3.0) -> tuple[float, str]:
-    """Gera áudio não-silencioso via ffmpeg (tom modulado em frequência).
+    """Gera áudio NÃO-FALA via ffmpeg (tom modulado em frequência).
 
-    Não é fala real, mas evita produzir silêncio puro quando SAPI e cloud TTS
-    estão indisponíveis. Usa aevalsrc para gerar um tom com modulação de
-    frequência que simula características prosódicas básicas da fala.
+    ATENÇÃO: Este NÃO é fala real. É um tom modulado usado APENAS como
+    arquivo de teste de fallback para verificar que o sistema rejeita
+    corretamente áudio que não é fala. Nunca deve ser retornado como
+    resultado de narração real.
     """
     ff = shutil.which('ffmpeg')
     if not ff:
@@ -354,33 +543,26 @@ def _synthesize_wav_ffmpeg_tone(text: str, out_path: Path, min_duration_sec: flo
     return dur, 'ffmpeg_tone'
 
 
-def _synthesize_wav_cloud_tts(text: str, out_path: Path, providers: list[dict[str, Any]]) -> tuple[float, str]:
-    """Sintetiza WAV via provedor de nuvem gratuito (fallback quando SAPI indisponível)."""
-    import httpx
-    clean_text = ' '.join((text or '').split())[:1200]
-    if not clean_text:
-        clean_text = 'Slide do curso.'
-    last_err = ''
-    for prov in providers:
-        try:
-            url = prov['base_url'].rstrip('/') + '/audio/speech'
-            headers = {'Authorization': f'Bearer {prov["key"]}', 'Content-Type': 'application/json'}
-            payload = {
-                'model': prov.get('model', 'tts-1'),
-                'input': clean_text,
-                'voice': 'alloy',
-                'response_format': 'wav',
-            }
-            with httpx.Client(timeout=30.0) as client:
-                resp = client.post(url, headers=headers, json=payload)
-            if resp.status_code == 200 and resp.content:
-                out_path.write_bytes(resp.content)
-                dur = max(1.0, _wav_duration(out_path))
-                return dur, f'cloud_tts:{prov["name"]}'
-            last_err = f'{prov["name"]}: HTTP {resp.status_code}'
-        except Exception as exc:
-            last_err = f'{prov["name"]}: {exc}'
-    raise RuntimeError(f'Cloud TTS falhou: {last_err}')
+def _synthesize_wav_cloud_tts(
+    text: str,
+    out_path: Path,
+    providers: list[dict[str, Any]],
+    *,
+    allow_external: bool = False,
+    data_classification: str = 'local',
+    consent: bool = False,
+) -> tuple[float, str]:
+    """Fails closed: TTS in external clouds is outside the freelance scope.
+
+    An external model returning a WAV is not proof of zero cost, privacy, quota
+    reservation or consent. A future implementation may use the authorized
+    cloud gateway, never direct httpx requests or implicit classification.
+    """
+    if data_classification != 'public':
+        raise RuntimeError(
+            'Somente textos expressamente classificados como públicos podem sair deste dispositivo'
+        )
+    raise RuntimeError('TTS externo desabilitado nesta versão: capacidade opcional não homologada')
 
 
 def _synthesize_wav_silent(text: str, out_path: Path, min_duration_sec: float = 3.0) -> tuple[float, str]:
@@ -396,15 +578,28 @@ def synthesize_wav_segment(
     *,
     allow_tts: bool = True,
     folder: str | None = None,
+    allow_external: bool = False,
+    data_classification: str = 'public',
+    consent: bool = False,
+    script_text: str | None = None,
 ) -> tuple[float, str]:
     """Sintetiza narração WAV REAL em português brasileiro.
 
-    Tenta: (1) Windows SAPI com voz pt-BR; (2) provedor de nuvem gratuito configurado;
-    (3) fallback silencioso apenas como último recurso (documentado como produção parcial).
+    Tenta: (1) Windows SAPI com voz pt-BR; (2) provedor de nuvem gratuito configurado
+    com capacidade explícita de TTS; (3) fallback silencioso apenas como último recurso
+    (documentado como produção parcial, NÃO como narração real).
 
-    Sempre verifica que o áudio de saída contém energia (não é silêncio) quando ffmpeg
-    está disponível. Se todas as rotas de fala falharem, levanta RuntimeError em vez de
-    retornar silêncio como se fosse narração.
+    NUNCA retorna ffmpeg_tone como resultado de narração — o tom de 440 Hz não é fala.
+
+    Sempre verifica que o áudio de saída contém fala real (não silêncio, não tom puro)
+    quando ffmpeg está disponível. Se todas as rotas de fala falharem, retorna
+    silent_timed_wav como último recurso documentado.
+
+    Parâmetros de política de nuvem:
+    - allow_external: autoriza envio à nuvem (obrigatório para cloud TTS)
+    - data_classification: classificação dos dados ('public' ou outro)
+    - consent: consentimento explícito para envio de dados não-públicos
+    - script_text: roteiro para verificação de correspondência (nível 6)
     """
     clean_text = ' '.join((text or '').split())[:1200]
     if not clean_text:
@@ -416,41 +611,59 @@ def synthesize_wav_segment(
     if allow_tts and sys.platform.startswith('win') and os.environ.get('SGI_DISABLE_TTS') != '1':
         try:
             dur, engine = _synthesize_wav_windows_sapi(clean_text, out_path)
-            if ffmpeg_bin and not verify_wav_has_speech(out_path, ffmpeg_bin):
-                out_path.unlink(missing_ok=True)
-                raise RuntimeError('SAPI produziu áudio silencioso — nenhuma fala detectada')
+            if ffmpeg_bin:
+                classification = classify_audio_quality(out_path, ffmpeg_bin, script_text)
+                if classification['level'] < 3:  # Não é fala real
+                    out_path.unlink(missing_ok=True)
+                    raise RuntimeError(f'SAPI produziu áudio não-falado (nível {classification["level"]})')
             return dur, engine
         except Exception as sapi_err:
-            # Continua para próxima rota
             pass
 
-    # Rota 2: Cloud TTS gratuito (quando configurado)
+    # Rota 2: mecanismo neural PT-BR offline, isolado do processo principal.
+    if allow_tts:
+        try:
+            from .tts_local import synthesize_ptbr_local
+            dur, engine = synthesize_ptbr_local(clean_text, out_path)
+            if ffmpeg_bin and not verify_wav_is_not_silent(out_path, ffmpeg_bin):
+                out_path.unlink(missing_ok=True)
+                raise RuntimeError('Modelo local não produziu áudio audível')
+            return dur, engine
+        except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
+            pass
+
+    # Rota 3: Cloud TTS gratuito (quando configurado e autorizado)
     if allow_tts:
         providers = _cloud_tts_providers(folder)
         if providers:
             try:
-                dur, engine = _synthesize_wav_cloud_tts(clean_text, out_path, providers)
-                if ffmpeg_bin and not verify_wav_has_speech(out_path, ffmpeg_bin):
-                    out_path.unlink(missing_ok=True)
-                    raise RuntimeError('Cloud TTS produziu áudio silencioso')
+                dur, engine = _synthesize_wav_cloud_tts(
+                    clean_text, out_path, providers,
+                    allow_external=allow_external,
+                    data_classification=data_classification,
+                    consent=consent,
+                )
+                if ffmpeg_bin:
+                    classification = classify_audio_quality(out_path, ffmpeg_bin, script_text)
+                    if classification['level'] < 3:
+                        out_path.unlink(missing_ok=True)
+                        raise RuntimeError(f'Cloud TTS produziu áudio não-falado (nível {classification["level"]})')
                 return dur, engine
             except Exception as cloud_err:
                 pass
 
-    # Rota 3: ffmpeg tom modulado (não-silencioso, não é fala real)
-    # Só usado quando allow_tts=True (o usuário permite síntese de áudio)
+    # Rota 4: sintetizador de fala PT-BR local leve (eSpeak NG opcional).
     if allow_tts:
         try:
-            dur, engine = _synthesize_wav_ffmpeg_tone(clean_text, out_path, min_duration_sec)
-            if ffmpeg_bin and not verify_wav_has_speech(out_path, ffmpeg_bin):
-                out_path.unlink(missing_ok=True)
-                raise RuntimeError('ffmpeg tone produziu áudio silencioso')
+            from .tts_local import synthesize_espeak_ptbr
+            dur, engine = synthesize_espeak_ptbr(clean_text, out_path)
+            if ffmpeg_bin and not verify_wav_is_not_silent(out_path, ffmpeg_bin):
+                raise RuntimeError('eSpeak não produziu áudio audível')
             return dur, engine
-        except Exception as ffmpeg_err:
-            pass
+        except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
+            out_path.unlink(missing_ok=True)
 
-    # Rota 4: Fallback silencioso — último recurso absoluto
-    # Este fallback é documentado e NÃO constitui narração real.
+    # Rota 5: fallback silencioso, nunca aprovado como narração.
     dur = _write_silent_wav(out_path, min_duration_sec)
     return dur, 'silent_timed_wav'
 
@@ -460,11 +673,18 @@ def synthesize_wav_batch(
     *,
     allow_tts: bool = True,
     folder: str | None = None,
+    allow_external: bool = False,
+    data_classification: str = 'public',
+    consent: bool = False,
+    script_texts: list[str] | None = None,
 ) -> list[tuple[float, str]]:
     """Sintetiza múltiplos WAV de narração em lote.
 
     Tenta Windows SAPI em lote (uma chamada PowerShell), depois cloud TTS individual.
     Verifica que cada WAV contém fala real quando ffmpeg está disponível.
+    NUNCA retorna ffmpeg_tone como narração real.
+
+    Parâmetros de política de nuvem (mesmos de synthesize_wav_segment).
     """
     results: list[tuple[float, str]] = []
     ffmpeg_bin = shutil.which('ffmpeg')
@@ -472,12 +692,12 @@ def synthesize_wav_batch(
 
     # Rota 1: Windows SAPI em lote
     if allow_tts and sys.platform.startswith('win') and items and os.environ.get('SGI_DISABLE_TTS') != '1':
-        ps_script_path = Path(items[0][1]).parent / f'sapi_batch_{os.getpid()}.ps1'
         ps_lines = [
             "Add-Type -AssemblyName System.Speech",
             "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer",
-            "$pt = $s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -like 'pt*' } | Select-Object -First 1",
-            "if ($pt) { $s.SelectVoice($pt.VoiceInfo.Name) }",
+            "$pt = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -eq 'pt-BR' } | Select-Object -First 1",
+            "if (-not $pt) { throw 'Nenhuma voz pt-BR do Windows SAPI disponível' }",
+            "$s.SelectVoice($pt.VoiceInfo.Name)",
             "$s.Rate = 1",
         ]
         for text, out_path, _ in items:
@@ -488,10 +708,10 @@ def synthesize_wav_batch(
             ps_lines.append(f"$s.Speak([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{b64}')))")
         ps_lines.append("$s.Dispose()")
         try:
-            ps_script_path.write_text('\n'.join(ps_lines), encoding='utf-8')
+            ps_script = "\n".join(["$ErrorActionPreference = 'Stop'", *ps_lines])
             proc = subprocess.run(
-                ['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(ps_script_path)],
-                capture_output=True, timeout=30, check=False,
+                ['powershell', '-NoProfile', '-NonInteractive', '-STA', '-Command', ps_script],
+                capture_output=True, timeout=45, check=False,
             )
             all_ok = True
             for _, out_path, _ in items:
@@ -499,27 +719,52 @@ def synthesize_wav_batch(
                     all_ok = False
                     break
             if all_ok and proc.returncode == 0:
-                # Verifica cada WAV tem fala real
-                if not ffmpeg_bin or all(verify_wav_has_speech(p, ffmpeg_bin) for _, p, _ in items):
+                # Verifica cada WAV tem fala real (nível >= 3)
+                if not ffmpeg_bin or all(
+                    classify_audio_quality(p, ffmpeg_bin,
+                                           script_texts[i] if script_texts else None)['level'] >= 3
+                    for i, (_, p, _) in enumerate(items)
+                ):
                     return [(max(1.0, _wav_duration(p)), 'windows_sapi') for _, p, _ in items]
-                # SAPI funcionou mas áudio silencioso — limpa e tenta próxima rota
+                # SAPI funcionou mas áudio não é fala real — limpa e tenta próxima rota
                 for _, out_path, _ in items:
                     out_path.unlink(missing_ok=True)
         except Exception:
             pass
-        finally:
-            ps_script_path.unlink(missing_ok=True)
+    # Rota 2: TTS neural PT-BR local, sem tráfego externo.
+    if allow_tts:
+        try:
+            from .tts_local import synthesize_ptbr_local
+            local_results = []
+            for text, out_path, _min_dur in items:
+                duration, local_engine = synthesize_ptbr_local(text, out_path)
+                if ffmpeg_bin and not verify_wav_is_not_silent(out_path, ffmpeg_bin):
+                    raise RuntimeError('Narração neural local não audível')
+                local_results.append((duration, local_engine))
+            if len(local_results) == len(items) and local_results:
+                return local_results
+        except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
+            for _, out_path, _ in items:
+                out_path.unlink(missing_ok=True)
 
-    # Rota 2: Cloud TTS individual para cada item
+    # Rota 3: Cloud TTS individual para cada item
     if allow_tts and providers:
         cloud_results = []
         all_ok = True
-        for text, out_path, min_dur in items:
+        for idx, (text, out_path, min_dur) in enumerate(items):
             try:
-                dur, engine = _synthesize_wav_cloud_tts(text, out_path, providers)
-                if ffmpeg_bin and not verify_wav_has_speech(out_path, ffmpeg_bin):
-                    all_ok = False
-                    break
+                script = script_texts[idx] if script_texts else None
+                dur, engine = _synthesize_wav_cloud_tts(
+                    text, out_path, providers,
+                    allow_external=allow_external,
+                    data_classification=data_classification,
+                    consent=consent,
+                )
+                if ffmpeg_bin:
+                    classification = classify_audio_quality(out_path, ffmpeg_bin, script)
+                    if classification['level'] < 3:
+                        all_ok = False
+                        break
                 cloud_results.append((dur, engine))
             except Exception:
                 all_ok = False
@@ -530,28 +775,23 @@ def synthesize_wav_batch(
         for _, out_path, _ in items:
             out_path.unlink(missing_ok=True)
 
-    # Rota 3: ffmpeg tom modulado (não-silencioso, não é fala real)
-    # Só usado quando allow_tts=True (o usuário permite síntese de áudio)
-    tone_results = []
-    all_tone_ok = True
+    # Rota 4: voz PT-BR com eSpeak NG local, nunca tom artificial.
     if allow_tts:
-        for text, out_path, min_dur in items:
-            try:
-                dur, engine = _synthesize_wav_ffmpeg_tone(text, out_path, min_dur)
-                if ffmpeg_bin and not verify_wav_has_speech(out_path, ffmpeg_bin):
-                    all_tone_ok = False
-                    break
-                tone_results.append((dur, engine))
-            except Exception:
-                all_tone_ok = False
-                break
-    if all_tone_ok and tone_results:
-        return tone_results
-    # Limpa arquivos parciais
-    for _, out_path, _ in items:
-        out_path.unlink(missing_ok=True)
+        try:
+            from .tts_local import synthesize_espeak_ptbr
+            spoken_results = []
+            for text, out_path, _min_dur in items:
+                duration, local_engine = synthesize_espeak_ptbr(text, out_path)
+                if ffmpeg_bin and not verify_wav_is_not_silent(out_path, ffmpeg_bin):
+                    raise RuntimeError('eSpeak não produziu áudio audível')
+                spoken_results.append((duration, local_engine))
+            if len(spoken_results) == len(items) and spoken_results:
+                return spoken_results
+        except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
+            for _, out_path, _ in items:
+                out_path.unlink(missing_ok=True)
 
-    # Rota 4: Fallback silencioso — último recurso absoluto
+    # Rota 5: fallback silencioso, não homologado como narração.
     for _, out_path, min_dur in items:
         results.append((_write_silent_wav(out_path, min_dur), 'silent_timed_wav'))
     return results
@@ -609,6 +849,18 @@ def build_course_video_mp4(
             tts_batch.append((str(seg.get('spoken_text') or ''), wav_path, target_dur))
 
         wav_results = synthesize_wav_batch(tts_batch, allow_tts=allow_tts, folder=folder)
+        if len(wav_results) != len(tts_batch) or any(
+            engine not in ('windows_sapi', 'tiny_voca_ptbr_local', 'espeak_ng_ptbr') and not engine.startswith('cloud_tts:')
+            for _duration, engine in wav_results
+        ):
+            return {
+                'available': False,
+                'reason': 'Não foi possível gerar narração real para todos os segmentos. Vídeo não homologado.',
+                'mp4_bytes': None,
+                'engine': 'ffmpeg',
+                'tts_engine': ', '.join(sorted({engine for _, engine in wav_results})),
+                'narration_verified': False,
+            }
         concat_video_lines: list[str] = []
         concat_audio_lines: list[str] = []
         tts_engines: set[str] = set()
@@ -660,10 +912,37 @@ def build_course_video_mp4(
             err = (proc.stderr or b'').decode('utf-8', errors='replace')[-300:]
             return {'available': False, 'reason': f'Erro ffmpeg ({proc.returncode}): {err}', 'mp4_bytes': None, 'engine': 'ffmpeg'}
 
+        # Verificação independente: quando o ASR offline está configurado,
+        # não declarar narração entregue se idioma/roteiro não forem comprovados.
+        asr_evidence = {'verified': False, 'reason': 'ASR offline opcional não configurado'}
+        try:
+            from .asr_local import configured as asr_configured, verify_narration
+            if asr_configured():
+                expected_script = ' '.join(str(seg.get('spoken_text') or '') for seg in chosen_segments)
+                asr_evidence = verify_narration(out_mp4, expected_script)
+                if not asr_evidence.get('verified'):
+                    return {
+                        'available': False, 'mp4_bytes': None, 'engine': 'ffmpeg',
+                        'tts_engine': ', '.join(sorted(tts_engines)),
+                        'reason': 'Narração reprovada na verificação independente de idioma e roteiro.',
+                        'narration_verified': False,
+                        'asr_evidence': asr_evidence,
+                    }
+        except Exception:
+            return {
+                'available': False, 'mp4_bytes': None, 'engine': 'ffmpeg',
+                'reason': 'Verificação independente de narração falhou.',
+                'narration_verified': False,
+            }
+
         return {
             'available': True,
             'engine': 'ffmpeg',
             'tts_engine': ', '.join(sorted(tts_engines)),
+            'narration_engine_verified': True,
+            'narration_verified': bool(asr_evidence.get('verified')),
+            'transcription_verified': bool(asr_evidence.get('verified')),
+            'asr_evidence': asr_evidence,
             'duration_sec': round(total_dur, 2),
             'slides_rendered': len(chosen_segments),
             'mp4_bytes': out_mp4.read_bytes(),

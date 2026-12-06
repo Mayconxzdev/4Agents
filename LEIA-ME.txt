@@ -1,30 +1,43 @@
-﻿PORTAL SGI 2.0 PARA WINDOWS
-===========================
+PORTAL SGI PROFESSIONAL 2.1 PARA WINDOWS
+=======================================
 
-1. COMO ABRIR
-   Abra o Portal SGI pelo Menu Iniciar (ou pelo executável PortalSGI.exe na pasta instalada).
-   Ele funciona diretamente no seu Windows: sem navegador, sem senha própria, sem precisar instalar Python, Microsoft Office ou Docker.
+1. INICIAR
+   Instale o aplicativo com Portal_SGI_Setup_2.1.0_Windows_x64.exe e abra pelo Menu Iniciar.
+   Não requer Python, Microsoft Office, Docker, navegador ou login do próprio programa.
 
-2. PRIMEIRA UTILIZAÇÃO
-   Na primeira abertura, o Portal verifica seu computador automaticamente e ajuda a cadastrar sua primeira empresa pelo nome ou CNPJ.
-   Você pode importar documentos ou autorizar uma pasta do computador (inclusive pastas sincronizadas do OneDrive/SharePoint) em Rotina e Automação.
+2. PRIMEIRO USO
+   Cadastre a primeira empresa pelo nome ou CNPJ. Selecione o estabelecimento e descreva
+   o trabalho em linguagem natural. Pode importar documentos autorizados e consultar o acervo.
+   Os resultados normativos e de consultoria são sempre enviados para revisão profissional.
 
-3. COMO TRABALHAR SEM ESCOLHER AGENTES OU FERRAMENTAS
-   Na tela inicial (Visão geral), descreva o que precisa resolver — por exemplo, preparar uma auditoria, tratar desvios de uma planilha de indicadores, atualizar um procedimento ou montar um treinamento.
-   O Portal coordena automaticamente Qualidade/ISO, Segurança/NRs, Documentos/Indicadores e Capacitação, e consolida tudo em uma única tela de Revisão Consolidada.
+3. QUATRO ÁREAS INTEGRADAS
+   Qualidade e ISO; Segurança do Trabalho e NRs; Documentos/Indicadores; Cursos e Capacitação.
+   O coordenador pode trabalhar com mais de uma área quando o objetivo exigir.
 
-4. ATALHOS E ACESSIBILIDADE
-   - Ctrl+K : Busca rápida em empresas, documentos, trabalhos, pendências e cursos
-   - Ctrl+N : Novo trabalho
-   - F1     : Diagnóstico simplificado do computador
-   Em Configurações, você pode ampliar o tamanho do texto (100%, 115% ou 130%) e ativar o modo Alto Contraste (WCAG AAA).
+4. VOZ EM PORTUGUÊS BRASILEIRO (OPCIONAL)
+   Abra Configurações > Narração em português brasileiro > Preparar voz pt-BR gratuitamente.
+   Leia os termos e confirme a instalação opcional de eSpeak NG e modelos locais.
+   A fala e a conferência de roteiro são processadas offline após o download de modelos
+   públicos. Os componentes possuem licenças próprias. Nenhum modelo pesado é obrigatório
+   para as funções básicas. Sem voz real, o vídeo NÃO é validado como narrado.
 
-5. INTELIGÊNCIA ARTIFICIAL (OPCIONAL)
-   O Portal funciona offline sem IA para leitura documental, NRs, planilhas, formulários, relatórios, apresentações, dashboards e cursos.
-   Se desejar redação assistida por IA, abra Configurações > Assistente de IA (local via Ollama ou provedor em nuvem com sua autorização).
+5. SEGURANÇA, CUSTOS E PRIVACIDADE
+   As operações padrão mantêm os arquivos no computador. Configure IA externa somente
+   com provedor, conta e trabalho autorizados, utilizando apenas fontes classificadas
+   expressamente como públicas. Nunca envie acervos confidenciais sem autorização.
+   Não há contratação automática de serviços pagos.
 
-6. SEUS DADOS, BACKUP, ATUALIZAÇÃO E DESINSTALAÇÃO
-   Todos os seus dados ficam salvos neste computador em %USERPROFILE%\.portal_sgi.
-   Em Configurações > Backup, Restauração e Rollback, você pode criar cópias verificadas, restaurar versões anteriores ou desfazer atualizações com segurança.
-   Ao desinstalar o Portal SGI, o desinstalador pergunta se você deseja manter seus dados preservados (opção recomendada e padrão).
-   O inventário de dependências (SBOM) e as licenças de terceiros acompanham esta instalação em LICENCAS_TERCEIROS.txt.
+6. ACESSIBILIDADE
+   Ctrl+K: busca; Ctrl+N: novo trabalho; F1: diagnóstico.
+   Ajuste tipografia e contraste nas Configurações.
+
+7. BACKUP E DESINSTALAÇÃO
+   Os dados pessoais do Portal permanecem em %USERPROFILE%\.portal_sgi.
+   A desinstalação remove o programa, NÃO a base de documentos, empresas e backups.
+   Faça cópias de segurança antes de atualizações importantes.
+   O aplicativo é distribuído sem assinatura digital comercial enquanto não houver
+   um certificado válido de assinatura de código.
+
+8. SUPORTE TÉCNICO E DOCUMENTAÇÃO
+   https://github.com/Mayconxzdev/4Agents
+   Consulte README.md, docs/GUIA_PRIMEIRA_UTILIZACAO.md e documentos de homologação.

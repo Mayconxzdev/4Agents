@@ -302,7 +302,12 @@ def test_backup_upgrade_rollback_sbom_and_integrity_verification(tmp_path):
 
             ver_ok = svc3.verify_distribution_integrity(fake_payload, sbom_rep['manifest_path'])
             assert ver_ok['valid'] is True
-            assert ver_ok['verified_files'] == 2
+            # Manifesto agora protege também SBOM e LICENCAS_TERCEIROS.
+            assert ver_ok['verified_files'] == 4
+            records = json.loads(Path(sbom_rep['manifest_path']).read_text(encoding='utf-8'))['payload']
+            listed_paths = {record['path'] for record in records}
+            assert 'LICENCAS_TERCEIROS.txt' in listed_paths
+            assert any(path.startswith('sbom-portal-sgi-') for path in listed_paths)
 
             # Tamper with 1 file and verify integrity catches it
             (fake_payload / 'LEIA-ME.txt').write_text('ARQUIVO ADULTERADO', encoding='utf-8')

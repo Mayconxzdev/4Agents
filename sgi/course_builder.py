@@ -177,8 +177,27 @@ def compose_course_from_documents(prompt: str, docs, folder: Path, *, requested_
 
 
 def hours_requested(prompt: str) -> float | None:
-    m = re.search(r'\b(\d{1,3}(?:[,.]\d+)?)\s*(?:horas?\b|h\b)', prompt or '', re.I)
-    return float(m[1].replace(',', '.')) if m else None
+    """Read durations in Brazilian Portuguese without silently losing word numbers."""
+    raw = prompt or ''
+    m = re.search(r'\b(\d{1,3}(?:[,.]\d+)?)\s*(?:horas?\b|h\b)', raw, re.I)
+    if m:
+        return float(m[1].replace(',', '.'))
+    normalized = normalize(raw)
+    words = {
+        'uma': 1, 'um': 1, 'duas': 2, 'dois': 2, 'tres': 3,
+        'quatro': 4, 'cinco': 5, 'seis': 6, 'sete': 7, 'oito': 8,
+        'nove': 9, 'dez': 10, 'onze': 11, 'doze': 12,
+        'treze': 13, 'quatorze': 14, 'catorze': 14, 'quinze': 15,
+        'dezesseis': 16, 'dezessete': 17, 'dezoito': 18,
+        'dezenove': 19, 'vinte': 20, 'trinta': 30, 'quarenta': 40,
+    }
+    hours = '|'.join(sorted(words, key=len, reverse=True))
+    match = re.search(r'\b(' + hours + r')\s+horas?\b', normalized)
+    if match:
+        return float(words[match[1]])
+    if re.search(r'\bmeia\s+hora\b', normalized):
+        return 0.5
+    return None
 
 
 def unit_count_for_hours(hours: float) -> int:
