@@ -1,11 +1,11 @@
-# Guia de primeira utilização — Portal SGI 2.1
+# Guia de primeira utilização — Portal SGI 2.2
 
 O Portal é um aplicativo Windows para quatro atividades: **qualidade/ISO, segurança e NRs, documentos/indicadores e cursos**. Não exige Python nem Microsoft Office no computador da profissional.
 
 ## 1. Instalar
 
-- **Instalador:** `Portal_SGI_Setup_2.1.0_Windows_x64.exe`. Os arquivos são distribuídos com manifesto SHA-256 e o instalador pode apresentar avisos porque ainda não possui assinatura digital comercial. Não desative proteções do Windows para instalá-lo.
-- **Alternativa portátil:** extrair `Portal_SGI_2.1.0_Portatil_Windows_x64.zip` e abrir `PortalSGI-Portable/PortalSGI.exe` sem instalar. Preferir esta modalidade quando a política do Windows bloquear instaladores não assinados, mediante autorização da organização.
+- **Instalador:** `Portal_SGI_Setup_2.2.0_Windows_x64.exe`. Os arquivos são distribuídos com manifesto SHA-256 e o instalador pode apresentar avisos porque ainda não possui assinatura digital comercial. Não desative proteções do Windows para instalá-lo.
+- **Alternativa portátil:** extrair `Portal_SGI_2.2.0_Portatil_Windows_x64.zip` e abrir `PortalSGI-Portable/PortalSGI.exe` sem instalar. Preferir esta modalidade quando a política do Windows bloquear instaladores não assinados, mediante autorização da organização.
 - Ambas as modalidades usam uma base local no perfil Windows; faça backup pela interface antes de substituir qualquer instalação antiga. Nunca apague a pasta de dados manualmente.
 
 ## 2. Abrir e diagnosticar

@@ -1,4 +1,4 @@
-# Manual da profissional — Portal SGI Professional 2.1
+# Manual da profissional — Portal SGI Professional 2.2
 
 ## Para que serve
 

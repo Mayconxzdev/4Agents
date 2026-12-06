@@ -2,7 +2,7 @@
     [switch]$Installer,
     [switch]$SkipPipInstall,
     [string]$PythonPath,
-    [string]$Version = '2.1.0'
+    [string]$Version = '2.2.0'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot

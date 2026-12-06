@@ -40,6 +40,7 @@ def main():
     pages=[
         ('home',win.home),
         ('companies',win.companies),
+        ('readiness',win.show_enterprise_readiness),
         ('new_work',lambda:win.work('qualidade')),
         ('safety',lambda:win.work('seguranca')),
         ('documents',win.review_page),

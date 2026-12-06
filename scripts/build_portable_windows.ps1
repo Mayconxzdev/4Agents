@@ -1,7 +1,7 @@
 # Empacota a versão onedir existente em ZIP portátil, sem UAC.
 # Não modifica bases, dados da usuária ou instalações pré-existentes.
 [CmdletBinding()]
-param([string]$Version='2.1.0',[switch]$RunSmoke,[int]$SmokeTimeoutSec=90)
+param([string]$Version='2.2.0',[switch]$RunSmoke,[int]$SmokeTimeoutSec=90)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $payload=Join-Path $root '.release\PortalSGI'

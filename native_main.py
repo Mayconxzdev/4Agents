@@ -292,6 +292,97 @@ class Window(QMainWindow):
             from native_research_ui import profile_dialog
             profile_dialog(self)
 
+    def show_enterprise_readiness(self):
+        """Triagem da empresa ativa: questões reais, não certificados ou laudos."""
+        if not self.cid:
+            self.add_company()
+            return
+        try:
+            report = self.s.enterprise_readiness(self.cid, scope_id=self.scope_id)
+        except (ValueError, OSError) as exc:
+            QMessageBox.warning(self, 'Prontidão empresarial', str(exc))
+            return
+        self.page_start(
+            'Diagnóstico de entrada',
+            'O que já sabemos e o que falta perguntar para atender esta empresa.'
+        )
+        w = ModernCard(title=report['company']['name'])
+        company = report['company']
+        ctx = ' · '.join(str(v) for v in (
+            company.get('sector'), company.get('cnae_principal'),
+            company.get('scope')
+        ) if v)
+        w.add_widget(label(ctx or 'Empresa sem perfil operacional completo.', 'sub', True))
+        inv = report['document_inventory']
+        w.add_widget(label(
+            f"{inv['count']} documento(s) na unidade ativa. "
+            "Sem certificação ou enquadramento presumido.",
+            'sub', True
+        ))
+        w.add_widget(button('Voltar à visão geral', self.home))
+        self.content.addWidget(w)
+        grid = QGridLayout()
+        grid.setSpacing(12)
+        for i, (key, area) in enumerate(report['areas'].items()):
+            w = ModernCard(title=area['label'])
+            status = ('Há acervo para iniciar um rascunho revisável'
+                      if area['status'] == 'can_start_reviewable_draft'
+                      else 'Informações a confirmar antes de concluir')
+            w.add_widget(label(status, 'sub', True))
+            for q in area['questions'][:4]:
+                w.add_widget(label('• ' + q['question'], 'sub', True))
+            extras = len(area['questions']) - 4
+            if extras > 0:
+                w.add_widget(label(f'Mais {extras} ponto(s) na exportação.', 'sub', True))
+            w.add_widget(button('Iniciar trabalho',
+                lambda checked=False, objective=key: self.work(objective)))
+            grid.addWidget(w, i // 2, i % 2)
+        self.content.addLayout(grid)
+        w, lay = card()
+        lay.addWidget(label('Edições normativas — consulta, não aplicabilidade', 'cardtitle'))
+        for metadata in report['standard_references'].values():
+            edition = metadata.get('edition') or metadata['standard']
+            flag = ' (rever versão online)' if metadata['status'] != 'published' else ''
+            lay.addWidget(label(
+                f"{edition}{flag} · fonte oficial verificada em "
+                f"{metadata['snapshot_verified_on']}", 'sub', True
+            ))
+        selections = report.get('standard_selections') or []
+        if selections:
+            lay.addWidget(label(
+                'Critérios autorizados cadastrados nesta empresa:', 'cardtitle'
+            ))
+            for selection in selections[:8]:
+                lay.addWidget(label(
+                    selection['selected_edition'] + ' · ' +
+                    selection['guidance'], 'sub', True
+                ))
+        lay.addWidget(label(
+            'Normas ISO têm texto licenciado. NRs exigem vigência, atividades e '
+            'exposições verificadas na unidade; nenhuma conclusão é automática.',
+            'sub', True
+        ))
+        def export_triage():
+            filename, _ = QFileDialog.getSaveFileName(
+                self, 'Exportar diagnóstico de entrada',
+                'diagnostico-entrada-sgi.json', 'JSON (*.json)'
+            )
+            if not filename:
+                return
+            target = Path(filename)
+            tmp = target.with_name(target.name + '.tmp')
+            try:
+                tmp.write_text(json.dumps(report, ensure_ascii=False, indent=2),
+                               encoding='utf-8')
+                os.replace(tmp, target)
+                self.status.setText('Diagnóstico exportado para revisão.')
+            except OSError as exc:
+                tmp.unlink(missing_ok=True)
+                QMessageBox.warning(self, 'Exportação', str(exc))
+        lay.addWidget(button('Exportar perguntas e fontes (JSON)', export_triage))
+        self.content.addWidget(w)
+        self.content.addStretch()
+
     def start_enterprise_research(self,cid,scope,*,website='',city='',public_urls=(),refresh=False):
         self.async_run(lambda:self.s.create_job(
             cid,'qualidade','Construa o perfil empresarial e aponte lacunas para entender os processos e a unidade atendida.',[],
@@ -321,6 +412,7 @@ class Window(QMainWindow):
         alerts_n=int(radar.get('total_alerts') or 0)
         if alerts_n>0:
             hero_row.addWidget(button(f'Pendências ({alerts_n})',self.routine_page))
+        hero_row.addWidget(button('Diagnóstico de entrada',self.show_enterprise_readiness))
         hero_row.addWidget(button('Perfil empresarial',self.open_enterprise_profile))
         hero_row.addWidget(button('Trocar empresa',self.companies,True));hl.addLayout(hero_row)
         self.content.addWidget(hero)
@@ -804,21 +896,24 @@ class Window(QMainWindow):
         self.page_start('Seu trabalho','O Portal salva cada etapa. Você pode acompanhar e abrir os materiais prontos para edição.')
         self.current_job=(cid,jid);w,l=card();self.jobtitle=label('','cardtitle',True);self.jobstate=label('','sub',True);self.progress=QProgressBar();self.steps=QListWidget();self.steps.setMaximumHeight(150);self.error=label('','sub',True);self.warnings_label=label('','warningbox',True);self.warnings_label.setVisible(False)
         for v in (self.jobtitle,self.jobstate,self.progress,self.steps,self.error,self.warnings_label):l.addWidget(v)
-        row=QHBoxLayout()
+        row=QGridLayout()
+        row.setHorizontalSpacing(8)
+        row.setVerticalSpacing(8)
         scope=self.scope_id
         self.resume_btn=button('Retomar',lambda:self.async_run(lambda:self.s.resume(cid,jid,scope_id=scope),lambda _:self.refresh_job(),'Retomando...'))
         self.pause_btn=button('Pausar',lambda:self.stop_job(cid,jid))
         self.cancel_job_btn=button('Cancelar trabalho',lambda:self.stop_job(cid,jid,cancel=True))
         self.open_folder_btn=button('Abrir pasta de entregáveis',lambda:self.open_deliverables_folder(cid,jid),True)
         self.export_btn=button('Exportar ZIP',lambda:self.export_job(cid,jid))
-        row.addWidget(self.resume_btn)
-        row.addWidget(self.pause_btn)
-        row.addWidget(self.cancel_job_btn)
-        row.addWidget(button('Incorporar curso/formulário',lambda:self.incorporate_dialog(cid,jid)))
-        row.addWidget(button('Revisão consolidada',lambda:self.open_consolidated_review(cid,jid)))
-        row.addStretch()
-        row.addWidget(self.open_folder_btn)
-        row.addWidget(self.export_btn)
+        # Distribuir comandos em duas linhas: sem corte horizontal em 1152px.
+        row.addWidget(self.resume_btn,0,0)
+        row.addWidget(self.pause_btn,0,1)
+        row.addWidget(self.cancel_job_btn,0,2)
+        row.addWidget(button('Revisão consolidada',lambda:self.open_consolidated_review(cid,jid)),0,3)
+        row.addWidget(button('Incorporar curso/formulário',lambda:self.incorporate_dialog(cid,jid)),1,0,1,2)
+        row.addWidget(self.open_folder_btn,1,2)
+        row.addWidget(self.export_btn,1,3)
+        for column in range(4):row.setColumnStretch(column,1)
         l.addLayout(row)
         trace=QHBoxLayout()
         self.replay_btn=button('Atualizar etapas afetadas',lambda:self.async_run(
@@ -891,9 +986,10 @@ class Window(QMainWindow):
             val=min(total_steps*100,j['cursor']*100+(sub_pct if j['cursor']<total_steps else 0))
             self.progress.setValue(val)
             overall_pct=int(round(100*val/(total_steps*100)))
+            self.progress.setStyleSheet('QProgressBar {color:#FFFFFF;}' if overall_pct>=50 else 'QProgressBar {color:#112636;}')
             self.progress.setFormat(f"{overall_pct}% · {stage_label}" if stage_label and j['cursor']<total_steps else f"{overall_pct}%")
         else:
-            self.progress.setRange(0,1);self.progress.setValue(0);self.progress.setFormat('0%')
+            self.progress.setRange(0,1);self.progress.setValue(0);self.progress.setStyleSheet('QProgressBar {color:#112636;}');self.progress.setFormat('0%')
         self.steps.clear()
         planned={n['target']:n for n in j.get('execution_plan',{}).get('nodes', [])}
         for i,t in enumerate(j['steps']):

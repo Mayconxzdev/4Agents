@@ -1,9 +1,13 @@
-PORTAL SGI PROFESSIONAL 2.1 PARA WINDOWS
+PORTAL SGI PROFESSIONAL 2.2 PARA WINDOWS
 =======================================
 
 1. INICIAR
-   Instale o aplicativo com Portal_SGI_Setup_2.1.0_Windows_x64.exe e abra pelo Menu Iniciar.
-   Não requer Python, Microsoft Office, Docker, navegador ou login do próprio programa.
+   Distribuição Windows x64: Portal_SGI_Setup_2.2.0_Windows_x64.exe (instalador)
+   ou Portal_SGI_2.2.0_Portatil_Windows_x64.zip (alternativa sem instalação).
+   O instalador ainda não possui assinatura digital comercial e a execução do
+   teste de instalação foi CANCELADA pelo Windows. Não desative proteções para
+   forçar a instalação. Teste somente em um PC autorizado pela organização.
+   A interface básica não exige Python, Office, Docker ou conta paga.
 
 2. PRIMEIRO USO
    Cadastre a primeira empresa pelo nome ou CNPJ. Selecione o estabelecimento e descreva
@@ -14,12 +18,12 @@ PORTAL SGI PROFESSIONAL 2.1 PARA WINDOWS
    Qualidade e ISO; Segurança do Trabalho e NRs; Documentos/Indicadores; Cursos e Capacitação.
    O coordenador pode trabalhar com mais de uma área quando o objetivo exigir.
 
-4. VOZ EM PORTUGUÊS BRASILEIRO (OPCIONAL)
-   Abra Configurações > Narração em português brasileiro > Preparar voz pt-BR gratuitamente.
-   Leia os termos e confirme a instalação opcional de eSpeak NG e modelos locais.
-   A fala e a conferência de roteiro são processadas offline após o download de modelos
-   públicos. Os componentes possuem licenças próprias. Nenhum modelo pesado é obrigatório
-   para as funções básicas. Sem voz real, o vídeo NÃO é validado como narrado.
+4. CAPACITAÇÃO E ESCOPO DO FREELA
+   O Portal monta materiais técnicos revisáveis: planos de aula, apostilas, apresentações
+   editáveis, exercícios, avaliações, gabaritos e guias de instrutor.
+   VÍDEOS NARRADOS E NARRAÇÃO POR VOZ NÃO FAZEM PARTE DO FREELA.
+   Recursos experimentais de voz, quando disponíveis, ficam nas configurações
+   avançadas e nunca são requisito de instalação, uso ou aceite do contrato.
 
 5. SEGURANÇA, CUSTOS E PRIVACIDADE
    As operações padrão mantêm os arquivos no computador. Configure IA externa somente

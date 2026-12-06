@@ -1,4 +1,4 @@
-# Matriz de Auditoria — Portal SGI Professional 2.1 (atualizada em 06/12/2026)
+# Matriz de Auditoria — Portal SGI Professional 2.2 (atualizada em 06/12/2026)
 
 Fonte da verdade sobre a evolução das 14 missões. Preserva a rastreabilidade dos relatórios históricos em `docs/evolucao/FASE_<ID>/`. **Não confunda um teste unitário aprovado com produto comercial homologado.**
 
@@ -45,3 +45,15 @@ A evidência operacional detalhada, decisões, limites e caminhos estão em [Rel
 **Bloqueios não solucionáveis por código isolado:** credenciais/contas gratuitas de provedores cloud; hospedagem remota autorizada; textos ABNT/ISO licenciados; dados reais sigilosos com autorização; assinatura do profissional responsável e certificado comercial de assinatura de código.
 
 **Diretriz:** não declarar todo o projeto N4; não simular testes não realizados; reavaliar todas as linhas após novas homologações reais.
+
+
+## Rodada Fase 24 — Generalização multiempresa (06/12/2026)
+
+- **20 empresas sintéticas de setores distintos**, com dados individuais: 20/20 trabalhos executados e 20/20 `goal_met=true` na **rodada corrigida**; os ZIPs e DOCX/XLSX/PPTX/PDF/JSON pertinentes foram abertos e validados. Não representa auditoria ou conformidade real de 20 CNPJs.
+- **Windows real:** nova página de Diagnóstico de entrada e 9/9 telas navegadas com capturas. **Um pedido natural pela GUI** distribuiu trabalho entre quatro agentes, gerou 43 arquivos e chegou à revisão, com perguntas indispensáveis ainda não respondidas.
+- **Normas:** metadados oficiais ISO 9001:2026, ISO 14001:2026, ISO 45001:2018 (+Amd1:2024), ISO/IEC 80079-34:2018 e NR-01 com capítulo 1.5 efetivo em 26/05/2026. É um snapshot público datado, não licença textual, comprovação de certificação ou consulta atualizada em tempo real.
+- **Correções TDD:** bloqueio de demandas sem planilha/fonte didática, isolamento de unidade de outra empresa, preservação de auditoria+NRs+BI+curso no mesmo pedido, reconhecimento de “Audite”, acervo não extraído marcado como pendente e filtro de palavras genéricas do curso que antes bloqueava cinco dos 20 atendimentos.
+- **Limites inalterados:** N4 comercial depende da consultora e dados autorizados, ensaio na máquina de destino, verificação de licenças, aprovação profissional, contas e processamento remoto se usados. **Vídeo narrado fora do freela**.
+- Evidências, reprodução e dados sintéticos: [Relatório da Fase 24](docs/evolucao/FASE_24/GENERALIZACAO_MULTIEMPRESA_2026-12-06.md).
+
+**Resultado final 2.2:** 609 testes aprovados, 1 ignorado, 2 avisos, zero falhas; 24 testes de GUI reaprovados após ajuste visual. Instalador compilado (hash no release), mas o Windows cancelou seu teste de execução; o ZIP portátil teve 645/645 hashes verificados. **N4 de instalação e aceite comercial continuam pendentes.**

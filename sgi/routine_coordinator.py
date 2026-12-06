@@ -75,9 +75,9 @@ def _detect_trigger(norm_text: str, *, has_spreadsheets: bool, has_docs: bool, e
         'treinamento': 0,
         'documento': 0,
     }
-    if _has_any(norm_text, (r'\bauditoria\b', r'\bauditar\b', r'\bnao conformidade\b', r'\b5w2h\b', r'\b8d\b', r'\bcapa\b', r'\bishikawa\b', r'\bfmea\b', r'\bsipoc\b', r'\bbpmn\b', r'\biso\b')):
+    if _has_any(norm_text, (r'\bauditoria\b', r'\bauditar\b', r'\baudite\b', r'\bnao conformidade\b', r'\b5w2h\b', r'\b8d\b', r'\bcapa\b', r'\bishikawa\b', r'\bfmea\b', r'\bsipoc\b', r'\bbpmn\b', r'\biso\b')):
         scores['auditoria'] += 4
-        if re.search(r'^(?:a partir d[aeo] |apos |iniciar por |com base na )?(?:uma )?auditoria|auditoria\b', norm_text):
+        if re.search(r'^(?:a partir d[aeo] |apos |iniciar por |com base na )?(?:uma )?auditoria|auditoria\b|^audite\b', norm_text):
             scores['auditoria'] += 3
     if _has_any(norm_text, (r'\bnr[-\s]?\d+', r'\bnrs?\b', r'\balteracao normativa\b', r'\batualizacao normativa\b', r'\bmudanca normativa\b', r'\bportaria\b', r'\bnova redacao\b', r'\bgro\b', r'\bpgr\b', r'\bseguranca do trabalho\b', r'\bsst\b', r'\bincidente\b', r'\bacidente\b')):
         scores['alteracao_normativa'] += 4
@@ -127,7 +127,7 @@ def analyze_work_request(
 
     trigger_kind = _detect_trigger(norm, has_spreadsheets=has_spreadsheets, has_docs=has_docs, explicit_trigger=trigger)
 
-    wants_audit = _has_any(norm, (r'\bauditoria\b', r'\bauditar\b', r'\bchecklist de auditoria\b', r'\bconformidade\b'))
+    wants_audit = _has_any(norm, (r'\bauditoria\b', r'\bauditar\b', r'\baudite\b', r'\bchecklist de auditoria\b', r'\bconformidade\b'))
     wants_nc = _has_any(norm, (r'\bnao conformidade\b', r'\b5w2h\b', r'\bplano de acao\b', r'\bacao corretiva\b', r'\bacoes corretivas\b', r'\bdesvio\b', r'\badequacao\b', r'\btratar\b'))
     wants_capa = _has_any(norm, (r'\b8d\b', r'\bcapa\b', r'\bishikawa\b', r'\bcausa raiz\b', r'\b5 porques\b'))
     wants_sipoc = _has_any(norm, (r'\bsipoc\b', r'\bbpmn\b', r'\bfluxograma\b', r'\bmapeamento de processos\b'))
@@ -250,6 +250,44 @@ def analyze_work_request(
             add('nrs', 'vincular capacitação às exigências de SST/NRs aplicáveis')
         if wants_nc:
             add('nc_5w2h', 'registrar ações de acompanhamento pós-treinamento')
+
+    # Preserve explicit secondary requests independently of the lead trigger.
+    # Previously "auditoria + indicadores + NRs + curso" silently omitted BI
+    # because the audit branch handled other domains but not tabular analysis.
+    if wants_data and has_spreadsheets and 'bi_auto' not in steps:
+        add('perfil_dados', 'verificar estrutura dos indicadores solicitados em pedido multidomínio')
+        add('bi_auto', 'calcular indicadores a partir da planilha efetivamente anexada')
+        if wants_spc:
+            add('spc_msa', 'análise estatística solicitada após perfilamento dos dados')
+    elif wants_data and not has_spreadsheets and re.search(
+        r'\b(?:calcul\w*|planilh\w*|indicador\w*|taxa\w*|serie\w*)\b', norm
+    ):
+        if not any(q['key'] == 'spreadsheet_input' for q in indispensable_questions):
+            indispensable_questions.append({
+                'key': 'spreadsheet_input',
+                'label': 'Anexe planilha XLSX ou CSV do indicador antes de calcular',
+                'reason': 'Cálculo e conclusão quantitativa requerem dados reais de origem.',
+                'field_type': 'file',
+            })
+    if wants_course and not (has_docs or ai_enabled):
+        if not any(q['key'] == 'course_sources' for q in indispensable_questions):
+            indispensable_questions.append({
+                'key': 'course_sources',
+                'label': 'Anexe referências autorizadas para o curso solicitado',
+                'reason': 'Sem fonte autorizada, o curso não deve ser inventado.',
+                'field_type': 'file',
+            })
+    elif wants_course and 'curso' not in steps:
+        add('curso', 'preservar solicitação explícita de material pedagógico')
+    if wants_form and has_context and 'formulario' not in steps:
+        add('formulario', 'preservar formulário solicitado em fluxo multidomínio')
+    if wants_sst and 'nrs' not in steps:
+        add('nrs', 'investigar NRs mencionadas, sem inferir aplicabilidade por CNAE')
+    if wants_proc and has_docs and 'procedimento' not in steps:
+        add('procedimento', 'estruturar procedimento editável com base no acervo')
+    if wants_audit and 'auditoria' not in steps:
+        add('diagnostico', 'identificar evidências e lacunas antes de auditar')
+        add('auditoria', 'preservar pedido explícito de auditoria multidomínio')
 
     # Supplementary explicit requests across domains
     if wants_sipoc and 'sipoc_bpmn' not in steps and has_context:

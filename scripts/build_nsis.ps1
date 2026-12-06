@@ -2,7 +2,7 @@
 # Não altera bancos/documentos da usuária e não depende de licença comercial Inno Setup.
 [CmdletBinding()]
 param(
-    [string]$Version = '2.1.0',
+    [string]$Version = '2.2.0',
     [switch]$SkipPyInstaller,
     [switch]$SkipPipInstall,
     [switch]$QATestOutput

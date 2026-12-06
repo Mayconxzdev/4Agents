@@ -726,6 +726,12 @@ def compose_course_from_corpus(
         'preparar', 'prepare', 'desenvolver', 'desenvolva', 'apostila', 'slides',
         'avaliacao', 'gabarito', 'exercicios', 'plano', 'aula', 'divulgacao', 'base',
         'documentos', 'materiais', 'anexados', 'empresa', 'equipe', 'completo', 'completa',
+        # Forma do entregável e referência genérica NÃO são assunto técnico.
+        # “Curso baseado no POP” usa o conteúdo real do POP; pedidos sobre
+        # um tema específico ainda precisam corresponder à evidência.
+        'produza', 'treinamento', 'capacitacao', 'curso', 'meia', 'hora', 'horas',
+        'baseado', 'baseados', 'baseada', 'baseadas', 'autorizado', 'autorizada',
+        'fonte', 'fontes', 'pop', 'procedimento', 'minutos', 'minuto', 'didatico',
     }
     if prompt_terms:
         scored = []

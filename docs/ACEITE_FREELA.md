@@ -1,4 +1,4 @@
-# Aceite do freela — Portal SGI Professional 2.1
+# Aceite do freela — Portal SGI Professional 2.2
 
 Data do acordo de escopo: **06/12/2026**. Este documento separa o produto contratado das iniciativas tecnológicas opcionais da pesquisa das 14 missões.
 
@@ -30,10 +30,10 @@ Aplicativo **Windows** utilizável por consultora de qualidade, segurança e cap
 
 | Componente | Evidência disponível | Aceite comercial |
 |---|---|---|
-| Motor de back-end e testes | 577 testes aprovados, 1 ignorado, 0 falhas com Pillow 13.0.0, em Windows | **Ainda não** |
-| 20 empresas sintéticas e OCR | 46/46 testes aprovados via Service, Tesseract pt/eng | **Ainda não** |
-| Interface Windows | 8/8 telas abertas; 4/4 percursos sintéticos GUI→processamento→ZIP, com cadastro/importação preparados via Service | **Ainda não — falta usuário real** |
-| Pacote PyInstaller + NSIS | Build 2.1.0, hash e SBOM; instalador bloqueado no teste por cancelamento no Windows | **Ainda não** |
+| Motor de back-end e testes | Versão 2.2: **609 testes aprovados**, 1 ignorado, 2 alertas de depreciação, 0 falhas; 24 testes adicionais de interface após ajuste visual | **Ainda não — falta revisão profissional** |
+| 20 empresas sintéticas e OCR | 46/46 na bateria anterior de OCR; nova rodada geral 2.2 com **20/20 objetivos de execução cumpridos**, POP/XLSX e ZIPs por setor | **Ainda não — N4 exige dados reais** |
+| Interface Windows | **9/9 telas**; diagnóstico de entrada, pedido cooperativo pela GUI com quatro áreas e **43 arquivos**. Cadastro/importação preparados via Service no teste | **Ainda não — falta cliente real** |
+| Pacote PyInstaller + NSIS | **2.2.0 compilado**: instalador 102.550.461 bytes e ZIP portátil 144.393.287 bytes; 645 hashes internos do ZIP corretos. **Windows cancelou a execução do instalador**; nenhum app instalado e dados preservados | **Ainda não — instalação pendente** |
 | Vídeo narrado | Recurso complementar opcional; ensaio técnico de demonstração | **Fora do escopo** |
 | Provedores externos e worker remoto | Contratos e ensaios locais; sem uso real autorizado, sem comprovação de nuvem gratuita suficiente | **Opcional, não prometer como ativo** |
 

@@ -1,0 +1,122 @@
+"""E2E pela interface Windows: um pedido natural aciona os quatro especialistas.
+
+Pasta de dados sintéticos isolada; nenhuma API ou cliente real é consultado.
+"""
+from __future__ import annotations
+from io import BytesIO
+from pathlib import Path
+from zipfile import ZipFile
+import argparse
+import json
+import time
+
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication,QPushButton
+from openpyxl import Workbook
+from sgi.native_service import Service
+from sgi.goals import ExecutionProfile
+from native_main import Window,STYLE
+from native_ux_polish import apply_ux_theme
+
+parser=argparse.ArgumentParser()
+parser.add_argument("--out",type=Path,required=True)
+args=parser.parse_args()
+args.out.mkdir(parents=True,exist_ok=True)
+svc=Service(args.out/"dados")
+cid=svc.add_company("Fábrica Ventiladores Sintética QA",sector="equipamentos de ventilação",
+        description="Montagem, manutenção, inspeção e teste de ventiladores industriais",
+        headcount=36)
+doc=args.out/"POP-ventiladores-sintetico.md"
+doc.write_text(
+    "# Procedimento de montagem e inspeção\n"
+    "Objetivo: registrar a montagem, o controle da qualidade e as inspeções periódicas.\n"
+    "Receber componentes, conferir especificação de entrada, identificar lote e responsável.\n"
+    "Montar componentes, proteger os equipamentos e registrar os testes funcionais.\n"
+    "A manutenção deve considerar bloqueio, etiqueta de identificação, inspeção das proteções "
+    "e avaliação profissional dos perigos reais, que não são comprovados neste texto sintético.\n"
+    "Registrar evidências de inspeção, desvios, ações corretivas e indicadores de qualidade.\n"
+    "Para capacitação, discutir sequência de atividades, identificar problemas, aplicar checklist "
+    "de inspeção, praticar preenchimento e responder avaliação de aprendizagem.\n"
+    "Uma não conformidade encontrada requer investigação, ação e confirmação de eficácia.\n",
+    encoding="utf-8",
+)
+did=svc.import_file(cid,doc,execution_profile=ExecutionProfile.SYMBOLIC)
+wb=Workbook();sheet=wb.active;sheet.title="Inspecoes"
+sheet.append(["data","unidades_testadas","desvios"])
+for day in range(1,17):
+    sheet.append([f"2026-11-{day:02d}",24+(day%4),day%3])
+excel=args.out/"indicadores-sinteticos.xlsx";wb.save(excel)
+sheet_id=svc.import_file(cid,excel,execution_profile=ExecutionProfile.SYMBOLIC)
+prompt=(
+    "Audite o procedimento de montagem e gere plano 5W2H, investigue NR-12 e demais NRs "
+    "candidatas, analise os indicadores da planilha de inspeção, crie formulário de registro "
+    "e prepare treinamento de meia hora com apostila, slides e avaliação."
+)
+app=QApplication([])
+app.setStyle("Fusion");app.setStyleSheet(STYLE)
+win=Window(svc);apply_ux_theme(win);win.reload_companies(cid);win.home();win.show()
+win.coop_input.setText(prompt)
+buttons=[x for x in win.findChildren(QPushButton) if x.text()=="Coordenar e executar"]
+assert len(buttons)==1,"Botão de coordenação único não encontrado"
+report={"kind":"gui_cooperative_four_domains","synthetic":True,"clicked":False,
+        "job_id":None,"status":None,"tools":[],"missing":[],"errors":[]}
+start=time.monotonic()
+
+def finish():
+    # O job pode terminar no Service antes da thread de callback da GUI;
+    # nunca acionar closeEvent com pendências (abriria diálogo modal).
+    if win.pending or svc.has_active_jobs():
+        QTimer.singleShot(350,finish)
+        return
+    path=args.out/"relatorio-pedido-unico-gui.json"
+    path.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+    print(json.dumps(report,ensure_ascii=False),flush=True)
+    win.timer.stop()
+    win.close()
+    win.pool.waitForDone(5000)
+    svc.close()
+    app.quit()
+
+def poll():
+    if time.monotonic()-start>110:
+        report["errors"].append("Timeout de execução da GUI")
+        finish();return
+    jobs=svc.jobs(cid)
+    if not jobs:
+        QTimer.singleShot(300,poll);return
+    job=jobs[-1]
+    report["job_id"]=job["id"];report["status"]=job["status"]
+    if job["status"] in ("aguardando revisão","pausado","cancelado"):
+        report["tools"]=[r["tool"] for r in job.get("results",[])]
+        report["goal_met"]=job.get("goal_met")
+        report["missing"]=[q.get("key") for q in job.get("missing_questions",[])]
+        screenshot=args.out/"pedido-unico-quatro-agentes.png"
+        win.grab().save(str(screenshot))
+        report["screenshot"]=screenshot.name
+        needed={"auditoria","nrs","bi_auto","formulario","curso"}
+        if not needed<=set(report["tools"]):
+            report["errors"].append("O coordenador omitiu etapas explícitas: "+str(sorted(needed-set(report["tools"]))))
+        if job["status"]!="aguardando revisão":
+            report["errors"].append("Trabalho não está em revisão")
+        try:
+            dest=args.out/"pacote-pedido-unico.zip"
+            svc.export(cid,job["id"],dest)
+            with ZipFile(dest) as z:
+                corrupt=z.testzip()
+                if corrupt:raise ValueError("ZIP corrompido "+corrupt)
+                report["export_files"]=len(z.namelist())
+                report["export_bytes"]=dest.stat().st_size
+                report["export_name"]=dest.name
+        except Exception as exc:
+            report["errors"].append(str(exc))
+        finish();return
+    QTimer.singleShot(300,poll)
+
+def submit():
+    buttons[0].click()
+    report["clicked"]=True
+
+QTimer.singleShot(650,submit)
+QTimer.singleShot(950,poll)
+app.exec()
+raise SystemExit(bool(report["errors"]))

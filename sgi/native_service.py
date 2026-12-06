@@ -106,6 +106,53 @@ class Service(MemoryService):
                 )
                 for x in db.scalars(select(Company).order_by(Company.name))
             ]
+
+    def enterprise_readiness(self, cid, *, scope_id=None, as_of=None):
+        """Triagem offline por empresa/unidade; não cruza clientes nem usa IA."""
+        from .enterprise_readiness import build_enterprise_readiness
+        with self.factory() as db:
+            company = db.get(Company, cid)
+            scope = require_scope(db, cid, scope_id)
+            docs = db.scalars(
+                select(Document).where(
+                    Document.company_id == cid,
+                    Document.scope_id == scope_id,
+                    Document.is_current.is_(True),
+                ).order_by(Document.id)
+            )
+            doc_inventory = [
+                {
+                    'id': d.id, 'filename': d.filename, 'title': d.title,
+                    'status': d.extraction_status,
+                    'revision_index': d.revision_index,
+                    'confidentiality': d.confidentiality,
+                }
+                for d in docs
+            ]
+            profile = {
+                'name': company.name,
+                'sector': company.sector,
+                'description': company.description,
+                'cnae_principal': company.cnae_principal,
+                'uf': company.uf,
+                'headcount': company.headcount,
+            }
+            scope_info = {'name': scope.name} if scope else None
+            # Critérios licenciados e cadastrados são da própria empresa.
+            # Exportar só identificadores (sem textos normativos protegidos).
+            authorized = [
+                {'reference': item.reference, 'edition': item.edition, 'code': item.code}
+                for item in db.scalars(
+                    select(AuthorizedCriterion).where(
+                        AuthorizedCriterion.company_id == cid
+                    ).order_by(AuthorizedCriterion.id)
+                )
+            ]
+        return build_enterprise_readiness(
+            profile, doc_inventory, scope=scope_info, as_of=as_of,
+            criteria=authorized,
+        )
+
     def update_company_website(self,cid,website):
         website=(website or '').strip()
         if website:
@@ -1210,6 +1257,8 @@ class Service(MemoryService):
             company = db.get(Company, cid)
             if not company:
                 raise ValueError('Empresa inexistente')
+            # A unidade deve pertencer à empresa ANTES de consultar documentos ou memória.
+            require_scope(db, cid, scope_id)
             if doc_ids is None:
                 docs = list(db.scalars(
                     select(Document).where(
@@ -1249,7 +1298,10 @@ class Service(MemoryService):
     ):
         effective_ai = bool(ai or (ExecutionProfile(execution_profile).allows_generation if execution_profile is not None else False))
         plan = self.plan_cooperative_work(cid, request_text, doc_ids=doc_ids, scope_id=scope_id, ai=effective_ai, trigger=trigger)
-        if allow_blocking_questions and plan.get('indispensable_questions') and not plan.get('deliverables'):
+        # Uma entrega de fallback ("diagnóstico") não substitui a planilha
+        # ou os materiais indispensáveis à solicitação principal. Bloqueie
+        # ANTES de criar o trabalho: não produzir "concluído" enganoso.
+        if allow_blocking_questions and plan.get('indispensable_questions'):
             return {'job_id': None, 'needs_input': True, 'plan': plan}
         goal_ctx = {'cooperative_plan': plan}
         if guided_answers:
