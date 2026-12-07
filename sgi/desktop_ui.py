@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 APP_NAME = 'Portal SGI Professional'
-APP_VERSION = '2.2.0'
+APP_VERSION = '2.3.0'
 MAIN_WINDOW_TITLE = f'{APP_NAME} v{APP_VERSION}'
 
 _DESIGN_TOKENS: dict[str, Any] = {

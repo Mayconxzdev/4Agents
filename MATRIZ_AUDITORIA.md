@@ -1,4 +1,4 @@
-# Matriz de Auditoria — Portal SGI Professional 2.2 (atualizada em 06/12/2026)
+# Matriz de Auditoria — Portal SGI Professional 2.3 (atualizada em 07/12/2026)
 
 Fonte da verdade sobre a evolução das 14 missões. Preserva a rastreabilidade dos relatórios históricos em `docs/evolucao/FASE_<ID>/`. **Não confunda um teste unitário aprovado com produto comercial homologado.**
 
@@ -57,3 +57,15 @@ A evidência operacional detalhada, decisões, limites e caminhos estão em [Rel
 - Evidências, reprodução e dados sintéticos: [Relatório da Fase 24](docs/evolucao/FASE_24/GENERALIZACAO_MULTIEMPRESA_2026-12-06.md).
 
 **Resultado final 2.2:** 609 testes aprovados, 1 ignorado, 2 avisos, zero falhas; 24 testes de GUI reaprovados após ajuste visual. Instalador compilado (hash no release), mas o Windows cancelou seu teste de execução; o ZIP portátil teve 645/645 hashes verificados. **N4 de instalação e aceite comercial continuam pendentes.**
+
+
+## Fase 25 — 07/12/2026: triagem contextual, entrevista e bloqueio de falso aceite
+
+- A classificação de operações é declarativa, baseada na descrição real e não em CNAE, setor ou nome: doze famílias de atividades, riscos **não confirmados**.
+- As respostas da entrevista persistem em SQLite, versionadas por empresa/unidade e revisáveis, sem promover automaticamente declarações a fatos verificados. Respostas privadas não aparecem no JSON exportável; backup/restauração preserva histórico.
+- O botão **Conferir entrega** informa fontes e revisões ausentes, OCR insuficiente, alertas, respostas pendentes e profundidade inadequada do curso. Os resultados sempre dependem de aprovação humana.
+- **Evidência real de falsos positivos v2.2**: ZIP de 43 arquivos com curso didático de 30 minutos, mas profundidade pedagogicamente \`insuficiente\` e ausência de questões objetivas. Agora o envio é bloqueado, sem fabricar conteúdo.
+- **20 empresas sintéticas**: 20/20 jobs com execução técnica concluída, mas **5/20 pré-aceites bloqueados**, **15/20 somente revisão humana** e **0/20 aprovação comercial**.
+- **Windows**: instalação e execução do EXE portátil não assinados da v2.2 canceladas. O diagnóstico local mostra \`NotSigned\` e eventos CodeIntegrity (3033/3089), mas a causa exata do cancelamento requer correlação. Sem baixar políticas de segurança.
+- **Pendências N4**: assinatura de código com certificação CA confiável, instalação/portátil reais em PC de destino autorizado, evidências e três clientes reais, revisão por consultora e técnico habilitado, adequação dos cursos, direitos das normas e Qt.
+- [Especificação completa e evidências](docs/evolucao/FASE_25/IMPLEMENTACAO_FUNCIONAMENTO_PENDENCIAS.md). **Vídeo narrado fora do freela.**

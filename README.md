@@ -1,16 +1,16 @@
-# Portal SGI Professional — v2.2.0 (generalização multiempresa, 06/12/2026)
+# Portal SGI Professional — v2.3.0 (entrevista empresarial e pré-aceite, 07/12/2026)
 
 **Escopo do freela:** consultoria de Qualidade/ISO, SST/NRs, GED/OCR/indicadores e cursos (apostilas, apresentações, avaliações), integrados por uma interface Windows simples. **Vídeos narrados NÃO fazem parte do freela e NÃO são requisito de aceite.** Recursos de narração existentes são opcionais, ficam nas configurações avançadas e não devem aumentar o pacote mínimo nem bloquear a entrega.
 
-**Novidade 2.2:** Diagnóstico de entrada específico para cada empresa/unidade, com perguntas por especialidade, versões ISO/NR oficiais datadas, documentos que precisam de OCR e análise de edições licenciadas sem vazar cláusulas. O coordenador agora preserva todas as entregas explicitamente pedidas mesmo quando o usuário mistura auditoria, SST, indicadores, formulários e cursos. Foram exercitadas **20 empresas fictícias de setores distintos**, 20/20 objetivos técnicos executados em modo local e um pedido pela GUI com **43 arquivos** gerados. São **testes sintéticos**, não aceitação de empresas reais ou certificação. Veja [Fase 24 e evidências](docs/evolucao/FASE_24/GENERALIZACAO_MULTIEMPRESA_2026-12-06.md).
+**Novidade 2.3:** Triagem que faz perguntas específicas pelas operações reais declaradas, respostas com histórico por empresa/unidade e **pré-aceite independente** de entrega, que denuncia perguntas pendentes, versões/extrações inválidas e **cursos pedagogicamente insuficientes** mesmo quando o sistema produziu arquivos. Em nova bateria, **20/20 operações sintéticas concluíram tecnicamente; só 15 estavam sem bloqueio de pré-aceite, 5 cursos ficaram bloqueados por lacunas e 0 foram aprovados comercialmente**. Veja [Fase 25: implantação, funcionamento e pendências](docs/evolucao/FASE_25/IMPLEMENTACAO_FUNCIONAMENTO_PENDENCIAS.md) e [Fase 24](docs/evolucao/FASE_24/GENERALIZACAO_MULTIEMPRESA_2026-12-06.md). Dados privados nunca devem ser considerados informações verificadas sem revisão.
 
 Aplicativo Windows nativo para consultoria de **Qualidade/ISO**, **SST e NRs**, **GED/Formulários/Indicadores** e **Capacitação**. A aplicação possui backend em Python, PySide6, banco SQLite isolado por empresa/estabelecimento e recursos locais determinísticos. A IA em nuvem só pode ser utilizada em trabalhos autorizados e com política de custo, privacidade e cotas.
 
 ## Instalação
 
-**Pacotes 2.2 gerados em Windows:** `ENTREGA/Portal_SGI_Setup_2.2.0_Windows_x64.exe` (102,55 MB) e `ENTREGA/Portal_SGI_2.2.0_Portatil_Windows_x64.zip` (144,39 MB). O instalador NSIS tem licença de compilador zlib/libpng; a verificação dos **645 arquivos** do ZIP portátil passou. **A instalação não foi aprovada:** a execução do instalador não assinado foi cancelada pelo Windows; não desative controles de segurança para contornar. Veja [Release 2.2](docs/RELEASE_NOTES_v2.2.0.md) e hashes em `ENTREGA/`.
+**Pacotes Windows 2.3.0 gerados no PC SERVIDOR:** instalador NSIS `ENTREGA/Portal_SGI_Setup_2.3.0_Windows_x64.exe` (102.572.403 bytes) e ZIP portátil `ENTREGA/Portal_SGI_2.3.0_Portatil_Windows_x64.zip` (144.425.581 bytes). **645/645 arquivos do ZIP passaram na validação SHA-256**; SBOM e licenças estão em `ENTREGA/Distribuicao-2.3.0`. **NÃO homologados para execução**: Windows cancelou tanto a instalação quanto o EXE portátil, ambos sem assinatura. Não desative Defender/Smart App Control. Confira hashes e pendências em [notas 2.3](docs/RELEASE_NOTES_v2.3.0.md) e [Fase 25](docs/evolucao/FASE_25/IMPLEMENTACAO_FUNCIONAMENTO_PENDENCIAS.md).
 
-No Windows x64, execute o instalador e abra **Portal SGI Professional** pelo Menu Iniciar. A instalação básica não requer Python, Microsoft Office, Docker ou serviço externo. Os dados ficam em `%USERPROFILE%\.portal_sgi` e são preservados na desinstalação. Não instale versões desconhecidas sobre dados importantes sem fazer um backup pelo próprio Portal.
+**Somente após homologação de segurança e assinatura de código**, o usuário Windows x64 poderá instalar e abrir **Portal SGI Professional** pelo Menu Iniciar. A interface básica não requer Python, Microsoft Office, Docker ou conta paga. Os dados ficam em `%USERPROFILE%\.portal_sgi` e devem ser preservados na desinstalação. **A versão candidata ainda não está liberada para instalação não supervisionada**; faça backup antes de atualizações e não desative a segurança do sistema.
 
 **OCR offline no pacote:** o build 2.1 inclui `tesserocr` e modelos `por`/`eng` em `_internal/.tools/tessdata`; teste de CPU sem internet reconheceu corretamente um texto sintético com o código `PORTAL SGI 7315`. O executável externo Tesseract 5.5.3 continua sendo um fallback opcional e não deve ser exigido se o motor embarcado funcionar no PC de destino.
 
@@ -30,8 +30,8 @@ Em **Configurações → Narração em português brasileiro → Preparar voz pt
 
 ```powershell
 .\.venv\Scripts\python.exe native_main.py
-.\.venv\Scripts\python.exe -m pytest -q
-.\scripts\build_nsis.ps1 -Version 2.2.0 -SkipPipInstall
+scripts\qa_isolado_windows.cmd
+.\scripts\build_nsis.ps1 -Version 2.3.0 -SkipPipInstall
 ```
 
 O script `build_nsis.ps1` executa `build_windows.ps1` (PyInstaller), gera inventário SBOM/licenças e empacota o EXE via NSIS. A distribuição precisa de validação real Windows em uma conta de usuário sem privilégios elevados e de verificação do manifesto SHA-256.

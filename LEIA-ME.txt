@@ -1,18 +1,23 @@
-PORTAL SGI PROFESSIONAL 2.2 PARA WINDOWS
+PORTAL SGI PROFESSIONAL 2.3 PARA WINDOWS
 =======================================
 
 1. INICIAR
-   Distribuição Windows x64: Portal_SGI_Setup_2.2.0_Windows_x64.exe (instalador)
-   ou Portal_SGI_2.2.0_Portatil_Windows_x64.zip (alternativa sem instalação).
-   O instalador ainda não possui assinatura digital comercial e a execução do
-   teste de instalação foi CANCELADA pelo Windows. Não desative proteções para
-   forçar a instalação. Teste somente em um PC autorizado pela organização.
+   Distribuição Windows x64: Portal_SGI_Setup_2.3.0_Windows_x64.exe (instalador)
+   ou Portal_SGI_2.3.0_Portatil_Windows_x64.zip (alternativa sem instalação).
+   Instalador e executável portátil sem assinatura digital comercial foram
+   CANCELADOS pelo Windows no teste do SERVIDOR. A causa exata exige análise da
+   política de segurança. NÃO DESATIVE PROTEÇÕES para forçar a instalação.
+   Só utilize em PC autorizado após assinatura de código e homologação de execução.
    A interface básica não exige Python, Office, Docker ou conta paga.
 
 2. PRIMEIRO USO
-   Cadastre a primeira empresa pelo nome ou CNPJ. Selecione o estabelecimento e descreva
-   o trabalho em linguagem natural. Pode importar documentos autorizados e consultar o acervo.
-   Os resultados normativos e de consultoria são sempre enviados para revisão profissional.
+   Cadastre a empresa e a unidade, descreva operações reais e abra o
+   DIAGNÓSTICO DE ENTRADA. Responda às perguntas que o Portal apresentar;
+   cada resposta é salva por cliente com responsável e histórico de revisão.
+   Importe documentos autorizados e peça o trabalho em linguagem natural.
+   Quando terminar, abra CONFERIR ENTREGA. O Portal marca lacunas, documentos
+   vencidos, OCR incompleto e cursos insuficientes antes do envio ao cliente.
+   Resultados normativos e materiais didáticos exigem revisão profissional.
 
 3. QUATRO ÁREAS INTEGRADAS
    Qualidade e ISO; Segurança do Trabalho e NRs; Documentos/Indicadores; Cursos e Capacitação.

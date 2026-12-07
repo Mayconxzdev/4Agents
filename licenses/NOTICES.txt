@@ -1,5 +1,5 @@
 NOTAS DE SOFTWARE DE TERCEIROS — PORTAL SGI PROFESSIONAL
-Versão de referência: 2.2.0 (2026-12-06)
+Versão de referência: 2.3.0 (2026-12-07)
 
 Este aplicativo contém bibliotecas de terceiros. Os direitos e obrigações
 de cada componente são regidos pela sua licença, não pelo nome do instalador.
@@ -47,7 +47,7 @@ modelos por assistente separado, o instalador deve conferir os termos e
 informar explicitamente as licenças das respectivas versões.
 
 Demais bibliotecas: consulte LICENCAS_TERCEIROS.txt e
-sbom-portal-sgi-2.2.0.cdx.json. O SBOM lista o ambiente de build;
+sbom-portal-sgi-2.3.0.cdx.json. O SBOM lista o ambiente de build;
 a sua presença não significa que todos os pacotes foram incluídos no EXE.
 
 Este documento é um aviso técnico de redistribuição e não substitui uma

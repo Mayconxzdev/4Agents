@@ -144,7 +144,7 @@ def main() -> int:
                 docs=[did,sheet_id]
                 if len(svc.docs(cid))!=2:
                     raise RuntimeError("Isolamento de documentos falhou")
-                triage=svc.enterprise_readiness(cid,as_of=date(2026,12,6))
+                triage=svc.enterprise_readiness(cid,as_of=date(2026,12,7))
                 if triage["company"]["name"] != name:
                     raise RuntimeError("Triagem retornou empresa incorreta")
                 jid=svc.create_job(
@@ -168,6 +168,11 @@ def main() -> int:
                 dest=args.out/f"entrega-{index+1:02d}.zip"
                 svc.export(cid,jid,dest)
                 stats=validate_zip(dest.read_bytes())
+                pre=svc.delivery_acceptance(cid,jid,as_of=date(2026,12,7))
+                if pre["commercially_approved"]:
+                    raise AssertionError("O software presumiu aceite profissional sem revisão")
+                if pre["state"] not in ("blocked_incomplete","professional_review_required"):
+                    raise AssertionError("Gate de pré-entrega devolveu estado inesperado")
                 # Certificação/NRs não são inferidas por nome, CNAE nem simples ZIP.
                 if triage["determinations"]["iso_certified"] or triage["determinations"]["nr_compliance"]:
                     raise AssertionError("Declaração indevida de conformidade")
@@ -176,6 +181,10 @@ def main() -> int:
                     raise AssertionError("Possível vazamento de contexto de outra empresa")
                 item.update(ok=True,status=job["status"],goal_met=job.get("goal_met"),
                             job_id=jid,export=dest.name,export_bytes=dest.stat().st_size,
+                            pre_delivery_state=pre["state"],
+                            blocked_checks=[x["code"] for x in pre["checks"]
+                                            if x["status"]=="blocked"],
+                            human_review_checks=pre["summary"]["professional_reviews"],
                             **stats)
                 prior_names.append(name)
             except Exception as exc:
@@ -188,6 +197,11 @@ def main() -> int:
         httpx.Client.send=original_send
         report["passed"]=sum(item["ok"] for item in report["case_results"])
         report["failed"]=len(report["errors"])
+        report["pre_delivery_blocked"]=sum(
+            x.get("pre_delivery_state")=="blocked_incomplete" for x in report["case_results"])
+        report["pre_delivery_human_review_only"]=sum(
+            x.get("pre_delivery_state")=="professional_review_required" for x in report["case_results"])
+        report["commercially_approved"]=0
         (args.out/"resumo-multissetorial.json").write_text(
             json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8"
         )

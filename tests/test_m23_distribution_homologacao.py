@@ -196,4 +196,4 @@ def test_detect_hardware_returns_dict():
 # ---------------------------------------------------------------------------
 
 def test_no_regression_on_app_version():
-    assert APP_VERSION == '2.2.0'
+    assert APP_VERSION == '2.3.0'

@@ -1,0 +1,42 @@
+# Fase 26 — integridade do pré-aceite e QA Windows reprodutível
+
+Data: 07/12/2026. Branch: `feat/sgi-v23-aceite-homologacao`.
+
+## Objetivo
+Preservar o escopo do Portal SGI Professional 2.3: uma interface Windows para consultoria em Qualidade/ISO, SST/NR, documentos/BI e treinamentos, com coordenador de quatro especialistas e isolamento por empresa e unidade. O vídeo narrado está fora do freela. Entrega de arquivos não significa certificação, atendimento normativo ou aceite comercial.
+
+## Alterações nesta rodada
+
+1. **Integridade do contrato no pré-aceite** em `sgi/delivery_acceptance.py`. Cada etapa planejada deve corresponder a um resultado, incluindo nomes repetidos. Se faltar resultado, o gate responde `blocked_incomplete`, independentemente de `goal_met=True`. Estados de revisão não vazios e desconhecidos também bloqueiam.
+2. **Compatibilidade com operações locais legadas**: o motor determinístico anterior retorna resultados sem `review_state`. Não criar bloqueio falso: emitir `step_state_unclassified` como pendência de revisão humana, jamais aprovação automática.
+3. **Privacidade do relatório**: as novas verificações comunicam apenas contagem/código, sem divulgar texto de operações privadas nem o nome da etapa não encontrada.
+4. **Isolamento de coleta do pytest**: `tests/conftest.py` define `PORTAL_SGI_DATA` de testes antes de importar módulos HTTP com inicialização global, impedindo abrir o banco pessoal por acidente; recusa apontar explicitamente para o banco padrão do usuário.
+5. **QA Windows com política de execução intacta**: `scripts/qa_isolado_windows.cmd` configura TEMP/TMP, DB e logs exclusivos em `.qa_tmp/`. Não requer executar PowerShell sem assinatura. O script devolve código de erro real.
+6. **Regressão contínua**: `.github/workflows/windows-qa.yml` executa testes no Windows/Python 3.12 a cada push para main/PR e no comando manual; publica somente logs sem dados empresariais reais. Workflow adicionado, sua execução na infraestrutura GitHub ainda depende da publicação e do resultado remoto.
+7. **Testes de contrato**: `tests/test_m26_integrity_gate.py` cobre etapa ausente, repetição, estados não reconhecidos, compatibilidade com etapa legada, falha preexistente e não divulgação de conteúdo.
+
+## Execução verificável no SERVIDOR
+
+Com o workspace `C:\Users\Projeto3\Desktop\Gui`, Python 3.12 na `.venv`:
+
+```cmd
+cd /d C:\Users\Projeto3\Desktop\Gui
+scripts\qa_isolado_windows.cmd
+scripts\qa_isolado_windows.cmd tests\test_m26_integrity_gate.py
+```
+
+Regressão completa inicial da evolução 2.3: **641 testes aprovados, 1 ignorado, 2 avisos, zero falhas** em 339 s, com `PORTAL_SGI_DATA` e TEMP isolados. Testes novos, após ajuste de compatibilidade: **7/7 aprovados** em execução focal. A regressão final com todos os novos testes deve ter seu número atualizado apenas após execução completa; não atribuir automaticamente o total.
+
+Bateria sintética `python -m scripts.homologar_multissetorial_20 --out .qa_tmp\m26\multissetorial`: **20/20 fluxos técnicos aprovados**. Validação do novo gate sobre os mesmos trabalhos: **15/20 revisão profissional necessária; 5/20 bloqueados por respostas e profundidade de curso; 0 aprovações comerciais**. Fontes e dados fictícios: não demonstram uso comercial em empresas reais.
+
+## Pendências e percurso de fechamento N4
+
+- **Executável e instalador**: pacotes v2.3 unsigned estão construídos, mas Windows cancelou lançamento de instalador e executável portátil. O pacote anterior não inclui necessariamente esta última correção; gerar payload final, inventário SBOM e hashes; assinar EXE e instalador com certificado válido do fornecedor via `scripts/assinar_release_com_certificado.ps1`; homologar abertura, atualização, desinstalação, preservação de dados e OCR em máquinas autorizadas, sem desligar Defender/Smart App Control.
+- **Aceite profissional**: consultora com dados/autorização de pelo menos três empresas reais deve validar diagnóstico, cada área técnica, resultados multidisciplinares, cálculos, revisões ISO/NR, cursos e assinatura dos responsáveis. Só pessoas habilitadas podem afirmar conformidade legal ou certificar.
+- **Cursos bloqueados**: obter fontes/roteiros autorizados, responsável, público, tempo real e avaliação pedagógica; reprocessar e testar. Não fabricar profundidade ou gabaritos.
+- **Nuvem gratuita/worker remoto**: fornecedores, limites, termos comerciais, chaves e consentimento explícito são externos; nenhuma conta deve ser presumida. Testar falhas, cotas, custos, isolamento e não envio de confidencial antes de ativar.
+- **Licenciamento**: revisar Qt/PySide6 LGPL, ferramentas empacotadas, fontes e normas licenciadas, e a autoria dos materiais.
+
+A interface operacional é: selecionar empresa/unidade → informar operações → responder perguntas/atribuir evidências → importar documentos → solicitar objetivos → coordenador distribui aos quatro agentes → conferir resultados e pendências → botão Conferir entrega → profissional revisa e aprova explicitamente. `professional_review_required` NÃO significa liberado para cliente.
+
+Assegurar que testes, GUI e pacotes finais estejam sincronizados no mesmo commit antes de anunciar release. Nenhuma alegação N4 sem evidência humana.

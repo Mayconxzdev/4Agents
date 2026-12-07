@@ -28,7 +28,7 @@ def test_standards_are_public_metadata_not_fake_licensed_requirements(edition, v
     assert entry["published_on"][:4] == valid_from[:4]
     assert entry["official_url"].startswith("https://www.iso.org/")
     assert entry["licensed_text_included"] is False
-    assert entry["snapshot_verified_on"] == "2026-12-06"
+    assert entry["snapshot_verified_on"] == "2026-12-07"
     assert "status" in entry and entry["status"] == "published"
 
 

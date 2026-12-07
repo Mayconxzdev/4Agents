@@ -10,7 +10,9 @@ from pathlib import PurePath
 from typing import Any, Mapping, Iterable
 import re
 
-VERIFIED_ON = date(2026, 12, 6)
+from .operation_intake import identify_declared_operations
+
+VERIFIED_ON = date(2026, 12, 7)
 
 # Data e edição a partir de páginas oficiais consultadas em VERIFIED_ON.
 # Datas apenas anuais NÃO significam publicação em 01 de janeiro.
@@ -215,6 +217,20 @@ def build_enterprise_readiness(
     if not source_docs:
         teaching_questions.append(_q("references","Quais referências didáticas autorizadas serão utilizadas?","Não criar conteúdo normativo sem fonte."))
     teaching_questions.extend(common_questions)
+    # Diversas operações podem coexistir na mesma empresa. São apenas
+    # hipóteses a partir da descrição declarada, nunca inferidas do CNAE.
+    operation_signals = identify_declared_operations(str(company.get("description") or ""))
+    by_area = {
+        "qualidade": quality_questions,
+        "seguranca": safety_questions,
+        "dados": data_questions,
+    }
+    for signal in operation_signals:
+        # Perguntas operacionais na frente das genéricas para aparecerem
+        # na tela sem depender de exportação do JSON.
+        by_area[signal["area"]].insert(0, _q(
+            "operation_" + signal["id"], signal["question"], signal["reason"]
+        ))
     areas={
         "qualidade":{"label":"Gestão/ISO","status":"needs_input","questions":quality_questions},
         "seguranca":{"label":"SST/NRs","status":"needs_input","questions":safety_questions},
@@ -259,6 +275,7 @@ def build_enterprise_readiness(
         "areas":areas,
         "standard_references":standards,
         "standard_selections":selections,
+        "operation_signals":operation_signals,
         "determinations":{"nr_compliance":False,"iso_certified":False,
                           "regulatory_applicability":False,"technical_signoff":False},
         "limitations":[

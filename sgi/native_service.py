@@ -1,7 +1,7 @@
 """Local desktop service. No HTTP listener and no user password."""
 from pathlib import Path
 from hashlib import sha256
-import os, uuid, mimetypes, sqlite3, tempfile, zipfile, inspect
+import os, uuid, mimetypes, sqlite3, tempfile, zipfile, inspect, re
 from io import BytesIO
 from contextlib import closing
 from urllib.parse import urlparse
@@ -107,6 +107,97 @@ class Service(MemoryService):
                 for x in db.scalars(select(Company).order_by(Company.name))
             ]
 
+    def intake_answers(self, cid, *, scope_id=None):
+        """Respostas ATIVAS da unidade. Dados locais, nunca enviados à nuvem."""
+        from .models import KnowledgeNode
+        with self.factory() as db:
+            require_scope(db, cid, scope_id)
+            nodes = db.scalars(
+                select(KnowledgeNode).where(
+                    KnowledgeNode.company_id == cid,
+                    KnowledgeNode.scope_key == (scope_id or 0),
+                    KnowledgeNode.kind == 'contexto',
+                    KnowledgeNode.stale.is_(False),
+                ).order_by(KnowledgeNode.id.desc())
+            )
+            answers = {}
+            for node in nodes:
+                if not node.title.startswith('Triagem: '):
+                    continue
+                payload = node.payload or {}
+                key = payload.get('key')
+                if not key or key in answers:
+                    continue
+                answers[key] = {
+                    'id': node.id, 'answer': payload.get('answer', ''),
+                    'state': node.state, 'revision': node.revision,
+                    'actor': (node.provenance or {}).get('actor', ''),
+                }
+            return answers
+
+    def record_intake_answer(self, cid, key, answer, actor, *, scope_id=None):
+        """Registra declaração com revisão; nunca a promove a fato verificado."""
+        if not isinstance(key, str) or not re.fullmatch(r'[a-z0-9_]{1,80}', key):
+            raise ValueError('Identificador da pergunta inválido.')
+        if not isinstance(answer, str) or not answer.strip() or len(answer) > 1800:
+            raise ValueError('Informe uma resposta com até 1800 caracteres.')
+        if not isinstance(actor, str) or not actor.strip() or len(actor) > 120:
+            raise ValueError('Informe o responsável pelo registro.')
+        report = self.enterprise_readiness(cid, scope_id=scope_id)
+        allowed = {
+            q['key'] for area in report['areas'].values()
+            for q in area['questions']
+        }
+        if key not in allowed:
+            raise ValueError('Pergunta não faz parte da triagem desta empresa/unidade.')
+        return self.record_memory(
+            cid, scope_id, 'contexto', 'Triagem: ' + key,
+            {'key': key, 'answer': answer.strip()},
+            state='declaração', actor=actor.strip(),
+            provenance={'origin': 'interna', 'reference': 'declaração na entrevista',
+                        'source': 'triagem_operacional'},
+        )
+
+    def verify_intake_answer(self, cid, key, document_id, reviewer, justification, *,
+                             scope_id=None):
+        """Promoção EXPLÍCITA da declaração a contexto verificado, com fonte vigente.
+
+        A automação nunca certifica conformidade; profissional assume a
+        responsabilidade por ter conferido o conteúdo da evidência escolhida.
+        """
+        if not isinstance(reviewer, str) or not reviewer.strip() or len(reviewer)>120:
+            raise ValueError('Informe quem conferiu a declaração.')
+        if not isinstance(justification, str) or len(justification.strip())<15 or len(justification)>1500:
+            raise ValueError('Descreva a conferência da evidência em pelo menos 15 caracteres.')
+        if type(document_id) is not int or document_id <= 0:
+            raise ValueError('Selecione uma evidência documental vigente da empresa.')
+        previous = self.intake_answers(cid,scope_id=scope_id).get(key)
+        if not previous:
+            raise ValueError('Responda a pergunta antes de tentar validá-la.')
+        with self.factory() as db:
+            require_scope(db,cid,scope_id)
+            doc = db.get(Document,document_id)
+            if not same_scope(doc,cid,scope_id) or not doc.is_current:
+                raise ValueError('Documento não pertence ao escopo vigente da empresa.')
+            if str(doc.extraction_status or '').strip().lower() not in (
+                'extraído','extraido','indexado','ok'):
+                raise ValueError('Documento ainda não possui extração/estrutura legível.')
+            doc_label = f'{doc.title}, revisão {doc.revision_index}, SHA-256 {doc.sha256[:12]}'
+        # Conservar a trilha de origem e a revisão documental existente.
+        source = self.document_evidence(cid,document_id,scope_id=scope_id)
+        return self.record_memory(
+            cid, scope_id, 'contexto', 'Triagem: ' + key,
+            {'key':key, 'answer':previous['answer']},
+            state='verificado',actor=reviewer.strip(),
+            provenance={
+                'origin':'interna',
+                'reference':'validação da consultora com documento vigente',
+                'document_id':document_id,
+                'document_label':doc_label,
+                'justification':justification.strip(),
+            },source_ids=[source['id']],
+        )
+
     def enterprise_readiness(self, cid, *, scope_id=None, as_of=None):
         """Triagem offline por empresa/unidade; não cruza clientes nem usa IA."""
         from .enterprise_readiness import build_enterprise_readiness
@@ -148,10 +239,32 @@ class Service(MemoryService):
                     ).order_by(AuthorizedCriterion.id)
                 )
             ]
-        return build_enterprise_readiness(
+        report = build_enterprise_readiness(
             profile, doc_inventory, scope=scope_info, as_of=as_of,
             criteria=authorized,
         )
+        # Manter respostas locais e confidenciais. A exportação do resumo
+        # contém somente situação/revisão, nunca o texto respondido.
+        answers = self.intake_answers(cid, scope_id=scope_id)
+        keys = set()
+        for area in report['areas'].values():
+            for question in area['questions']:
+                key = question['key']
+                keys.add(key)
+                record = answers.get(key)
+                question['answered'] = bool(record)
+                question['answer_state'] = record['state'] if record else 'pendente'
+                if record:
+                    question['answer_revision'] = record['revision']
+        relevant = {key: answers[key] for key in keys if key in answers}
+        report['intake_answer_summary'] = {
+            'recorded': len(relevant),
+            'total_questions': len(keys),
+            'verified': sum(x['state'] == 'verificado' for x in relevant.values()),
+            'pending_review': sum(x['state'] != 'verificado' for x in relevant.values()),
+            'missing': len(keys) - len(relevant),
+        }
+        return report
 
     def update_company_website(self,cid,website):
         website=(website or '').strip()
@@ -170,6 +283,74 @@ class Service(MemoryService):
             db.add(Event(company_id=cid,action='atualizar site',entity='empresa',entity_id=cid,details=website))
             db.commit()
             return getattr(company,'website',website)
+    def delivery_acceptance(self, cid, job_id, *, scope_id=None, as_of=None):
+        """Pré-aceite: nenhuma aprovação comercial automática ou envio externo.
+
+        Reconstrói estado diretamente do banco: um job antigo não desaparece
+        apenas porque a lista visual mostra somente os últimos 100.
+        """
+        from .delivery_acceptance import review_delivery
+        with self.factory() as db:
+            require_scope(db, cid, scope_id)
+            job = find_scoped(db, cid, job_id, scope_id)
+            company = db.get(Company, cid)
+            options = dict(job.options or {})
+            reference_ids = list(dict.fromkeys(options.get('document_ids') or []))
+            referenced = [
+                d for d in db.scalars(
+                    select(Document).where(
+                        Document.company_id == cid,
+                        Document.scope_id == scope_id,
+                        Document.id.in_(reference_ids),
+                    )
+                )
+            ] if reference_ids else []
+            source_docs = [
+                {'id': d.id, 'status': d.extraction_status, 'is_current': d.is_current}
+                for d in referenced
+            ]
+            nodes = artifacts(db, job)
+            sanitized = []
+            questions = []
+            seen = set()
+            for result in (job.results or []):
+                ident = result.get('artifact_id')
+                node = nodes.get(ident)
+                warnings = list(result.get('quality_warnings') or [])
+                data = result.get('data') or {}
+                pedagogic = data.get('pedagogical_audit') if isinstance(data, dict) else None
+                entry = {
+                    'tool': result.get('tool'), 'review_state': result.get('review_state'),
+                    'quality_warnings': warnings,
+                    'pedagogical_audit': {
+                        'depth_status': pedagogic.get('depth_status'),
+                        'issues_count': len(pedagogic.get('issues') or ()),
+                        'duration_hours': pedagogic.get('duration_hours'),
+                        'objective_questions': pedagogic.get('objective_questions'),
+                    } if isinstance(pedagogic, dict) else None,
+                    'stale': bool(node and node.stale),
+                    'stale_parts': [
+                        path for path, node_id in result.get('evidence_parts', {}).items()
+                        if node_id in nodes and nodes[node_id].stale
+                    ],
+                }
+                sanitized.append(entry)
+                for question in result.get('missing_questions') or []:
+                    key = question.get('key')
+                    if key and key not in seen:
+                        seen.add(key)
+                        questions.append({'key': key})
+            job_view = {
+                'id': job.id, 'status': job.status,
+                'goal_met': options.get('goal_met'), 'steps': job.steps,
+                'results': sanitized, 'missing_questions': questions,
+            }
+            summary = {'id': company.id, 'name': company.name}
+        return review_delivery(
+            company=summary, job=job_view, source_documents=source_docs,
+            expected_document_ids=reference_ids, as_of=as_of,
+        )
+
     def add_company(self,name,cnpj='',sector='',description='',headcount=None,website='',cnae_principal='',cnaes_secundarios=None,uf=''):
         name=name.strip();cnpj=normalize_cnpj(cnpj)
         if not name or len(name)>180:raise ValueError('Informe o nome da empresa.')

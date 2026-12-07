@@ -109,6 +109,23 @@ def poll():
                 report["export_name"]=dest.name
         except Exception as exc:
             report["errors"].append(str(exc))
+        try:
+            acceptance=svc.delivery_acceptance(cid,job["id"])
+            report["pre_acceptance_state"]=acceptance["state"]
+            report["pre_acceptance_blockers"]=acceptance["summary"]["blocking_checks"]
+            report["commercially_approved"]=acceptance["commercially_approved"]
+            assert not acceptance["commercially_approved"], "Aceite comercial foi presumido"
+            assert acceptance["state"]=="blocked_incomplete", acceptance
+            acceptance_path=args.out/"pre-aceite-pedido-unico.json"
+            acceptance_path.write_text(
+                json.dumps(acceptance,ensure_ascii=False,indent=2),encoding="utf-8")
+            win.show_delivery_acceptance(cid,job["id"])
+            app.processEvents()
+            acceptance_screenshot=args.out/"tela-conferencia-entrega.png"
+            assert win.grab().save(str(acceptance_screenshot))
+            report["pre_acceptance_screenshot"]=acceptance_screenshot.name
+        except Exception as exc:
+            report["errors"].append("Pré-aceite GUI: "+str(exc))
         finish();return
     QTimer.singleShot(300,poll)
 

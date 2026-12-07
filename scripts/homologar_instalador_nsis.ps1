@@ -8,7 +8,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $Installer) {
-    $Installer = Join-Path $root 'ENTREGA\Portal_SGI_Setup_2.2.0_Windows_x64.exe'
+    $Installer = Join-Path $root 'ENTREGA\Portal_SGI_Setup_2.3.0_Windows_x64.exe'
 }
 $Installer = (Resolve-Path $Installer).Path
 $qa = Join-Path $root '.qa_tmp\installer-e2e'

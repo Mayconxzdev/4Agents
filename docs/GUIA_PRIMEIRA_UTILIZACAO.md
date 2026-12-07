@@ -4,8 +4,8 @@ O Portal é um aplicativo Windows para quatro atividades: **qualidade/ISO, segur
 
 ## 1. Instalar
 
-- **Instalador:** `Portal_SGI_Setup_2.2.0_Windows_x64.exe`. Os arquivos são distribuídos com manifesto SHA-256 e o instalador pode apresentar avisos porque ainda não possui assinatura digital comercial. Não desative proteções do Windows para instalá-lo.
-- **Alternativa portátil:** extrair `Portal_SGI_2.2.0_Portatil_Windows_x64.zip` e abrir `PortalSGI-Portable/PortalSGI.exe` sem instalar. Preferir esta modalidade quando a política do Windows bloquear instaladores não assinados, mediante autorização da organização.
+- **Instalador:** `Portal_SGI_Setup_2.3.0_Windows_x64.exe`. Os arquivos são distribuídos com manifesto SHA-256 e o instalador pode apresentar avisos porque ainda não possui assinatura digital comercial. Não desative proteções do Windows para instalá-lo.
+- **Alternativa portátil:** extrair `Portal_SGI_2.3.0_Portatil_Windows_x64.zip` e abrir `PortalSGI-Portable/PortalSGI.exe` apenas em computador autorizado. **Ela também pode ser bloqueada pelo Windows se não estiver assinada**; não contorne as proteções. Instalação limpa e execução em destino ainda não foram homologadas.
 - Ambas as modalidades usam uma base local no perfil Windows; faça backup pela interface antes de substituir qualquer instalação antiga. Nunca apague a pasta de dados manualmente.
 
 ## 2. Abrir e diagnosticar

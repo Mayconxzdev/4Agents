@@ -319,6 +319,12 @@ class Window(QMainWindow):
             "Sem certificação ou enquadramento presumido.",
             'sub', True
         ))
+        answers = report.get('intake_answer_summary') or {}
+        if answers:
+            w.add_widget(label(
+                f"{answers['recorded']} de {answers['total_questions']} perguntas com resposta registrada · "
+                f"{answers['pending_review']} declaração(ões) a conferir.",
+                'sub', True))
         w.add_widget(button('Voltar à visão geral', self.home))
         self.content.addWidget(w)
         grid = QGridLayout()
@@ -330,10 +336,23 @@ class Window(QMainWindow):
                       else 'Informações a confirmar antes de concluir')
             w.add_widget(label(status, 'sub', True))
             for q in area['questions'][:4]:
-                w.add_widget(label('• ' + q['question'], 'sub', True))
+                state = q.get('answer_state')
+                flag = '✓ Conferida · ' if state == 'verificado' else (
+                    '◯ Registrada · ' if q.get('answered') else '• ')
+                w.add_widget(label(flag + q['question'], 'sub', True))
             extras = len(area['questions']) - 4
             if extras > 0:
-                w.add_widget(label(f'Mais {extras} ponto(s) na exportação.', 'sub', True))
+                w.add_widget(button(
+                    f'Ver todas as perguntas ({len(area["questions"])})',
+                    lambda checked=False, selected=area: self.show_intake_questions(selected)))
+            w.add_widget(button(
+                'Registrar ou atualizar resposta',
+                lambda checked=False, selected=area: self.answer_intake_question(selected)))
+            if any(q.get('answered') and q.get('answer_state') != 'verificado'
+                   for q in area['questions']):
+                w.add_widget(button(
+                    'Conferir resposta com documento',
+                    lambda checked=False, selected=area: self.verify_intake_answer_ui(selected)))
             w.add_widget(button('Iniciar trabalho',
                 lambda checked=False, objective=key: self.work(objective)))
             grid.addWidget(w, i // 2, i % 2)
@@ -382,6 +401,150 @@ class Window(QMainWindow):
         lay.addWidget(button('Exportar perguntas e fontes (JSON)', export_triage))
         self.content.addWidget(w)
         self.content.addStretch()
+
+    def answer_intake_question(self, area):
+        """Uma pergunta de cada vez, guardada por empresa/unidade e revisionada."""
+        if not self.cid or not area.get('questions'):
+            return
+        try:
+            recorded = self.s.intake_answers(self.cid, scope_id=self.scope_id)
+        except ValueError as exc:
+            QMessageBox.warning(self, 'Respostas da empresa', str(exc))
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle('Respostas · ' + area.get('label', 'Empresa'))
+        dialog.resize(690, 455)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(label('Registrar informação da empresa', 'cardtitle'))
+        layout.addWidget(label(
+            'Registros são declarações a verificar, não laudos nem comprovações de conformidade. '
+            'Evite nomes de pessoas e informações sensíveis.',
+            'sub', True))
+        selector = QComboBox(dialog)
+        questions = list(area['questions'])
+        selector.addItems([f'{i+1}. {item["question"]}' for i,item in enumerate(questions)])
+        layout.addWidget(selector)
+        answer = QPlainTextEdit(dialog)
+        answer.setPlaceholderText('Descreva a resposta e o que falta confirmar na unidade.')
+        layout.addWidget(answer)
+        actor = QLineEdit(dialog)
+        actor.setPlaceholderText('Seu nome ou identificação profissional (obrigatório)')
+        layout.addWidget(actor)
+        hint = label('Resposta mantida apenas na base local e com histórico de revisão.', 'sub')
+        layout.addWidget(hint)
+        def choose(index):
+            if not 0 <= index < len(questions):
+                return
+            prior = recorded.get(questions[index]['key']) or {}
+            answer.setPlainText(str(prior.get('answer') or ''))
+            if prior.get('actor'):
+                actor.setText(str(prior['actor']))
+        selector.currentIndexChanged.connect(choose)
+        choose(0)
+        controls = QDialogButtonBox(
+            QDialogButtonBox.Save | QDialogButtonBox.Cancel, dialog)
+        def save():
+            try:
+                self.s.record_intake_answer(
+                    self.cid, questions[selector.currentIndex()]['key'],
+                    answer.toPlainText(), actor.text(), scope_id=self.scope_id)
+            except ValueError as exc:
+                QMessageBox.warning(dialog, 'Resposta não salva', str(exc))
+                return
+            dialog.accept()
+        controls.button(QDialogButtonBox.Save).clicked.connect(save)
+        controls.rejected.connect(dialog.reject)
+        layout.addWidget(controls)
+        if dialog.exec() == QDialog.Accepted:
+            self.show_enterprise_readiness()
+
+    def verify_intake_answer_ui(self, area):
+        """Verificação profissional explícita, vinculada a documento da unidade."""
+        if not self.cid:
+            return
+        candidates = [
+            q for q in area.get('questions', [])
+            if q.get('answered') and q.get('answer_state') != 'verificado'
+        ]
+        docs = [
+            d for d in self.s.docs(self.cid, scope_id=self.scope_id)
+            if str(d.get('status') or '').strip().lower() in
+            ('extraído', 'extraido', 'indexado', 'ok')
+        ]
+        if not candidates:
+            QMessageBox.information(self, 'Verificar informações',
+                                    'Registre primeiro uma resposta pendente.')
+            return
+        if not docs:
+            QMessageBox.information(
+                self, 'Verificar informações',
+                'Importe antes um documento legível e autorizado nesta empresa/unidade. '
+                'A declaração não pode ser validada sem evidência.')
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle('Conferir resposta com evidência')
+        dialog.resize(680, 460)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(label('Revisão profissional de informação declarada', 'cardtitle', True))
+        layout.addWidget(label(
+            'Compare a declaração com a fonte escolhida. A validação registrada '
+            'é uma decisão da profissional, não conclusão automática do Portal.',
+            'sub', True))
+        questions = QComboBox(dialog)
+        questions.addItems([q['question'] for q in candidates])
+        layout.addWidget(questions)
+        documents = QComboBox(dialog)
+        documents.addItems([
+            f"{d['title']} · revisão {d.get('revision_index') or 1}" for d in docs
+        ])
+        layout.addWidget(documents)
+        reviewer = QLineEdit(dialog)
+        reviewer.setPlaceholderText('Profissional que examinou o documento')
+        layout.addWidget(reviewer)
+        justification = QPlainTextEdit(dialog)
+        justification.setPlaceholderText(
+            'O que você examinou? Qual trecho confirma a declaração? '
+            'Registre limitações e evidências observadas.')
+        layout.addWidget(justification)
+        controls = QDialogButtonBox(
+            QDialogButtonBox.Save | QDialogButtonBox.Cancel, dialog)
+        def commit_review():
+            try:
+                self.s.verify_intake_answer(
+                    self.cid,candidates[questions.currentIndex()]['key'],
+                    docs[documents.currentIndex()]['id'],
+                    reviewer.text(),justification.toPlainText(),
+                    scope_id=self.scope_id)
+            except ValueError as exc:
+                QMessageBox.warning(dialog,'Não foi possível validar',str(exc))
+                return
+            dialog.accept()
+        controls.button(QDialogButtonBox.Save).clicked.connect(commit_review)
+        controls.rejected.connect(dialog.reject)
+        layout.addWidget(controls)
+        if dialog.exec() == QDialog.Accepted:
+            self.show_enterprise_readiness()
+
+    def show_intake_questions(self, area):
+        """Lê todas as perguntas e razões, sem exigir exportar ou abrir JSON."""
+        dialog = QDialog(self)
+        dialog.setWindowTitle(area.get('label', 'Perguntas da empresa'))
+        dialog.resize(700, 510)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(label('Questões para verificar com a empresa', 'cardtitle', True))
+        reader = QPlainTextEdit(dialog)
+        reader.setReadOnly(True)
+        lines = []
+        for idx, item in enumerate(area.get('questions') or (), 1):
+            lines.append(
+                f"{idx}. {item['question']}\n   Por quê: {item['reason']}"
+            )
+        reader.setPlainText('\n\n'.join(lines))
+        layout.addWidget(reader)
+        close = QDialogButtonBox(QDialogButtonBox.Close, dialog)
+        close.rejected.connect(dialog.reject)
+        layout.addWidget(close)
+        dialog.exec()
 
     def start_enterprise_research(self,cid,scope,*,website='',city='',public_urls=(),refresh=False):
         self.async_run(lambda:self.s.create_job(
@@ -922,7 +1085,9 @@ class Window(QMainWindow):
         self.gaps_btn=button('Responder lacunas',lambda:self.open_guided_gaps(cid,jid),True)
         self.gaps_btn.setVisible(False)
         self.trace_btn=button('Evidências da etapa',lambda:self.show_artifact_evidence(cid,jid,scope))
-        trace.addWidget(self.gaps_btn);trace.addWidget(self.replay_btn);trace.addWidget(self.trace_btn);trace.addStretch();l.addLayout(trace)
+        self.acceptance_btn=button('Conferir entrega',lambda:self.show_delivery_acceptance(cid,jid))
+        trace.addWidget(self.gaps_btn);trace.addWidget(self.replay_btn);trace.addWidget(self.trace_btn)
+        trace.addWidget(self.acceptance_btn);trace.addStretch();l.addLayout(trace)
         self.content.addWidget(w)
         w,l=card();l.addWidget(label('Resultados para revisão','cardtitle'));self.results=QPlainTextEdit();self.results.setReadOnly(True);self.results.setMinimumHeight(260);l.addWidget(self.results);self.content.addWidget(w);self.content.addStretch();self.last_render=None;self.refresh_job()
     def stop_job(self, cid, jid, *, cancel=False):
@@ -1011,6 +1176,11 @@ class Window(QMainWindow):
                 if note and note not in all_notes:all_notes.append(str(note))
             for warn in list(r.get('quality_warnings') or []):
                 if warn and warn not in all_warnings:all_warnings.append(str(warn))
+            if r.get('tool')=='curso':
+                audit=(r.get('data') or {}).get('pedagogical_audit') or {}
+                if 'insuficiente' in str(audit.get('depth_status') or '').lower():
+                    msg='Profundidade pedagógica insuficiente: revise conteúdo, exercícios e avaliação antes de enviar ao cliente.'
+                    if msg not in all_warnings:all_warnings.append(msg)
         notice_lines=[]
         if j['error']:notice_lines.append('Erro: '+j['error'])
         if j.get('goal_met') is False:notice_lines.append('Há entregáveis ou condições de conclusão pendentes.')
@@ -1048,6 +1218,62 @@ class Window(QMainWindow):
             if r.get('quality_warnings'):parts.append('ALERTAS DE QUALIDADE: '+'; '.join(str(x) for x in r['quality_warnings']))
             blocks.append('\n'.join(parts))
         self.results.setPlainText('\n\n'.join(blocks) or 'Aguardando resultados...')
+    def show_delivery_acceptance(self, cid, jid):
+        """Pré-aceite independente, explicando o que bloqueia a entrega."""
+        scope = self.scope_id
+        try:
+            report = self.s.delivery_acceptance(cid, jid, scope_id=scope)
+        except (ValueError, OSError) as exc:
+            QMessageBox.warning(self, 'Conferência da entrega', str(exc))
+            return
+        self.page_start('Antes de enviar ao cliente',
+                        'A execução técnica e o aceite profissional são coisas diferentes.')
+        w, lay = card()
+        lay.addWidget(label(report['company']['name'], 'cardtitle', True))
+        lay.addWidget(label('Trabalho #' + str(jid) + ' · ' + report['headline'],
+                            'warningbox' if report['state'] == 'blocked_incomplete' else 'sub', True))
+        summary = report['summary']
+        lay.addWidget(label(
+            f"{summary['produced_results']} de {summary['planned_steps']} resultados · "
+            f"{summary['blocking_checks']} bloqueio(s) · "
+            f"{summary['professional_reviews']} conferência(s) humana(s)",
+            'sub', True))
+        lay.addWidget(button('Voltar ao trabalho',lambda:self.job(cid,jid)))
+        self.content.addWidget(w)
+        for issue in report['checks']:
+            w, lay = card()
+            state = ('CORRIGIR ANTES DO ENVIO' if issue['status']=='blocked'
+                     else 'REVISÃO PROFISSIONAL')
+            lay.addWidget(label(state + ' · ' + issue['title'], 'cardtitle', True))
+            lay.addWidget(label(issue['detail'], 'sub', True))
+            lay.addWidget(label(issue['recommended_action'], 'sub', True))
+            self.content.addWidget(w)
+        w, lay = card()
+        lay.addWidget(label('Encaminhamento', 'cardtitle'))
+        lay.addWidget(label(
+            'Nenhuma aprovação é automática. Confirme o conteúdo, fontes, riscos, '
+            'cálculos e responsáveis antes de apresentar o trabalho à empresa.',
+            'sub', True))
+        def save_report():
+            filename, _ = QFileDialog.getSaveFileName(
+                self, 'Exportar checklist de pré-aceite',
+                f'pre-aceite-trabalho-{jid}.json', 'JSON (*.json)')
+            if not filename:
+                return
+            destination = Path(filename)
+            temporary = destination.with_name(destination.name + '.tmp')
+            try:
+                temporary.write_text(
+                    json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
+                os.replace(temporary, destination)
+                self.status.setText('Checklist de pré-aceite exportado.')
+            except OSError as exc:
+                temporary.unlink(missing_ok=True)
+                QMessageBox.warning(self,'Exportação',str(exc))
+        lay.addWidget(button('Exportar checklist sem conteúdo privado',save_report,True))
+        self.content.addWidget(w)
+        self.content.addStretch()
+
     def open_guided_gaps(self, cid, jid):
         from native_review_ui import guided_gaps_dialog
         guided_gaps_dialog(self, cid, jid)

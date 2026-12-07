@@ -1,0 +1,53 @@
+name: Portal SGI - regressao Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regressao:
+    name: Python 3.12 / Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 50
+    env:
+      PYTHONIOENCODING: utf-8
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Obter codigo
+        uses: actions/checkout@v6
+
+      - name: Preparar Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-desktop.txt
+            requirements-dev.txt
+            constraints-windows-py312.txt
+
+      - name: Instalar dependencias de teste e aplicativo
+        shell: cmd
+        run: |
+          python -m venv .venv
+          .venv\Scripts\python.exe -m pip install --upgrade pip
+          .venv\Scripts\python.exe -m pip install -c constraints-windows-py312.txt -r requirements-desktop.txt -r requirements-dev.txt
+
+      - name: Testar em diretório descartável e banco isolado
+        shell: cmd
+        run: call scripts\qa_isolado_windows.cmd tests
+
+      - name: Preservar evidencias da regressao
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-sgi-regressao-windows
+          path: .qa_tmp/qa-*/resultado-pytest.log
+          if-no-files-found: warn
+          retention-days: 14

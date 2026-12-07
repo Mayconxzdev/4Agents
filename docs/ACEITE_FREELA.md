@@ -1,4 +1,4 @@
-# Aceite do freela — Portal SGI Professional 2.2
+# Aceite do freela — Portal SGI Professional 2.3
 
 Data do acordo de escopo: **06/12/2026**. Este documento separa o produto contratado das iniciativas tecnológicas opcionais da pesquisa das 14 missões.
 
@@ -30,10 +30,10 @@ Aplicativo **Windows** utilizável por consultora de qualidade, segurança e cap
 
 | Componente | Evidência disponível | Aceite comercial |
 |---|---|---|
-| Motor de back-end e testes | Versão 2.2: **609 testes aprovados**, 1 ignorado, 2 alertas de depreciação, 0 falhas; 24 testes adicionais de interface após ajuste visual | **Ainda não — falta revisão profissional** |
-| 20 empresas sintéticas e OCR | 46/46 na bateria anterior de OCR; nova rodada geral 2.2 com **20/20 objetivos de execução cumpridos**, POP/XLSX e ZIPs por setor | **Ainda não — N4 exige dados reais** |
-| Interface Windows | **9/9 telas**; diagnóstico de entrada, pedido cooperativo pela GUI com quatro áreas e **43 arquivos**. Cadastro/importação preparados via Service no teste | **Ainda não — falta cliente real** |
-| Pacote PyInstaller + NSIS | **2.2.0 compilado**: instalador 102.550.461 bytes e ZIP portátil 144.393.287 bytes; 645 hashes internos do ZIP corretos. **Windows cancelou a execução do instalador**; nenhum app instalado e dados preservados | **Ainda não — instalação pendente** |
+| Motor de back-end e testes | Versão 2.3: **641 testes aprovados**, 1 ignorado, 2 avisos de depreciação, zero falhas; regressão integral Windows (com triagem, backup e pré-aceite) | **Ainda não — falta validação profissional** |
+| 20 empresas sintéticas e OCR | **20/20 execuções técnicas**, mas só **15 em revisão profissional sem bloqueio** e **5 bloqueadas** por curso insuficiente/dados pendentes. Nenhum caso foi aprovado comercialmente | **Ainda não — N4 exige empresas reais autorizadas** |
+| Interface Windows | **9/9 telas**, entrevista com resposta persistida pela GUI, pré-aceite de quatro agentes com dois bloqueios claros e ZIP de 43 artefatos; sem envio externo de dados privados | **Ainda não — falta cliente real** |
+| Pacote PyInstaller + NSIS | **2.3.0 compilado**: NSIS 102.572.403 bytes, portátil 144.425.581 bytes; **645/645 hashes validados**. Windows **cancelou a instalação e a execução portátil**; sem assinatura confiável, dados de teste preservados | **Ainda não — execução/instalação pendentes** |
 | Vídeo narrado | Recurso complementar opcional; ensaio técnico de demonstração | **Fora do escopo** |
 | Provedores externos e worker remoto | Contratos e ensaios locais; sem uso real autorizado, sem comprovação de nuvem gratuita suficiente | **Opcional, não prometer como ativo** |
 
@@ -45,7 +45,7 @@ O registro de aceite deve ser da cliente após um ensaio assistido. Não atribui
 - Textos de normas ISO/ABNT protegidas por licença.
 - Documentos internos reais ou dados pessoais da consultora sem consentimento.
 - Hospedagem realmente remota/contas gratuitas para processamento especializado.
-- Assinatura comercial de código, se for exigida pelo cliente; alternativas sem certificado têm avisos do Windows.
+- Assinatura de código confiável antes da distribuição: no Windows SERVIDOR, os dois executáveis sem assinatura foram **bloqueados antes da abertura**. Exige identidade do publicador, certificado CA e testes de instalação/executável assinado, sem desligar controles de segurança.
 - Revisão e assinatura por profissional habilitada quando o conteúdo exigiu isso.
 
 **Regra de priorização:** não aumentar escopo ou complexidade para ativar complementos opcionais antes de concluir jornadas essenciais e testar a instalação básica.

@@ -1,4 +1,4 @@
-# Manual da profissional — Portal SGI Professional 2.2
+# Manual da profissional — Portal SGI Professional 2.3
 
 ## Para que serve
 
@@ -55,3 +55,24 @@ Se um serviço cair, tente a função local determinística ou marque o resultad
 Os testes automatizados e as 20 empresas **sintéticas** ajudam a detectar regressões. Para o aceite do freela, a cliente precisa executar jornadas completas e revisar entregáveis de casos reais autorizados. Integrações em nuvem e processamento realmente remoto dependem de contas/ambientes autorizados. O instalador não possui assinatura comercial, podendo gerar avisos de segurança do Windows.
 
 Consulte [Primeira Utilização](GUIA_PRIMEIRA_UTILIZACAO.md), [Aceite do Freela](ACEITE_FREELA.md) e a [Matriz de Auditoria](../MATRIZ_AUDITORIA.md).
+
+
+## Nova jornada v2.3: triagem e entrevista que aprendem sobre cada empresa
+
+Na **Visão geral**, selecione a empresa e estabelecimento ativo, depois clique em **Diagnóstico de entrada**. O Portal monta perguntas adicionais com base **somente na descrição das operações** (máquinas, eletricidade, altura, estoque, alimentos, transporte, dados pessoais etc.). O CNAE é contexto, **não prova** de enquadramento de NRs ou de certificação.
+
+Cada área oferece **Registrar ou atualizar resposta**, mostrando uma pergunta por vez. A consultora escreve o que recebeu do cliente e identifica quem registrou. O SQLite guarda a declaração com revisão e escopo, sem misturar empresas. O sistema **não** trata uma declaração como evidência verificada automaticamente. A opção **Ver todas as perguntas** apresenta questionário completo e justificativas. O JSON exportável contém apenas o andamento da entrevista, não o texto privado das respostas.
+
+## Nova jornada v2.3: conferência antes de mandar ao cliente
+
+Depois de executar o trabalho, abra **Conferir entrega**. Essa checagem é diferente do sucesso da execução: o coordenador pode gerar 43 arquivos e ainda deixar lacunas.
+
+O pré-aceite marca **Corrigir antes do envio** quando encontra falta de resposta, extratos OCR incompletos, documento ausente ou substituído, etapa pendente, aviso técnico e **profundidade pedagógica insuficiente**. Exibe qual é a próxima ação, sem ocultar os alertas da auditoria.
+
+Quando não há problemas automatizados detectados, mostra **Revisão profissional**, *não* uma aprovação comercial. Consulte e valide a norma na edição correta, os critérios licenciados, números, perigos reais, carga horária, material e responsável técnico. Só a consultora pode decidir quando encaminhar ao cliente.
+
+O botão **Exportar checklist sem conteúdo privado** produz uma síntese JSON com códigos, estados e providências, sem o texto das declarações ou documentos.
+
+**Exemplo identificado em teste:** curso de 30 minutos foi exportado com apostila e slides, mas tinha apenas questões discursivas, e o auditor pedagógico marcou profundidade insuficiente. Agora o Portal bloqueia o pré-aceite desse caso e exige correção.
+
+**Limite de distribuição:** o instalador e o EXE portátil sem assinatura tiveram a execução cancelada pelo Windows do SERVIDOR; somente uma compilação tecnicamente íntegra não comprova instalação comercial. Consulte [Fase 25](evolucao/FASE_25/IMPLEMENTACAO_FUNCIONAMENTO_PENDENCIAS.md).
