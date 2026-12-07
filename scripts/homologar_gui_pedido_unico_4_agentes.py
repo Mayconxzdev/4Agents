@@ -8,8 +8,10 @@ from pathlib import Path
 from zipfile import ZipFile
 import argparse
 import json
+import os
 import time
 
+from PySide6.QtGui import QFontDatabase
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication,QPushButton
 from openpyxl import Workbook
@@ -53,6 +55,16 @@ prompt=(
     "e prepare treinamento de meia hora com apostila, slides e avaliação."
 )
 app=QApplication([])
+# Servidores Windows sem sessão gráfica não expõem fontes ao plugin Qt offscreen.
+# Não aceitar capturas ilegíveis como evidência de homologação visual.
+if QApplication.platformName() == 'offscreen' and not QFontDatabase.families():
+    fonts_root = Path(os.environ.get('WINDIR', 'C:/Windows')) / 'Fonts'
+    for name in ('segoeui.ttf', 'segoeuib.ttf', 'seguisym.ttf', 'arial.ttf'):
+        font_file = fonts_root / name
+        if font_file.is_file():
+            QFontDatabase.addApplicationFont(str(font_file))
+    if not QFontDatabase.families():
+        raise RuntimeError('QA visual indisponível: fontes ausentes no renderizador offscreen.')
 app.setStyle("Fusion");app.setStyleSheet(STYLE)
 win=Window(svc);apply_ux_theme(win);win.reload_companies(cid);win.home();win.show()
 win.coop_input.setText(prompt)

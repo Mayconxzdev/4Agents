@@ -72,9 +72,9 @@ A evidência operacional detalhada, decisões, limites e caminhos estão em [Rel
 
 ## Fase 26 — 07/12/2026: integridade do pré-aceite e QA isolado
 
-- **648 testes aprovados, 1 ignorado, 2 avisos, 0 falhas** na suíte completa Windows executada sobre o código publicado (368,51 s). Teste focal do gate: 7/7.
+- **656 testes aprovados, 1 ignorado, 2 avisos, 0 falhas** no SERVIDOR (341,58 s); **649 aprovados, 8 ignorados, 2 avisos, 0 falhas no GitHub Actions** Windows limpo (234,57 s), artefato de log preservado. Teste focal do gate: 7/7; fallback PCM sem FFmpeg: 8/8. CI verde: https://github.com/Mayconxzdev/4Agents/actions/runs/47908636100.
 - Integridade do plano/resultado, rejeição de estados de revisão desconhecidos, encaminhamento manual de resultados legados sem classificação explícita e proteção contra falsos `goal_met=true`.
-- `tests/conftest.py` isola o banco antes de imports HTTP; `scripts/qa_isolado_windows.cmd` cria TEMP/TMP próprios; `.github/workflows/windows-qa.yml` está versionado, mas o resultado na infraestrutura remota ainda não está comprovado.
+- `tests/conftest.py` isola o banco antes de imports HTTP; `scripts/qa_isolado_windows.cmd` cria TEMP/TMP próprios; `.github/workflows/windows-qa.yml` executou com **sucesso** em Windows limpo. A GUI sintética gerou capturas legíveis após registrar fontes instaladas no Windows durante QA offscreen, sem distribuir arquivos de fonte.
 - 20/20 trabalhos sintéticos executados; 15 requerem revisão profissional, 5 bloqueados, zero aprovados comercialmente. GUI dos quatro agentes: 10 etapas e 43 arquivos, com pendências corretamente bloqueadas.
 - O PYZ reconstruído contém os contratos esperados; o EXE/NSIS final não passou por execução assinada e segura. N4 continua **pendente**.
 - [Evidência técnica](docs/evolucao/FASE_26/REVISAO_EXECUCAO.md) · [Critérios N4 e alternativas de assinatura](docs/evolucao/FASE_26/CRITERIOS_N4.md).

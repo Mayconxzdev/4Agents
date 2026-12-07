@@ -25,7 +25,7 @@ scripts\qa_isolado_windows.cmd
 scripts\qa_isolado_windows.cmd tests\test_m26_integrity_gate.py
 ```
 
-**Regressão final sobre o código exato da branch publicada: 648 testes aprovados, 1 ignorado, 2 avisos de depreciação, 0 falhas**, em 368,51 s (06min08s), com `PORTAL_SGI_DATA` e TEMP isolados. Log: `.qa_tmp/qa-3458-11327/resultado-pytest.log` (apenas no SERVIDOR). Bateria focal do novo gate: **7/7 aprovados**. O ensaio inicial anterior, antes de incluir os testes da Fase 26, teve 641 aprovados; não somar baterias sobrepostas.
+**Regressão definitiva após a correção do WAV: 656 testes aprovados, 1 ignorado, 2 avisos de depreciação, 0 falhas** em 341,58 s no SERVIDOR, com `PORTAL_SGI_DATA` e TEMP isolados. Log local: `.qa_tmp/qa-6541-32511/resultado-pytest.log`. CI GitHub Actions (Windows sem FFmpeg): **649 aprovados, 8 ignorados, 2 avisos, 0 falhas em 234,57 s**; workflow [#4](https://github.com/Mayconxzdev/4Agents/actions/runs/47908636100) concluído com sucesso e log publicado no artefato `portal-sgi-regressao-windows` (ID 16100505930). O ensaio anterior, antes do fallback PCM, teve 648 aprovados. Os 8 ignorados do CI estão associados a dependências opcionais; não somar baterias sobrepostas.
 
 Bateria sintética `python -m scripts.homologar_multissetorial_20 --out .qa_tmp\m26\multissetorial`: **20/20 fluxos técnicos aprovados**. Validação do novo gate sobre os mesmos trabalhos: **15/20 revisão profissional necessária; 5/20 bloqueados por respostas e profundidade de curso; 0 aprovações comerciais**. Fontes e dados fictícios: não demonstram uso comercial em empresas reais.
 
@@ -49,4 +49,18 @@ O primeiro CI independente (GitHub Actions run 47907032008, Python 3.12/Windows 
 - Não classifica ruído ou tom como *fala*: confirmação de fala real depende dos níveis de análise específicos, que continuam fechados sem as ferramentas necessárias.
 - Acrescentados 8 testes em `tests/test_m26_wav_fallback.py`: **8/8 aprovados**, forçando ambiente sem FFmpeg. Bateria audiovisual existente: **10/10 aprovados** no SERVIDOR.
 - Workflow `.github/workflows/windows-qa.yml` ajustado para incluir artefatos de log na pasta oculta e falhar se a evidência não for preservada.
-- Nova regressão completa Windows e CI independente devem registrar seus resultados próprios; não presumir aprovação antes de verificar o novo workflow.
+- **Conclusão verificada:** CI independente em Windows limpo **649 aprovados, 8 ignorados e 0 falhas**, artefato de log carregado com sucesso; SERVIDOR **656 aprovados, 1 ignorado e 0 falhas**. Links e tempos na seção de execução.
+
+## Evidências visuais legíveis em ambiente de testes
+
+No SERVIDOR a plataforma `Qt offscreen` reportava **zero famílias de fontes** e a captura antiga representava todos os caracteres como quadrados. Isso era uma **limitação da renderização em teste**, não comprovação de defeito da GUI interativa. O script `scripts/homologar_gui_pedido_unico_4_agentes.py` foi ajustado para carregar, **somente no processo de QA em offscreen**, as fontes já presentes no próprio Windows e falhar explicitamente caso nenhuma fonte seja encontrada. **Nenhum arquivo de fonte foi incluído no repositório ou distribuído.**
+
+Nova execução visual sintética: 10 de 10 etapas com cinco áreas coordenadas e síntese, ZIP de 43 arquivos (CRC validado), 2 bloqueios de pré-aceite e zero aprovações comerciais. Screenshot de execução é **instantâneo intermediário**, não deve ser tratado como indicador final de progresso.
+
+![Trabalho de quatro agentes no Portal SGI — empresa fictícia](evidencias/pedido-quatro-agentes.png)
+
+![Tela legível de pré-aceite com duas pendências bloqueantes](evidencias/pre-aceite.png)
+
+[Evidência de execução gerada pela GUI](evidencias/relatorio-gui-sintetico.json).
+
+**Nota de release:** os binários 2.3 listados acima foram compilados antes da correção de áudio no commit `b81f000`. Seus hashes são válidos **para aqueles candidatos**, mas eles não incluem necessariamente o último código testado. Regenerar os pacotes a partir do commit definitivo, assinar e realizar smoke tests em Windows com proteções ativas antes de entregar a qualquer cliente.

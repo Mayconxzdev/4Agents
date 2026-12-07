@@ -1,0 +1,36 @@
+{
+  "kind": "gui_cooperative_four_domains",
+  "synthetic": true,
+  "clicked": true,
+  "job_id": 1,
+  "status": "aguardando revisão",
+  "tools": [
+    "diagnostico",
+    "nrs",
+    "auditoria",
+    "procedimento",
+    "perfil_dados",
+    "bi_auto",
+    "nc_5w2h",
+    "formulario",
+    "curso",
+    "sintese_executiva"
+  ],
+  "missing": [
+    "procedure_code",
+    "procedure_responsibilities",
+    "action_owner",
+    "action_due_date",
+    "course_audience"
+  ],
+  "errors": [],
+  "goal_met": true,
+  "screenshot": "pedido-unico-quatro-agentes.png",
+  "export_files": 43,
+  "export_bytes": 1735816,
+  "export_name": "pacote-pedido-unico.zip",
+  "pre_acceptance_state": "blocked_incomplete",
+  "pre_acceptance_blockers": 2,
+  "commercially_approved": false,
+  "pre_acceptance_screenshot": "tela-conferencia-entrega.png"
+}
