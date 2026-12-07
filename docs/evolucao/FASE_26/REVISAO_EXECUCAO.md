@@ -40,3 +40,13 @@ Bateria sintética `python -m scripts.homologar_multissetorial_20 --out .qa_tmp\
 A interface operacional é: selecionar empresa/unidade → informar operações → responder perguntas/atribuir evidências → importar documentos → solicitar objetivos → coordenador distribui aos quatro agentes → conferir resultados e pendências → botão Conferir entrega → profissional revisa e aprova explicitamente. `professional_review_required` NÃO significa liberado para cliente.
 
 Assegurar que testes, GUI e pacotes finais estejam sincronizados no mesmo commit antes de anunciar release. Nenhuma alegação N4 sem evidência humana.
+
+## Correção adicional — falha descoberta em Windows sem FFmpeg (07/12/2026)
+
+O primeiro CI independente (GitHub Actions run 47907032008, Python 3.12/Windows x64) encontrou **1 falha, 640 aprovados, 8 ignorados** porque `verify_wav_is_not_silent` considerava o tamanho de um WAV prova de áudio quando `ffmpeg` não estava instalado. Um arquivo de silêncio de 3 segundos passou incorretamente no teste negativo. Essa falha **não aparecia no SERVIDOR** onde FFmpeg está instalado. Foi tratada como bug real, não como teste incômodo.
+
+- Corrigido em `sgi/course_multimedia.py`: fallback PCM usa amostras reais para largura de 8/16/24/32 bits, reconhece centro 128 no WAV de 8 bits, usa limiar comparável ao FFmpeg (-45 dB) e recusa formato não suportado/sem medições.
+- Não classifica ruído ou tom como *fala*: confirmação de fala real depende dos níveis de análise específicos, que continuam fechados sem as ferramentas necessárias.
+- Acrescentados 8 testes em `tests/test_m26_wav_fallback.py`: **8/8 aprovados**, forçando ambiente sem FFmpeg. Bateria audiovisual existente: **10/10 aprovados** no SERVIDOR.
+- Workflow `.github/workflows/windows-qa.yml` ajustado para incluir artefatos de log na pasta oculta e falhar se a evidência não for preservada.
+- Nova regressão completa Windows e CI independente devem registrar seus resultados próprios; não presumir aprovação antes de verificar o novo workflow.

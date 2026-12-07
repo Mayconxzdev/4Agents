@@ -136,6 +136,33 @@ def verify_wav_is_valid(path: Path) -> bool:
         return False
 
 
+def _pcm_wav_is_not_silent(path: Path) -> bool:
+    """Fallback PCM sem FFmpeg: mede amostras, nunca o tamanho do arquivo.
+
+    Amostras 8-bit WAV são unsigned e as demais signed little-endian.
+    Formatos comprimidos/desconhecidos e WAV truncados não são aprovados.
+    Este teste identifica apenas energia, **não** comprova fala inteligível.
+    """
+    try:
+        with wave.open(str(path), 'rb') as stream:
+            width = stream.getsampwidth()
+            if stream.getcomptype() != 'NONE' or width not in (1, 2, 3, 4):
+                return False
+            peak_threshold = max(1, round((1 << (width * 8 - 1)) * (10 ** (-45 / 20))))
+            while frames := stream.readframes(8192):
+                if width == 1:
+                    if any(abs(value - 128) >= peak_threshold for value in frames):
+                        return True
+                else:
+                    for index in range(0, len(frames) - width + 1, width):
+                        value = int.from_bytes(frames[index:index + width], 'little', signed=True)
+                        if abs(value) >= peak_threshold:
+                            return True
+            return False
+    except (OSError, EOFError, ValueError, wave.Error):
+        return False
+
+
 def verify_wav_is_not_silent(path: Path, ffmpeg_bin: str | None = None) -> bool:
     """Verifica que o WAV não é silêncio puro usando detecção de energia do FFmpeg.
 
@@ -147,7 +174,7 @@ def verify_wav_is_not_silent(path: Path, ffmpeg_bin: str | None = None) -> bool:
     try:
         ff = ffmpeg_bin or shutil.which('ffmpeg')
         if not ff:
-            return path.stat().st_size > 2000
+            return _pcm_wav_is_not_silent(path)
 
         proc = subprocess.run(
             [ff, '-i', str(path),
@@ -161,7 +188,8 @@ def verify_wav_is_not_silent(path: Path, ffmpeg_bin: str | None = None) -> bool:
         if max_vol_match:
             max_vol = float(max_vol_match.group(1))
             return max_vol >= -45.0
-        return True
+        # Sem medição confiável, não declarar o áudio como não silencioso.
+        return False
     except Exception:
         return False
 

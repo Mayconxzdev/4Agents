@@ -49,5 +49,6 @@ jobs:
         with:
           name: portal-sgi-regressao-windows
           path: .qa_tmp/qa-*/resultado-pytest.log
-          if-no-files-found: warn
+          if-no-files-found: error
+          include-hidden-files: true
           retention-days: 14
