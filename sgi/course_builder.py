@@ -851,11 +851,18 @@ def compose_course_from_corpus(
     # Pool of contrasting facts from all units to form grounded A/B/C/D options
     unit_fact_pool: list[tuple[int, str]] = []
     for u_idx, u in enumerate(selected_units):
-        b_list = list(u.get('bullets') or [])
+        b_list = [str(b).strip() for b in (u.get('bullets') or []) if len(str(b).strip()) >= 20]
         s_list = [s.strip() for s in re.split(r'(?<=[.!?])\s+', str(u.get('content') or '')) if len(s.strip()) >= 35]
-        fact = (b_list[0] if b_list else (s_list[0] if s_list else '')).strip()
-        if fact:
-            unit_fact_pool.append((u_idx, fact))
+        # É preciso explorar mais de um fato por módulo; o código antigo
+        # limitava o total a um, forçando a invenção da quarta alternativa.
+        distinct: set[str] = set()
+        for fact in b_list + s_list:
+            normalized = normalize(fact)
+            if normalized and normalized not in distinct:
+                distinct.add(normalized)
+                unit_fact_pool.append((u_idx, fact[:160]))
+            if len(distinct) >= 5:
+                break
 
     target_q_count = max(4 if total_minutes >= 120 else 3, min(40, len(selected_units) * 2))
     per_unit_q = max(2, min(3, math.ceil(target_q_count / max(1, len(selected_units)))))
