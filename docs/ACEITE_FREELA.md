@@ -30,12 +30,12 @@ Aplicativo **Windows** utilizável por consultora de qualidade, segurança e cap
 
 | Componente | Evidência técnica verificada em 10/12/2026 | Aceite comercial |
 |---|---|---|
-| Motor de back-end e testes | **654 testes aprovados, 8 ignorados e 0 falhas** no [Windows independente do GitHub](https://github.com/Mayconxzdev/4Agents/actions/runs/48545664145). Houve 2 avisos não bloqueantes. | **Pendente de validação profissional com casos reais** |
+| Motor de back-end e testes | **655 testes aprovados, 8 ignorados e 0 falhas** no [Windows independente do GitHub](https://github.com/Mayconxzdev/4Agents/actions/runs/48548542954). Houve 2 avisos não bloqueantes. | **Pendente de validação profissional com casos reais** |
 | Multiempresa, normas e dados | **20/20 trabalhos sintéticos** da bateria anterior concluíram tecnicamente; 15 foram encaminhados para revisão e 5 bloqueados por lacunas. Não demonstram conformidade legal. | **Pendente de documentos autorizados e responsável** |
 | Interface dos quatro agentes | Ensaio GUI com pedido integrado executou **10/10 etapas e exportou pacote técnico com 43 arquivos**; pré-aceite manteve **2 bloqueios** por informações faltantes e profundidade pedagógica. | **Pendente de aceite pela consultora** |
 | Entrega profissional simplificada | Reexportado o mesmo caso pelo método da aplicação: **23 arquivos relevantes**, com DOCX de revisão, matérias de Qualidade, SST, BI e Capacitação, ZIP CRC válido e alertas preservados. O pacote técnico não foi removido do sistema. | **Pendente de conferência editorial e técnica** |
 | Capacitação sem IA | Formulário de autoria guiada integrado à interface; auxilia a fornecer material técnico e questões sem arquivo JSON manual. Os 5 testes novos de exportação/autoria passaram no SERVIDOR; ainda requer avaliação de cursos reais e sua profundidade. | **Pendente de avaliação pedagógica** |
-| Pacote PyInstaller + NSIS | O [build 2.3.1 no GitHub](https://github.com/Mayconxzdev/4Agents/actions/runs/48545664058) **instalou, abriu EXE portátil e instalado, desinstalou e preservou dados**. Manifestos e hashes disponíveis. **NotSigned**. | **Pendente de assinatura confiável e ensaio no destino** |
+| Pacote PyInstaller + NSIS | O [build 2.3.1 no GitHub](https://github.com/Mayconxzdev/4Agents/actions/runs/48548542900) **instalou, abriu EXE portátil e instalado, desinstalou e preservou dados**. Manifestos e hashes disponíveis. **NotSigned**. | **Pendente de assinatura confiável e ensaio no destino** |
 | Vídeo narrado | Módulo opcional legado preservado sem fazer parte do fluxo principal. | **Fora do escopo** |
 | Nuvem/MCP/worker remoto | Recursos anteriores preservados como opcionais, sem prometer contas gratuitas ou conexões não comprovadas. | **Não é requisito contratual** |
 
@@ -47,15 +47,23 @@ O registro de aceite deve ser da cliente após um ensaio assistido. Não atribui
 - Textos de normas ISO/ABNT protegidas por licença.
 - Documentos internos reais ou dados pessoais da consultora sem consentimento.
 - Hospedagem realmente remota/contas gratuitas para processamento especializado.
-- Assinatura de código confiável antes da distribuição: no Windows SERVIDOR, os executáveis anteriores sem assinatura tiveram a execução cancelada. **O candidato 2.3.1 foi aberto e instalado em runner Windows limpo**, mas permanece `NotSigned` e pode ser bloqueado no dispositivo da consultora. Exige titular e certificado de editora confiável, sem desativar controles de segurança.
+- Assinatura de código confiável antes da distribuição: no Windows SERVIDOR, os executáveis anteriores sem assinatura tiveram a execução cancelada. **O candidato 2.3.1 do commit 083ac47 foi aberto e instalado em runner Windows limpo**, mas permanece `NotSigned` e pode ser bloqueado no dispositivo da consultora. Exige titular e certificado de editora confiável, sem desativar controles de segurança.
 - Revisão e assinatura por profissional habilitada quando o conteúdo exigiu isso.
 
 **Regra de priorização:** não aumentar escopo ou complexidade para ativar complementos opcionais antes de concluir jornadas essenciais e testar a instalação básica.
 
 ## Encerramento técnico 2.3.1 — o que não se confunde com aceite do cliente
 
-- **Código e CI:** a suíte completa aprovada está em [GitHub Actions 48545664145](https://github.com/Mayconxzdev/4Agents/actions/runs/48545664145) (654 aprovados, 8 ignorados, zero falhas). Não somar às baterias locais sobrepostas.
-- **Instalação:** [GitHub Actions 48545664058](https://github.com/Mayconxzdev/4Agents/actions/runs/48545664058) valida *no runner Windows* instalação, smoke da GUI empacotada, desinstalação e preservação dos dados. O pacote está sem assinatura de código; os resultados não autorizam contornar Smart App Control ou usar outro computador sem homologação.
+- **Código e CI:** a suíte completa aprovada está em [GitHub Actions 48548542954](https://github.com/Mayconxzdev/4Agents/actions/runs/48548542954) (655 aprovados, 8 ignorados, zero falhas). Não somar às baterias locais sobrepostas.
+- **Instalação:** [GitHub Actions 48548542900](https://github.com/Mayconxzdev/4Agents/actions/runs/48548542900) valida *no runner Windows* instalação, smoke da GUI empacotada, desinstalação e preservação dos dados. O pacote está sem assinatura de código; os resultados não autorizam contornar Smart App Control ou usar outro computador sem homologação.
 - **Entregáveis:** no pedido sintético integrado, a exportação técnica manteve 43 arquivos e a nova exportação profissional gerou 23 com resumo dos impedimentos. Rascunhos continuam sujeitos a revisão.
-- **Capacitação:** a entrada guiada facilita fornecer conteúdos e avaliações autorizadas, mas nenhum mecanismo pode validar automaticamente a adequação técnica, a carga horária ou o gabarito sem a instrutora.
+- **Capacitação:** o percurso controlado por formulário Qt importou plano didático, gerou curso de 2h, 9 slides, apostila, avaliação e gabarito. A auditoria pedagógica foi conectada ao modo estruturado, e esse caso terminou em `professional_review_required` (zero bloqueios automatizados). Isso não valida automaticamente a adequação técnica, a carga horária nem o gabarito sem a instrutora.
 - **Aceite comercial:** exige que a consultora verifique serviços para empresas reais autorizadas, fontes ISO/NRs, resultados editáveis e direitos/licenças. Não converter validação de código em aprovação técnica/legal.
+
+
+### Binários finais desta rodada (commit `083ac47`)
+
+- NSIS `Portal_SGI_Setup_2.3.1_Windows_x64.exe`: **104.372.511 bytes**; SHA-256 `6D00121CF5617C962E2AA952206BCFCF8714C076E5735473B13977268038511C`.
+- Portátil `Portal_SGI_2.3.1_Portatil_Windows_x64.zip`: **149.783.040 bytes**; SHA-256 `E293A94EC3579A924D5A393EFDFEBDC2D2ACA7DFAD189A56B0F4ABA95FB5128B`.
+- Download dos candidatos e SBOM: [artefato do GitHub Actions #48548542900](https://github.com/Mayconxzdev/4Agents/actions/runs/48548542900/artifacts/16408157248). Prazo de retenção curto; não é um instalador assinado comercialmente.
+- CI final: [655 aprovados, 8 ignorados, zero falhas](https://github.com/Mayconxzdev/4Agents/actions/runs/48548542954). As verificações de Windows incluíram `installed=true`, `frozen_app_smoke=true`, `uninstalled=true` e `data_preserved=true`.

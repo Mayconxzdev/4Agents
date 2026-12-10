@@ -40,3 +40,8 @@ O Tesseract é um mecanismo de OCR gratuito opcional. Quando necessário e autor
 - **Ajuda e diagnóstico:** F1. **Busca:** Ctrl+K. **Novo trabalho:** Ctrl+N.
 
 Consulte [Manual da Profissional](MANUAL_DA_PROFISSIONAL.md), [Aceite do Freela](ACEITE_FREELA.md) e [Limitações de Segurança](SEGURANCA_E_LIMITACOES.md).
+
+
+## Pacote de teste 2.3.1 (10/12/2026)
+
+O build no runner Windows passou, incluindo instalação e desinstalação com dados preservados. [Baixar o candidato de teste e seus manifestos](https://github.com/Mayconxzdev/4Agents/actions/runs/48548542900/artifacts/16408157248). Não execute em uma estação cujo Windows recuse o instalador; solicite a assinatura confiável ao publicador e confira o SHA-256 antes de qualquer distribuição comercial. A aprovação final depende de testar os trabalhos da consultora em ambiente autorizado.
