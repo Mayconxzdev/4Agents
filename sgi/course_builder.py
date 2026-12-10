@@ -582,9 +582,9 @@ def _course_question_from_unit(
         if len(unique_dist) >= 3:
             break
 
-    if correct_fact and len(unique_dist) >= 2:
-        while len(unique_dist) < 3:
-            unique_dist.append('Dispensar registro formal ou verificação documental na etapa')
+    # Nunca completar um teste com alternativa fabricada apenas para obter quatro opções.
+    # Sem três fatos distintos do material autorizado, manter perguntas discursivas.
+    if correct_fact and len(unique_dist) >= 3:
         opts = [correct_fact, unique_dist[0], unique_dist[1], unique_dist[2]]
         # Deterministic rotation by title hash so correct answer isn't always A)
         pos = sum(ord(ch) for ch in title) % 4
