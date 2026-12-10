@@ -68,6 +68,25 @@ $distMetaDir = Join-Path $root "ENTREGA\Distribuicao-$Version"
 $null = New-Item -ItemType Directory -Path $distMetaDir -Force
 $payloadDir = Join-Path $root '.release\PortalSGI'
 
+# O Qt Virtual Keyboard não é usado pelo Portal SGI. Ambientes de desenvolvimento
+# com componentes Qt adicionais podem fazê-lo entrar no bundle automaticamente.
+# Retirar SOMENTE os dois binários opcionais do payload gerado, antes de criar
+# o manifesto de integridade. Nunca alterar as bibliotecas do Python instaladas.
+$unusedQtFiles = @(
+    (Join-Path $payloadDir '_internal\PySide6\Qt6VirtualKeyboard.dll'),
+    (Join-Path $payloadDir '_internal\PySide6\plugins\platforminputcontexts\qtvirtualkeyboardplugin.dll')
+)
+foreach ($unused in $unusedQtFiles) {
+    if (Test-Path -LiteralPath $unused) {
+        Remove-Item -LiteralPath $unused -Force -ErrorAction Stop
+    }
+}
+$unexpected = @(Get-ChildItem -LiteralPath $payloadDir -Recurse -File |
+    Where-Object { $_.Name -match '(?i)virtualkeyboard' })
+if ($unexpected.Count -gt 0) {
+    throw 'O payload ainda contém componentes Qt Virtual Keyboard não aprovados.'
+}
+
 # A edição gratuita do Qt exige avisos e textos de licença com a distribuição.
 $licensesSource = Join-Path $root 'licenses'
 if (-not (Test-Path (Join-Path $licensesSource 'LGPL-3.0.txt'))) {
