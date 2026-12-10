@@ -91,7 +91,6 @@ def submit_form(service,cid,fid,raw,*,scope_id=None):
             connect(db,entry,document_node(db,doc))
         from .enterprise_memory import scope_nodes
         from .models import KnowledgeNode
-        template=db.scalar(scope_nodes(cid,scope_id).where(KnowledgeNode.identity==f'incorporated:formulario:{f.id}'))
         template = db.scalar(scope_nodes(cid, scope_id).where(KnowledgeNode.identity == f'incorporated:formulario:{f.id}'))
         if template:
             if template.stale:
