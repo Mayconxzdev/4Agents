@@ -795,6 +795,14 @@ class Window(QMainWindow):
             self.execution_profile.addItem(title, profile.value)
         w.add_widget(label('Modo de execução','sub'))
         w.add_widget(self.execution_profile)
+        self.course_audience=None
+        if objective=='treinamento':
+            w.add_widget(label('Quem vai participar do treinamento?','sub'))
+            self.course_audience=QLineEdit()
+            self.course_audience.setPlaceholderText('Ex.: operadores de produção, supervisores, equipe de manutenção')
+            self.course_audience.setMaxLength(180)
+            w.add_widget(self.course_audience)
+            w.add_widget(label('Informe tema e duração no pedido. Anexe procedimentos, apostilas ou material técnico autorizado; não é necessário preparar um JSON.','sub',True))
         self.content.addWidget(w)
 
         # Attachments with real drag-and-drop
@@ -878,7 +886,7 @@ class Window(QMainWindow):
         self.structured_input_button=button('Carregar insumos estruturados (JSON)',self.load_structured_inputs)
         ap.addWidget(self.structured_input_button)
         if objective=='treinamento':
-            ap.addWidget(label('Para compor sem IA, anexe um plano didático estruturado com conteúdo autorizado.','sub',True))
+            ap.addWidget(label('Anexe documentos técnicos autorizados em formatos comuns. Plano didático JSON é opcional para composição estruturada avançada.','sub',True))
         ap.addWidget(label('Resultados normativos e materiais técnicos são rascunhos para revisão do consultor.','sub',True))
         self.advanced_panel.setVisible(False)
 
@@ -1025,6 +1033,8 @@ class Window(QMainWindow):
         profile=self.execution_profile.currentData()
         discover_company=self.company_research.isEnabled() and self.company_research.isChecked()
         inputs=self.structured_inputs
+        audience=self.course_audience.text().strip() if self.course_audience is not None else ''
+        goal_context={'guided_answers':{'course_audience':audience}} if audience else None
         scope=self.scope_id
         self.submit_button.setEnabled(False)
         submit_button=self.submit_button
@@ -1032,7 +1042,7 @@ class Window(QMainWindow):
             try:submit_button.setEnabled(True)
             except RuntimeError:pass
             QMessageBox.warning(self,'Portal SGI',msg)
-        self.async_run(lambda:self.s.create_job(cid,obj,prompt,ids,metric=metric,form=form,procedure=proc,research=research,facts=facts,website=website,auto=auto,cloud=cloud,execution_profile=profile,structured_inputs=inputs,scope_id=scope,company_research=discover_company),
+        self.async_run(lambda:self.s.create_job(cid,obj,prompt,ids,metric=metric,form=form,procedure=proc,research=research,facts=facts,website=website,auto=auto,cloud=cloud,execution_profile=profile,structured_inputs=inputs,goal_context=goal_context,scope_id=scope,company_research=discover_company),
                        lambda jid:self.job(cid,jid) if (self.cid,self.scope_id)==(cid,scope) else None,'Preparando trabalho...',fail)
     def history(self):
         self.page_start('Trabalhos realizados','Acompanhe a execução, retome trabalhos pausados e baixe resultados.')
@@ -1067,7 +1077,7 @@ class Window(QMainWindow):
         self.pause_btn=button('Pausar',lambda:self.stop_job(cid,jid))
         self.cancel_job_btn=button('Cancelar trabalho',lambda:self.stop_job(cid,jid,cancel=True))
         self.open_folder_btn=button('Abrir pasta de entregáveis',lambda:self.open_deliverables_folder(cid,jid),True)
-        self.export_btn=button('Exportar ZIP',lambda:self.export_job(cid,jid))
+        self.export_btn=button('Exportar materiais',lambda:self.export_job(cid,jid))
         # Distribuir comandos em duas linhas: sem corte horizontal em 1152px.
         row.addWidget(self.resume_btn,0,0)
         row.addWidget(self.pause_btn,0,1)
@@ -1284,11 +1294,11 @@ class Window(QMainWindow):
             folder=info['folder']
             QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
             self.status.setText(f"Pasta de entregáveis pronta ({len(info['editable_files'])} editáveis): {folder}")
-        self.async_run(lambda:self.s.export_job_to_folder(cid,jid,scope_id=scope),done,'Extraindo entregáveis editáveis...')
+        self.async_run(lambda:self.s.export_job_to_folder(cid,jid,scope_id=scope,professional=True),done,'Extraindo entregáveis editáveis...')
     def export_job(self,cid,jid):
         scope=self.scope_id
         path,_=QFileDialog.getSaveFileName(self,'Salvar materiais',str(Path.home()/'Documents'/f'Trabalho-SGI-{jid}.zip'),'Arquivo ZIP (*.zip)')
-        if path:self.async_run(lambda:self.s.export(cid,jid,path,scope_id=scope),lambda _:self.status.setText('Materiais salvos em '+path),'Gerando arquivos...')
+        if path:self.async_run(lambda:self.s.export(cid,jid,path,scope_id=scope,professional=True),lambda _:self.status.setText('Materiais para revisão salvos em '+path),'Gerando arquivos...')
     def show_artifact_evidence(self,cid,jid,scope):
         from native_memory_ui import evidence_dialog
         job=next((item for item in self.s.jobs(cid,scope_id=scope) if item['id']==jid),None)

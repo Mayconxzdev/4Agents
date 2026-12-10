@@ -1180,20 +1180,34 @@ class Service(MemoryService):
                 job.options = {k: v for k, v in job.options.items() if k != 'course_checkpoints'}
             event(db,cid,scope_id,'cancelar' if cancel else 'pausar','trabalho',jid,'Etapas concluídas preservadas')
             db.commit()
-    def export(self,cid,jid,path,*,scope_id=None):
+    def export(self,cid,jid,path,*,scope_id=None,professional=False):
         with self.factory() as db:
             j=find_scoped(db,cid,jid,scope_id)
             if not j.results:raise ValueError('Ainda não há resultados.')
-            raw=export_desktop(db,j,db.get(Company,cid))
+            company=db.get(Company,cid)
+            raw=export_desktop(db,j,company)
+            if professional:
+                from .professional_package import professional_package
+                raw=professional_package(raw,j,company)
         dest=Path(path);tmp=dest.with_name(dest.name+'.'+uuid.uuid4().hex+'.tmp')
         try:tmp.write_bytes(raw);os.replace(tmp,dest)
         finally:tmp.unlink(missing_ok=True)
-    def export_job_to_folder(self,cid,jid,target_dir=None,*,scope_id=None):
+    def export_job_to_folder(self,cid,jid,target_dir=None,*,scope_id=None,professional=False):
         with self.factory() as db:
             j=find_scoped(db,cid,jid,scope_id)
             if not j.results:raise ValueError('Ainda não há resultados.')
-            raw=export_desktop(db,j,db.get(Company,cid))
-        dest_dir=Path(target_dir).resolve() if target_dir else (self.folder/'exports'/f'Trabalho-SGI-{jid}').resolve()
+            company=db.get(Company,cid)
+            raw=export_desktop(db,j,company)
+            if professional:
+                from .professional_package import professional_package
+                raw=professional_package(raw,j,company)
+        # Preserva edições manuais e evita misturar revisões em uma mesma pasta.
+        if target_dir:
+            dest_dir=Path(target_dir).resolve()
+        elif professional:
+            dest_dir=(self.folder/'exports'/f'Trabalho-SGI-{jid}'/f'Revisao-{uuid.uuid4().hex[:8]}').resolve()
+        else:
+            dest_dir=(self.folder/'exports'/f'Trabalho-SGI-{jid}').resolve()
         dest_dir.mkdir(parents=True,exist_ok=True)
         extracted=[]
         editable=[]

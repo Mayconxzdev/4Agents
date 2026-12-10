@@ -119,6 +119,19 @@ def poll():
                 report["export_files"]=len(z.namelist())
                 report["export_bytes"]=dest.stat().st_size
                 report["export_name"]=dest.name
+            professional_dest=args.out/"materiais-para-revisao.zip"
+            svc.export(cid,job["id"],professional_dest,professional=True)
+            with ZipFile(professional_dest) as z:
+                if z.testzip():raise ValueError("Pacote profissional corrompido")
+                professional_names=z.namelist()
+                report["professional_files"]=len(professional_names)
+                report["professional_name"]=professional_dest.name
+                report["professional_has_course"]=any("apostila.pdf" in n for n in professional_names)
+                report["professional_has_bi"]=any("painel-bi.xlsx" in n for n in professional_names)
+                if not report["professional_has_course"] or not report["professional_has_bi"]:
+                    raise ValueError("Pacote profissional omitiu entregáveis solicitados")
+                if any("resultados.json" in n or "serie-01" in n for n in professional_names):
+                    raise ValueError("Pacote profissional contém arquivos técnicos intermediários")
         except Exception as exc:
             report["errors"].append(str(exc))
         try:
