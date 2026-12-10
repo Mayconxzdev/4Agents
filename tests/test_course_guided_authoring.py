@@ -66,3 +66,33 @@ def test_guided_plan_rejects_shallow_unanswered_questions():
             objectives='Conferir as revisões de documentos e registrar divergências com rastreabilidade.',
             minutes=120, modules=[m1, m2],
         )
+
+def test_structured_course_has_audit_for_professional_review(tmp_path):
+    from hashlib import sha256
+    import json
+    from types import SimpleNamespace
+
+    data = guided_course_material(
+        title='Conferência de registros internos',
+        audience='Equipe de apoio documental',
+        objectives='Conferir as revisões de documentos e registrar divergências com rastreabilidade.',
+        minutes=120,
+        modules=[sample_module('Identificar revisões', 45), sample_module('Comunicar divergências', 75)],
+    )
+    upload = tmp_path / 'uploads'
+    upload.mkdir()
+    raw = json.dumps(data, ensure_ascii=False).encode('utf-8')
+    (upload / 'curso.txt').write_bytes(raw)
+    doc = SimpleNamespace(
+        id=1, filename='curso.txt', storage_name='curso.txt', title='Plano autorizado',
+        sha256=sha256(raw).hexdigest(), edition='2026-12', confidentiality='local',
+    )
+    company = SimpleNamespace(name='Empresa Fictícia', sector='Escritório', description='Controle documental')
+    course, sources = compose_course_from_documents(
+        'Treinamento de 2 horas sobre conferência documental', [doc], tmp_path, company=company
+    )
+    assert course['pedagogical_audit'].get('depth_status')
+    assert course['learning_graph']
+    assert len(course['modules']) == 2
+    assert len(sources) == 2
+

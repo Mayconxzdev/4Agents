@@ -167,7 +167,7 @@ def _load_course_material(docs, folder):
         raise CourseMaterialError(f'Preencha ou corrija {field} no material didático {doc.title}.') from None
 
 
-def compose_course_from_documents(prompt: str, docs, folder: Path, *, requested_hours=None):
+def compose_course_from_documents(prompt: str, docs, folder: Path, *, requested_hours=None, company=None):
     """Compose an editable draft using a didactic plan from the resolved document selection."""
     doc, material = _load_course_material(docs, folder)
     minutes = sum(unit.minutes for unit in material.modules)
@@ -217,7 +217,13 @@ def compose_course_from_documents(prompt: str, docs, folder: Path, *, requested_
         questions=questions,
         uncertainties=['A carga horária vem do plano selecionado. Valide profundidade, duração real e aplicação com o instrutor.'],
     )
-    return CourseDraft.model_validate(data).model_dump(), sources
+    draft = CourseDraft.model_validate(data).model_dump()
+    # A mesma auditoria pedagógica do caminho com IA deve existir quando
+    # a profissional fornece manualmente um plano autorizado. Sem isso,
+    # o pré-aceite bloqueia o curso mesmo com PPTX, PDF e gabarito válidos.
+    if company is not None:
+        draft = _enrich_course_payload(draft, sources, company)
+    return draft, sources
 
 
 def hours_requested(prompt: str) -> float | None:

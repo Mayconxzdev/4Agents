@@ -1367,6 +1367,7 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
                 return out
             data, lineage = compose_course_from_documents(
                 job.request_text, docs, folder, requested_hours=opts.get('course_hours'),
+                company=company,
             )
         except CourseMaterialError as exc:
             raise InputRequired(str(exc)) from exc
