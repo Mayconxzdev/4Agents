@@ -36,6 +36,28 @@ LABELS = {
     'questions': 'Questões',
     'fields': 'Campos',
     'sha256': 'SHA-256',
+    'name': 'Nome', 'sector': 'Setor', 'headcount': 'Total de trabalhadores',
+    'description': 'Descrição das operações', 'establishment': 'Estabelecimento',
+    'identifier': 'Identificador', 'risk_grade': 'Grau de risco',
+    'company': 'Empresa', 'company_id': 'Empresa', 'scope_id': 'Unidade',
+    'document_id': 'Documento', 'filename': 'Arquivo', 'sheet': 'Aba',
+    'header_row': 'Linha de cabeçalho', 'sample_size': 'Amostras',
+    'missing_count': 'Dados ausentes', 'columns': 'Colunas',
+    'operation': 'Operação', 'denominator': 'Denominador', 'numerator': 'Numerador',
+    'summary': 'Resumo', 'source_url': 'Endereço da fonte',
+    'source_title': 'Título da fonte', 'edition': 'Edição',
+    'vigencia_status': 'Situação de vigência', 'source_date': 'Data da fonte',
+    'applicability': 'Aplicabilidade preliminar', 'priority': 'Prioridade',
+    'actions': 'Ações', 'risks': 'Riscos', 'evidence': 'Evidência',
+    'owner': 'Responsável', 'due_date': 'Prazo', 'status': 'Estado',
+    'learning_objectives': 'Objetivos de aprendizagem',
+    'duration_hours': 'Carga horária (h)', 'minutes': 'Minutos',
+    'case_study': 'Estudo de caso', 'practical_exercise': 'Exercício prático',
+    'exercise_rubric': 'Critérios de correção', 'promotional_text': 'Divulgação',
+    'prerequisites': 'Pré-requisitos', 'audience': 'Público-alvo',
+    'question_count': 'Total de questões', 'objective_questions': 'Questões objetivas',
+    'depth_status': 'Profundidade pedagógica', 'issues': 'Pontos a revisar',
+    'quality_issues': 'Problemas de qualidade dos dados',
 }
 
 TECHNICAL_KEYS = {'sha256', 'sha256_html', 'source_hash', 'source_ids', 'candidate_source_ids'}
@@ -98,7 +120,8 @@ def export_job(job, company):
                         doc.add_heading(title, min(4, depth + 2))
                         show(v, depth + 1)
                 elif v is not None:
-                    doc.add_paragraph(f'{title}: {v}')
+                    display = ('Sim' if v else 'Não') if isinstance(v, bool) else str(v)
+                    doc.add_paragraph(f'{title}: {display}')
         elif isinstance(data, list):
             for v in data:
                 if isinstance(v, (dict, list)):

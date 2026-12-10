@@ -1,4 +1,4 @@
-# Portal SGI Professional — v2.3.0 (entrevista empresarial e pré-aceite, 07/12/2026)
+# Portal SGI Professional — 2.3.1 (candidato de encerramento do freela, 10/12/2026)
 
 **Escopo do freela:** consultoria de Qualidade/ISO, SST/NRs, GED/OCR/indicadores e cursos (apostilas, apresentações, avaliações), integrados por uma interface Windows simples. **Vídeos narrados NÃO fazem parte do freela e NÃO são requisito de aceite.** Recursos de narração existentes são opcionais, ficam nas configurações avançadas e não devem aumentar o pacote mínimo nem bloquear a entrega.
 
@@ -8,7 +8,11 @@ Aplicativo Windows nativo para consultoria de **Qualidade/ISO**, **SST e NRs**, 
 
 ## Instalação
 
-**Pacotes Windows 2.3.0 gerados no PC SERVIDOR:** instalador NSIS `ENTREGA/Portal_SGI_Setup_2.3.0_Windows_x64.exe` (102.572.403 bytes) e ZIP portátil `ENTREGA/Portal_SGI_2.3.0_Portatil_Windows_x64.zip` (144.425.581 bytes). **645/645 arquivos do ZIP passaram na validação SHA-256**; SBOM e licenças estão em `ENTREGA/Distribuicao-2.3.0`. **NÃO homologados para execução**: Windows cancelou tanto a instalação quanto o EXE portátil, ambos sem assinatura. Não desative Defender/Smart App Control. Confira hashes e pendências em [notas 2.3](docs/RELEASE_NOTES_v2.3.0.md) e [Fase 25](docs/evolucao/FASE_25/IMPLEMENTACAO_FUNCIONAMENTO_PENDENCIAS.md).
+**Candidato 2.3.1 validado no GitHub Actions Windows x64:** instalador NSIS `Portal_SGI_Setup_2.3.1_Windows_x64.exe` (104.372.511 bytes, SHA-256 `6D00121CF5617C962E2AA952206BCFCF8714C076E5735473B13977268038511C`) e ZIP portátil `Portal_SGI_2.3.1_Portatil_Windows_x64.zip` (149.783.040 bytes, SHA-256 `E293A94EC3579A924D5A393EFDFEBDC2D2ACA7DFAD189A56B0F4ABA95FB5128B`). O fluxo automatizado [build, execução portátil, instalação, abertura do aplicativo, desinstalação e preservação de dados](https://github.com/Mayconxzdev/4Agents/actions/runs/48548542900) **passou** no runner Windows, e a [regressão de código](https://github.com/Mayconxzdev/4Agents/actions/runs/48548542954) teve 655 aprovados, 8 ignorados por dependências opcionais e 0 falhas. Os pacotes estão anexados à execução do GitHub Actions, como **candidatos não assinados**, e podem expirar conforme retenção do GitHub.
+
+**Atenção:** a compilação aprovada no Windows do GitHub **não significa que o instalador já esteja autorizado a executar no computador da consultora**. A assinatura do publicador continua `NotSigned`; um Windows com Smart App Control pode recusar a execução. Não contorne proteções de segurança. A distribuição comercial depende de identidade/certificado do titular, conferência dos direitos de terceiros e ensaio com a profissional responsável. O instalador anterior v2.3.0 e o seu histórico permanecem registrados em [notas 2.3](docs/RELEASE_NOTES_v2.3.0.md).
+
+**Novo fluxo de trabalho:** na interface, **Exportar ZIP** e **Abrir pasta de entregáveis** priorizam os arquivos profissionais e um resumo de pendências; o pacote técnico integral continua disponível internamente para auditoria e integrações. Em **Novo trabalho → Treinamento → Preparar plano didático guiado (sem IA)**, a profissional pode fornecer o conteúdo real e questões avaliativas sem criar JSON manualmente. Fatos e gabaritos não são inventados.
 
 **Somente após homologação de segurança e assinatura de código**, o usuário Windows x64 poderá instalar e abrir **Portal SGI Professional** pelo Menu Iniciar. A interface básica não requer Python, Microsoft Office, Docker ou conta paga. Os dados ficam em `%USERPROFILE%\.portal_sgi` e devem ser preservados na desinstalação. **A versão candidata ainda não está liberada para instalação não supervisionada**; faça backup antes de atualizações e não desative a segurança do sistema.
 
@@ -31,7 +35,7 @@ Em **Configurações → Narração em português brasileiro → Preparar voz pt
 ```powershell
 .\.venv\Scripts\python.exe native_main.py
 scripts\qa_isolado_windows.cmd
-.\scripts\build_nsis.ps1 -Version 2.3.0 -SkipPipInstall
+.\scripts\build_nsis.ps1 -Version 2.3.1 -SkipPipInstall
 ```
 
 O script `build_nsis.ps1` executa `build_windows.ps1` (PyInstaller), gera inventário SBOM/licenças e empacota o EXE via NSIS. A distribuição precisa de validação real Windows em uma conta de usuário sem privilégios elevados e de verificação do manifesto SHA-256.

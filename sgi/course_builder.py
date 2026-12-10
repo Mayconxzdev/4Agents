@@ -84,6 +84,50 @@ class CourseMaterial(Strict):
     modules: list[MaterialModule] = Field(min_length=2, max_length=16)
 
 
+
+def guided_course_material(*, title: str, audience: str, objectives: str,
+                           minutes: int, modules: list[dict[str, Any]]) -> dict[str, Any]:
+    """Converte o conteúdo real informado pelo instrutor para o contrato existente.
+
+    Nunca completa teoria, provas ou gabaritos com conteúdo inventado.
+    O resultado pode ser salvo como TXT e importado no fluxo offline normal.
+    """
+    if not 30 <= minutes <= 2400:
+        raise CourseMaterialError('Informe uma duração entre 30 minutos e 40 horas.')
+    if len(modules) < 2 or len(modules) > 16:
+        raise CourseMaterialError('Descreva entre 2 e 16 módulos.')
+    if sum(int(m.get('minutes') or 0) for m in modules) != minutes:
+        raise CourseMaterialError('A soma das durações dos módulos deve corresponder à carga horária solicitada.')
+    if len({normalize(str(m.get('title') or '')) for m in modules}) != len(modules):
+        raise CourseMaterialError('Os títulos dos módulos devem ser diferentes.')
+    if sum(len(m.get('questions') or []) for m in modules) < 3:
+        raise CourseMaterialError('Inclua pelo menos três questões respondidas e justificadas no programa.')
+    from .course_pedagogy import _detect_question_type
+    if not any(_detect_question_type(str(q.get('question') or '')) == 'Objetiva'
+               for module in modules for q in (module.get('questions') or ())):
+        raise CourseMaterialError(
+            'Inclua ao menos uma questão objetiva com alternativas A) B) C) D) '
+            'e resposta comentada para a avaliação do curso.')
+    payload = {
+        'kind': COURSE_MATERIAL_KIND,
+        'title': title.strip(),
+        'audience': audience.strip(),
+        'objectives': objectives.strip(),
+        'prerequisites': 'A confirmar com a profissional e o instrutor.',
+        'promotional_text': (
+            f'Proposta de capacitação sobre {title.strip()} para {audience.strip()}. '
+            'Conteúdo e inscrição sujeitos à revisão e aprovação da profissional responsável.'
+        ),
+        'modules': modules,
+    }
+    try:
+        return CourseMaterial.model_validate(payload).model_dump()
+    except ValidationError as exc:
+        issue = exc.errors(include_input=False)[0]
+        field = '.'.join(map(str, issue['loc']))
+        raise CourseMaterialError(f'Corrija a informação {field}: {issue["msg"]}.') from None
+
+
 def _load_course_material(docs, folder):
     candidates = []
     for doc in docs:
@@ -123,7 +167,7 @@ def _load_course_material(docs, folder):
         raise CourseMaterialError(f'Preencha ou corrija {field} no material didático {doc.title}.') from None
 
 
-def compose_course_from_documents(prompt: str, docs, folder: Path, *, requested_hours=None):
+def compose_course_from_documents(prompt: str, docs, folder: Path, *, requested_hours=None, company=None):
     """Compose an editable draft using a didactic plan from the resolved document selection."""
     doc, material = _load_course_material(docs, folder)
     minutes = sum(unit.minutes for unit in material.modules)
@@ -173,7 +217,13 @@ def compose_course_from_documents(prompt: str, docs, folder: Path, *, requested_
         questions=questions,
         uncertainties=['A carga horária vem do plano selecionado. Valide profundidade, duração real e aplicação com o instrutor.'],
     )
-    return CourseDraft.model_validate(data).model_dump(), sources
+    draft = CourseDraft.model_validate(data).model_dump()
+    # A mesma auditoria pedagógica do caminho com IA deve existir quando
+    # a profissional fornece manualmente um plano autorizado. Sem isso,
+    # o pré-aceite bloqueia o curso mesmo com PPTX, PDF e gabarito válidos.
+    if company is not None:
+        draft = _enrich_course_payload(draft, sources, company)
+    return draft, sources
 
 
 def hours_requested(prompt: str) -> float | None:

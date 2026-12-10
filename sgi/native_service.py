@@ -1180,20 +1180,25 @@ class Service(MemoryService):
                 job.options = {k: v for k, v in job.options.items() if k != 'course_checkpoints'}
             event(db,cid,scope_id,'cancelar' if cancel else 'pausar','trabalho',jid,'Etapas concluídas preservadas')
             db.commit()
-    def export(self,cid,jid,path,*,scope_id=None):
+    def export(self,cid,jid,path,*,scope_id=None,technical=True):
         with self.factory() as db:
             j=find_scoped(db,cid,jid,scope_id)
             if not j.results:raise ValueError('Ainda não há resultados.')
-            raw=export_desktop(db,j,db.get(Company,cid))
+            raw=export_desktop(db,j,db.get(Company,cid),professional=not technical)
         dest=Path(path);tmp=dest.with_name(dest.name+'.'+uuid.uuid4().hex+'.tmp')
         try:tmp.write_bytes(raw);os.replace(tmp,dest)
         finally:tmp.unlink(missing_ok=True)
-    def export_job_to_folder(self,cid,jid,target_dir=None,*,scope_id=None):
+    def export_job_to_folder(self,cid,jid,target_dir=None,*,scope_id=None,technical=True):
         with self.factory() as db:
             j=find_scoped(db,cid,jid,scope_id)
             if not j.results:raise ValueError('Ainda não há resultados.')
-            raw=export_desktop(db,j,db.get(Company,cid))
-        dest_dir=Path(target_dir).resolve() if target_dir else (self.folder/'exports'/f'Trabalho-SGI-{jid}').resolve()
+            raw=export_desktop(db,j,db.get(Company,cid),professional=not technical)
+        dest_dir=(Path(target_dir).resolve() if target_dir else
+                  (self.folder/'exports'/f'Trabalho-SGI-{jid}-{uuid.uuid4().hex[:8]}').resolve())
+        # Nunca misturar arquivos de versões antigas com os resultados novos.
+        # A pasta explícita só é reutilizada se estiver vazia; não apagar edições do usuário.
+        if dest_dir.exists() and any(dest_dir.iterdir()):
+            raise ValueError('A pasta de destino não está vazia. Escolha uma pasta nova para não misturar revisões.')
         dest_dir.mkdir(parents=True,exist_ok=True)
         extracted=[]
         editable=[]

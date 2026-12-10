@@ -76,3 +76,14 @@ O botão **Exportar checklist sem conteúdo privado** produz uma síntese JSON c
 **Exemplo identificado em teste:** curso de 30 minutos foi exportado com apostila e slides, mas tinha apenas questões discursivas, e o auditor pedagógico marcou profundidade insuficiente. Agora o Portal bloqueia o pré-aceite desse caso e exige correção.
 
 **Limite de distribuição:** o instalador e o EXE portátil sem assinatura tiveram a execução cancelada pelo Windows do SERVIDOR; somente uma compilação tecnicamente íntegra não comprova instalação comercial. Consulte [Fase 25](evolucao/FASE_25/IMPLEMENTACAO_FUNCIONAMENTO_PENDENCIAS.md).
+
+
+## Material de curso sem IA — fluxo guiado (2.3.1)
+
+Na área **Novo trabalho → Cursos e treinamentos**, descreva o curso com a duração no pedido (por exemplo, "Prepare um treinamento de 2 horas"). Clique **Preparar plano didático guiado (sem IA)**.
+
+O formulário aceita título, público-alvo, objetivos e, por módulo, conteúdo técnico, estudo de caso, prática, critérios de correção e questões respondidas com justificativa. Uma questão de múltipla escolha deve apresentar alternativas **A) B) C) D)**, tudo no mesmo campo da pergunta, e a resposta deve indicar a opção correta. O assistente exige pelo menos três perguntas com respostas e justificativas; conteúdos incompletos não são convertidos em treinamento aprovado.
+
+Após salvar, o plano é importado automaticamente como documento local do estabelecimento e selecionado. O sistema reutiliza o motor já existente para produzir **apostila DOCX/PDF, slides PPTX editáveis, avaliação e gabarito**, sem gerar fatos técnicos que não tenham sido fornecidos. O modo sem IA requer conhecimento real da instrutora. Alternativamente, uma IA local configurada pode elaborar materiais a partir de fontes autorizadas, sempre sujeitos à revisão.
+
+**Atenção:** o pré-aceite pode bloquear um curso com conteúdo superficial, carga horária desproporcional, poucas questões ou lacunas. Corrija os dados reais e regenere a etapa afetada, sem substituir fatos por respostas fictícias.

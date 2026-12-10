@@ -812,6 +812,9 @@ class Window(QMainWindow):
         self.doclist.unsupportedDropped.connect(lambda names:QMessageBox.warning(self,'Formato não aceito','Arquivos ignorados (aceitos: PDF, DOCX, XLSX, CSV, PPTX, TXT, MD, imagens):\n'+'\n'.join(names)))
         w.add_widget(self.doclist)
         self.load_docs()
+        if objective == 'treinamento':
+            w.add_widget(button('Preparar plano didático guiado (sem IA)', self.course_material_dialog))
+            w.add_widget(label('Descreva o conteúdo técnico e as questões reais do instrutor. O Portal organiza apostila, slides e avaliação sem inventar fatos.','sub',True))
         w.add_widget(label('Arraste arquivos para a lista ou use “Adicionar arquivos”. O modo escolhido controla a leitura de imagens e digitalizações.','sub',True))
         self.content.addWidget(w)
 
@@ -968,6 +971,120 @@ class Window(QMainWindow):
     def import_files(self):
         files,_=QFileDialog.getOpenFileNames(self,'Adicionar documentos','','Documentos (*.pdf *.docx *.pptx *.txt *.md *.csv *.xlsx *.png *.jpg *.jpeg)')
         self.import_file_paths(files)
+
+    def course_material_dialog(self):
+        """Entrada de curso sem JSON manual, utilizando somente conteúdo fornecido."""
+        from tempfile import TemporaryDirectory
+        from sgi.course_builder import (
+            CourseMaterialError, guided_course_material, hours_requested, unit_count_for_hours,
+        )
+        hours = hours_requested(self.prompt.toPlainText()) or 2.0
+        count = unit_count_for_hours(hours)
+        duration = round(hours * 60)
+        quotient, remainder = divmod(duration, count)
+        dialog = QDialog(self)
+        dialog.setWindowTitle('Preparar conteúdo do curso — sem IA')
+        dialog.resize(850, 700)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(label(
+            f'{hours:g} hora(s), {count} módulos. Informe material autorizado; '
+            'o Portal não inventa conteúdo ou respostas.', 'sub', True))
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        panel = QWidget()
+        form = QFormLayout(panel)
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+
+        def field(title, *, multiline=False, hint=''):
+            widget = QPlainTextEdit() if multiline else QLineEdit()
+            widget.setPlaceholderText(hint)
+            if multiline:
+                widget.setMinimumHeight(75)
+                widget.setMaximumHeight(125)
+            form.addRow(label(title, wrap=True), widget)
+            return widget
+
+        main_title = field('Título da capacitação', hint='Ex.: Conferência segura de versões de procedimentos')
+        audience = field('Público-alvo', hint='Ex.: operadores e supervisores')
+        objectives = field('Objetivos gerais', multiline=True,
+                           hint='O que o participante conseguirá realizar ao final?')
+        controls = []
+        for index in range(count):
+            form.addRow(label(f'MÓDULO {index+1} — {quotient + (index < remainder)} min', 'cardtitle'))
+            title = field('Tema da unidade', hint='Nome específico deste módulo')
+            learning = field('Objetivos desta unidade', multiline=True,
+                             hint='Um objetivo verificável por linha')
+            content = field('Conteúdo técnico autorizado', multiline=True,
+                            hint='Explique o processo, conceitos, etapas e exemplos fornecidos pelas fontes.')
+            case = field('Estudo de caso (opcional)', multiline=True)
+            practice = field('Atividade prática', multiline=True,
+                             hint='O que o participante deve fazer com o material real?')
+            rubric = field('Critérios de correção', multiline=True,
+                            hint='Como o instrutor identifica uma resposta correta?')
+            questions = field('Questões com resposta e justificativa', multiline=True,
+                              hint='Uma por linha: Pergunta com alternativas A) B) C) D) | Resposta correta | Justificativa. Misture objetivas e discursivas.')
+            controls.append((title, learning, content, case, practice, rubric, questions))
+        scroll.setWidget(panel)
+        layout.addWidget(scroll, 1)
+        actions = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        layout.addWidget(actions)
+        actions.rejected.connect(dialog.reject)
+
+        def text_value(widget):
+            return (widget.toPlainText() if isinstance(widget, QPlainTextEdit)
+                    else widget.text()).strip()
+
+        def save():
+            units = []
+            for idx, fields in enumerate(controls):
+                title, learning, content, case, practice, rubric, question_input = fields
+                parsed_questions = []
+                for line in text_value(question_input).splitlines():
+                    if not line.strip():
+                        continue
+                    parts = [piece.strip() for piece in line.split('|', 2)]
+                    if len(parts) != 3 or not all(parts):
+                        QMessageBox.warning(dialog, 'Questão incompleta',
+                            f'Módulo {idx+1}: cada questão precisa de pergunta, resposta e justificativa, separadas por |.')
+                        return
+                    parsed_questions.append(dict(question=parts[0], answer=parts[1], rationale=parts[2]))
+                units.append({
+                    'title': text_value(title),
+                    'minutes': quotient + (1 if idx < remainder else 0),
+                    'learning_objectives': [item.strip() for item in text_value(learning).splitlines() if item.strip()],
+                    'content': text_value(content),
+                    'case_study': text_value(case),
+                    'practical_exercise': text_value(practice),
+                    'exercise_rubric': text_value(rubric),
+                    'questions': parsed_questions,
+                })
+            try:
+                payload = guided_course_material(
+                    title=text_value(main_title), audience=text_value(audience),
+                    objectives=text_value(objectives), minutes=duration, modules=units)
+            except (CourseMaterialError, ValueError) as exc:
+                QMessageBox.warning(dialog, 'Revise o plano didático', str(exc))
+                return
+            cid, scope = self.cid, self.scope_id
+            previous = self.selected_docs()
+            dialog.accept()
+
+            def import_plan():
+                with TemporaryDirectory(prefix='sgi-curso-', dir=str(self.s.folder)) as folder:
+                    path = Path(folder) / 'plano-didatico-autorizado.txt'
+                    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8')
+                    return self.s.import_file(cid, str(path), scope_id=scope,
+                                              execution_profile=ExecutionProfile.SYMBOLIC.value)
+
+            def completed(doc_id):
+                if (self.cid, self.scope_id) == (cid, scope):
+                    self.load_docs(previous + [doc_id])
+                    self.status.setText('Plano didático importado e selecionado. Confira o pedido e execute o curso.')
+            self.async_run(import_plan, completed, 'Importando plano do curso...')
+
+        actions.accepted.connect(save)
+        dialog.exec()
+
     def facts_dialog(self):
         from sgi.norms import SCREENING
         d=QDialog(self);d.setWindowTitle('Condições da empresa');d.resize(720,560)
@@ -1284,11 +1401,11 @@ class Window(QMainWindow):
             folder=info['folder']
             QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
             self.status.setText(f"Pasta de entregáveis pronta ({len(info['editable_files'])} editáveis): {folder}")
-        self.async_run(lambda:self.s.export_job_to_folder(cid,jid,scope_id=scope),done,'Extraindo entregáveis editáveis...')
+        self.async_run(lambda:self.s.export_job_to_folder(cid,jid,scope_id=scope,technical=False),done,'Extraindo entregáveis editáveis...')
     def export_job(self,cid,jid):
         scope=self.scope_id
         path,_=QFileDialog.getSaveFileName(self,'Salvar materiais',str(Path.home()/'Documents'/f'Trabalho-SGI-{jid}.zip'),'Arquivo ZIP (*.zip)')
-        if path:self.async_run(lambda:self.s.export(cid,jid,path,scope_id=scope),lambda _:self.status.setText('Materiais salvos em '+path),'Gerando arquivos...')
+        if path:self.async_run(lambda:self.s.export(cid,jid,path,scope_id=scope,technical=False),lambda _:self.status.setText('Materiais salvos em '+path),'Gerando arquivos...')
     def show_artifact_evidence(self,cid,jid,scope):
         from native_memory_ui import evidence_dialog
         job=next((item for item in self.s.jobs(cid,scope_id=scope) if item['id']==jid),None)

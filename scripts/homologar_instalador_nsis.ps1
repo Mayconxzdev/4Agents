@@ -74,8 +74,22 @@ try {
                     $uninst.Kill()
                     throw 'Tempo limite excedido ao desinstalar.'
                 }
-                $manifest.uninstalled = -not(Test-Path $reg)
-                if (-not $manifest.uninstalled) { $manifest.notes += 'Registro de desinstalacao ainda presente' }
+                # NSIS pode relançar o processo real de remoção no diretório
+                # temporário e encerrar o stub antes do término. Aguarde o
+                # desaparecimento do registro e do payload, sem apagar dados.
+                $removeDeadline = (Get-Date).AddSeconds(45)
+                do {
+                    $registerPresent = (Test-Path $reg) -or (Test-Path $appReg)
+                    $exePresent = Test-Path (Join-Path $qa 'PortalSGI.exe')
+                    if (-not $registerPresent -and -not $exePresent) { break }
+                    Start-Sleep -Milliseconds 500
+                } while ((Get-Date) -lt $removeDeadline)
+                $manifest.uninstalled = (-not(Test-Path $reg)) -and
+                    (-not(Test-Path $appReg)) -and
+                    (-not(Test-Path (Join-Path $qa 'PortalSGI.exe')))
+                if (-not $manifest.uninstalled) {
+                    $manifest.notes += 'Desinstalacao incompleta: registros ou executavel permanecem; investigar log e processo NSIS'
+                }
             } catch {
                 $manifest.notes += ('Desinstalacao nao confirmada: '+$_.Exception.Message)
             }

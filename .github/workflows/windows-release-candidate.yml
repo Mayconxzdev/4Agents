@@ -1,0 +1,114 @@
+name: Portal SGI - build e smoke Windows (candidato)
+
+on:
+  pull_request:
+    paths:
+      - "sgi/**"
+      - "native*.py"
+      - "scripts/**"
+      - "requirements*.txt"
+      - "constraints-windows-py312.txt"
+      - ".github/workflows/windows-release-candidate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pacote-windows:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    env:
+      PYTHONIOENCODING: utf-8
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Obter codigo
+        uses: actions/checkout@v6
+
+      - name: Preparar Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-desktop.txt
+            constraints-windows-py312.txt
+
+      - name: Instalar ferramentas gratuitas de empacotamento
+        shell: pwsh
+        run: |
+          choco install nsis --yes --no-progress
+          python -m venv .venv
+          .venv\Scripts\python.exe -m pip install -c constraints-windows-py312.txt -r requirements-desktop.txt -r requirements-dev.txt pyinstaller==6.22.3
+
+      - name: Preparar OCR offline por/eng com fonte oficial fixa
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = '.tools\tessdata'
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          $revision = '87416418657359cb625c412a48b6e1d6d41c29bd'
+          foreach ($lang in @('por', 'eng')) {
+            $url = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$revision/$lang.traineddata"
+            $target = Join-Path $dir "$lang.traineddata"
+            Invoke-WebRequest -Uri $url -OutFile $target
+            if ((Get-Item $target).Length -lt 100000) { throw "Modelo OCR invalido: $lang" }
+            Write-Host ("OCR " + $lang + " SHA256 " + (Get-FileHash $target -Algorithm SHA256).Hash)
+          }
+
+      - name: Construir binario PyInstaller e instalador NSIS 2.3.1
+        shell: pwsh
+        run: |
+          .\scripts\build_nsis.ps1 -Version 2.3.1 -SkipPipInstall
+
+      - name: Gerar e executar pacote portatil extraido
+        shell: pwsh
+        run: |
+          .\scripts\build_portable_windows.ps1 -Version 2.3.1 -RunSmoke -SmokeTimeoutSec 90
+
+      - name: Instalar, abrir e desinstalar o candidato em ambiente descartavel
+        shell: pwsh
+        run: |
+          .\scripts\homologar_instalador_nsis.ps1 -Installer 'ENTREGA\Portal_SGI_Setup_2.3.1_Windows_x64.exe' -TimeoutSec 120
+
+      - name: Relatar assinatura e hashes dos candidatos
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($item in @(
+            'ENTREGA\Portal_SGI_Setup_2.3.1_Windows_x64.exe',
+            'ENTREGA\Portal_SGI_2.3.1_Portatil_Windows_x64.zip'
+          )) {
+            if (-not (Test-Path $item)) { throw "Pacote ausente: $item" }
+            $hash = Get-FileHash -LiteralPath $item -Algorithm SHA256
+            Write-Host $item $hash.Hash
+          }
+          $signature = (Get-AuthenticodeSignature 'ENTREGA\Portal_SGI_Setup_2.3.1_Windows_x64.exe').Status
+          Write-Host "Authenticode: $signature (candidato sem assinatura comercial, não é distribuição liberada)"
+
+      - name: Preservar binarios, manifestos e SBOM (somente se smoke completo passou)
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-sgi-2.3.1-windows-CANDIDATO-NAO-ASSINADO
+          path: |
+            ENTREGA/Portal_SGI_Setup_2.3.1_Windows_x64.exe
+            ENTREGA/Portal_SGI_Setup_2.3.1_manifest.json
+            ENTREGA/Portal_SGI_2.3.1_Portatil_Windows_x64.zip
+            ENTREGA/Portal_SGI_2.3.1_Portatil_manifest.json
+            ENTREGA/Distribuicao-2.3.1/**
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Guardar evidencias de falhas de instalacao e smoke
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-sgi-windows-smoke-logs
+          path: |
+            .qa_tmp/installer-e2e-report.json
+            .qa_tmp/diagnostico-execucao-windows.json
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 14

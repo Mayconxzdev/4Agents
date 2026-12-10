@@ -519,7 +519,105 @@ def form_doc(data: dict, *, company_name: str = "Organização", doc_code: str =
     return out.getvalue()
 
 
-def export_desktop(db, job, company):
+
+def professional_delivery_package(raw: bytes, job, company) -> bytes:
+    """Reduz o ZIP comercial sem eliminar a trilha técnica do banco.
+
+    O pacote completo ainda pode ser exportado explicitamente em modo técnico.
+    Esta rotina não muda nem valida o conteúdo do trabalho: só seleciona
+    entregáveis e identifica claramente os rascunhos e as lacunas.
+    """
+    from pathlib import PurePosixPath
+
+    auxiliary_tools = {"perfil_dados", "pesquisa", "pesquisa_empresa", "normas_fontes"}
+    redundant_names = {
+        "resultados.json", "rastreabilidade.json", "relatorio-geral.docx",
+        "estatisticas.xlsx", "kit-divulgacao-multicanal.docx",
+        "grafo-aprendizagem.png", "distribuicao-carga-horaria.png",
+        "divulgacao-curso.png", "pacote-interativo-scorm12.zip",
+    }
+    output = BytesIO()
+    with ZipFile(BytesIO(raw), "r") as source:
+        available = set(source.namelist())
+        selected = []
+        for entry in source.infolist():
+            name = entry.filename
+            if entry.is_dir() or name == "LEIA-ME.txt":
+                continue
+            path = PurePosixPath(name)
+            if path.name in redundant_names or path.name.startswith("serie-") and path.suffix == ".xlsx":
+                continue
+            if path.suffix.lower() in (".json", ".mmd", ".bpmn", ".txt", ".zip"):
+                continue
+            if len(path.parts) >= 2 and path.parts[0].split("-", 1)[-1] in auxiliary_tools:
+                continue
+            if len(path.parts) >= 2 and path.name == "relatorio.docx":
+                prefix = str(path.parent) + "/"
+                specific = any(
+                    candidate != name and candidate.startswith(prefix)
+                    and candidate.lower().endswith((".docx", ".xlsx", ".pptx", ".pdf"))
+                    for candidate in available
+                )
+                if specific:
+                    continue
+            selected.append(name)
+
+        summary = Document()
+        section = summary.sections[0]
+        section.header.paragraphs[0].text = "PORTAL SGI  |  CONSULTORIA E CAPACITAÇÃO"
+        summary.add_heading("Resumo dos materiais para revisão", 0)
+        summary.add_paragraph(f"Empresa: {company.name}")
+        summary.add_paragraph(f"Trabalho: #{job.id}  |  Situação: {job.status}")
+        summary.add_paragraph(
+            "DOCUMENTO PRELIMINAR. Os arquivos deste pacote exigem conferência "
+            "técnica e aprovação da profissional responsável. "
+            "Não constituem certificação, laudo nem declaração de conformidade."
+        )
+        summary.add_heading("Pedido de origem", level=1)
+        summary.add_paragraph(str(getattr(job, "request_text", "") or "Não informado.")[:2000])
+        summary.add_heading("Materiais incluídos", level=1)
+        for name in selected:
+            summary.add_paragraph(name, style="List Bullet")
+
+        warnings = []
+        for result in getattr(job, "results", ()) or ():
+            tool = str(result.get("tool") or "Etapa")
+            for value in result.get("quality_warnings") or ():
+                warnings.append(f"{tool}: {str(value)[:280]}")
+            for item in result.get("missing_questions") or ():
+                key = item.get("key") if isinstance(item, dict) else str(item)
+                warnings.append(f"{tool}: resposta pendente ({str(key)[:80]})")
+            audit = result.get("pedagogical_audit") or (result.get("data") or {}).get("pedagogical_audit") or {}
+            if tool == "curso" and "insuficiente" in str(audit.get("depth_status", "")).lower():
+                warnings.append("Capacitação: profundidade pedagógica insuficiente. Revisar antes de utilizar.")
+        if (getattr(job, "options", {}) or {}).get("goal_met") is not True:
+            warnings.append("Conclusão técnica do objetivo ainda não confirmada.")
+        if warnings:
+            summary.add_heading("Pendências e alertas", level=1)
+            for msg in list(dict.fromkeys(warnings))[:30]:
+                summary.add_paragraph(msg, style="List Bullet")
+        summary.add_heading("Revisão profissional", level=1)
+        summary.add_paragraph("Responsável: ____________________________________")
+        summary.add_paragraph("Data: ____/____/________    Decisão: [  ] corrigir  [  ] validar")
+        summary.add_paragraph("Observações: _______________________________________________")
+        data = BytesIO()
+        summary.save(data)
+
+        with ZipFile(output, "w", ZIP_DEFLATED) as destination:
+            destination.writestr("00-RESUMO-PARA-REVISAO.docx", data.getvalue())
+            destination.writestr(
+                "LEIA-ME.txt",
+                f"Portal SGI — Trabalho #{job.id} — {company.name}\n"
+                "Materiais para revisão pela consultora. Não enviar sem conferir "
+                "as fontes, cálculos, aplicabilidade e pendências.\n"
+                "Para auditoria interna, use o pacote técnico separado.\n",
+            )
+            for name in selected:
+                destination.writestr(name, source.read(name))
+    return output.getvalue()
+
+
+def export_desktop(db, job, company, *, professional=False):
     from .enterprise_memory import artifacts
 
     nodes = artifacts(db, job)
@@ -708,4 +806,5 @@ def export_desktop(db, job, company):
                     spc_pngs.append((str(spc.get("label") or f"Série {idx_s}"), png))
                 z.writestr(prefix + "/analise-spc-msa.xlsx", qexp.spc_msa_xlsx(data, company_name=company.name))
                 z.writestr(prefix + "/relatorio-spc-msa.docx", qexp.spc_msa_docx(data, company_name=company.name, spc_pngs=spc_pngs, doc_code=f"SGI-SPC-{job.id:03d}"))
-    return out.getvalue()
+    full_package = out.getvalue()
+    return professional_delivery_package(full_package, job, company) if professional else full_package
