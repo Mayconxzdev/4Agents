@@ -1022,7 +1022,7 @@ class Window(QMainWindow):
             rubric = field('Critérios de correção', multiline=True,
                             hint='Como o instrutor identifica uma resposta correta?')
             questions = field('Questões com resposta e justificativa', multiline=True,
-                              hint='Uma por linha: Pergunta? | Resposta correta | Justificativa. Inclua ao menos 2.')
+                              hint='Uma por linha: Pergunta com alternativas A) B) C) D) | Resposta correta | Justificativa. Misture objetivas e discursivas.')
             controls.append((title, learning, content, case, practice, rubric, questions))
         scroll.setWidget(panel)
         layout.addWidget(scroll, 1)

@@ -20,8 +20,8 @@ def sample_module(title: str, minutes: int) -> dict:
         'exercise_rubric': 'A decisão referencia o documento correto e descreve os campos observados.',
         'case_study': '',
         'questions': [
-            {'question': 'Como identificar o documento correto?',
-             'answer': 'Conferindo código e revisão com a fonte controlada.',
+            {'question': 'Como identificar o documento correto? A) Nome do arquivo B) Código e revisão C) Tamanho D) Data de cópia',
+             'answer': 'B) Conferindo código e revisão com a fonte controlada.',
              'rationale': 'O nome do arquivo, isoladamente, não determina a revisão válida.'},
             {'question': 'O que registrar quando uma informação estiver ausente?',
              'answer': 'A ausência e a providência de verificação.',

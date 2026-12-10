@@ -1193,7 +1193,12 @@ class Service(MemoryService):
             j=find_scoped(db,cid,jid,scope_id)
             if not j.results:raise ValueError('Ainda não há resultados.')
             raw=export_desktop(db,j,db.get(Company,cid),professional=not technical)
-        dest_dir=Path(target_dir).resolve() if target_dir else (self.folder/'exports'/f'Trabalho-SGI-{jid}').resolve()
+        dest_dir=(Path(target_dir).resolve() if target_dir else
+                  (self.folder/'exports'/f'Trabalho-SGI-{jid}-{uuid.uuid4().hex[:8]}').resolve())
+        # Nunca misturar arquivos de versões antigas com os resultados novos.
+        # A pasta explícita só é reutilizada se estiver vazia; não apagar edições do usuário.
+        if dest_dir.exists() and any(dest_dir.iterdir()):
+            raise ValueError('A pasta de destino não está vazia. Escolha uma pasta nova para não misturar revisões.')
         dest_dir.mkdir(parents=True,exist_ok=True)
         extracted=[]
         editable=[]

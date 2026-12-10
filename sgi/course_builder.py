@@ -102,6 +102,12 @@ def guided_course_material(*, title: str, audience: str, objectives: str,
         raise CourseMaterialError('Os títulos dos módulos devem ser diferentes.')
     if sum(len(m.get('questions') or []) for m in modules) < 3:
         raise CourseMaterialError('Inclua pelo menos três questões respondidas e justificadas no programa.')
+    from .course_pedagogy import _detect_question_type
+    if not any(_detect_question_type(str(q.get('question') or '')) == 'Objetiva'
+               for module in modules for q in (module.get('questions') or ())):
+        raise CourseMaterialError(
+            'Inclua ao menos uma questão objetiva com alternativas A) B) C) D) '
+            'e resposta comentada para a avaliação do curso.')
     payload = {
         'kind': COURSE_MATERIAL_KIND,
         'title': title.strip(),
