@@ -119,6 +119,18 @@ def poll():
                 report["export_files"]=len(z.namelist())
                 report["export_bytes"]=dest.stat().st_size
                 report["export_name"]=dest.name
+            # Verificar também a experiência real do cliente, não só o pacote técnico.
+            professional_dest=args.out/"pacote-profissional.zip"
+            svc.export(cid,job["id"],professional_dest,technical=False)
+            with ZipFile(professional_dest) as z:
+                assert z.testzip() is None, "Pacote profissional com erro de integridade"
+                names=z.namelist()
+                for must_have in ("apostila.pdf", "slides.pptx", "painel-bi.xlsx", "matriz-nrs.xlsx"):
+                    assert any(n.endswith("/"+must_have) for n in names), f"Entregável ausente: {must_have}"
+                assert not any(n.endswith("resultados.json") or "serie-01.xlsx" in n for n in names)
+                report["professional_files"]=len(names)
+                report["professional_bytes"]=professional_dest.stat().st_size
+                report["professional_package_valid"]=True
         except Exception as exc:
             report["errors"].append(str(exc))
         try:

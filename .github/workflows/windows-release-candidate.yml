@@ -9,6 +9,9 @@ on:
       - "requirements*.txt"
       - "constraints-windows-py312.txt"
       - ".github/workflows/windows-release-candidate.yml"
+  push:
+    tags:
+      - 'v2.3.2'
   workflow_dispatch:
 
 permissions:
@@ -57,46 +60,51 @@ jobs:
             Write-Host ("OCR " + $lang + " SHA256 " + (Get-FileHash $target -Algorithm SHA256).Hash)
           }
 
-      - name: Construir binario PyInstaller e instalador NSIS 2.3.1
+      - name: Homologar pedido realista dos quatro agentes pela GUI
         shell: pwsh
         run: |
-          .\scripts\build_nsis.ps1 -Version 2.3.1 -SkipPipInstall
+          .venv\Scripts\python.exe -m scripts.homologar_gui_pedido_unico_4_agentes --out .qa_tmp\release-four-agents
+
+      - name: Construir binario PyInstaller e instalador NSIS 2.3.2
+        shell: pwsh
+        run: |
+          .\scripts\build_nsis.ps1 -Version 2.3.2 -SkipPipInstall
 
       - name: Gerar e executar pacote portatil extraido
         shell: pwsh
         run: |
-          .\scripts\build_portable_windows.ps1 -Version 2.3.1 -RunSmoke -SmokeTimeoutSec 90
+          .\scripts\build_portable_windows.ps1 -Version 2.3.2 -RunSmoke -SmokeTimeoutSec 90
 
       - name: Instalar, abrir e desinstalar o candidato em ambiente descartavel
         shell: pwsh
         run: |
-          .\scripts\homologar_instalador_nsis.ps1 -Installer 'ENTREGA\Portal_SGI_Setup_2.3.1_Windows_x64.exe' -TimeoutSec 120
+          .\scripts\homologar_instalador_nsis.ps1 -Installer 'ENTREGA\Portal_SGI_Setup_2.3.2_Windows_x64.exe' -TimeoutSec 120
 
       - name: Relatar assinatura e hashes dos candidatos
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           foreach ($item in @(
-            'ENTREGA\Portal_SGI_Setup_2.3.1_Windows_x64.exe',
-            'ENTREGA\Portal_SGI_2.3.1_Portatil_Windows_x64.zip'
+            'ENTREGA\Portal_SGI_Setup_2.3.2_Windows_x64.exe',
+            'ENTREGA\Portal_SGI_2.3.2_Portatil_Windows_x64.zip'
           )) {
             if (-not (Test-Path $item)) { throw "Pacote ausente: $item" }
             $hash = Get-FileHash -LiteralPath $item -Algorithm SHA256
             Write-Host $item $hash.Hash
           }
-          $signature = (Get-AuthenticodeSignature 'ENTREGA\Portal_SGI_Setup_2.3.1_Windows_x64.exe').Status
+          $signature = (Get-AuthenticodeSignature 'ENTREGA\Portal_SGI_Setup_2.3.2_Windows_x64.exe').Status
           Write-Host "Authenticode: $signature (candidato sem assinatura comercial, não é distribuição liberada)"
 
       - name: Preservar binarios, manifestos e SBOM (somente se smoke completo passou)
         uses: actions/upload-artifact@v4
         with:
-          name: portal-sgi-2.3.1-windows-CANDIDATO-NAO-ASSINADO
+          name: portal-sgi-2.3.2-windows-CANDIDATO-NAO-ASSINADO
           path: |
-            ENTREGA/Portal_SGI_Setup_2.3.1_Windows_x64.exe
-            ENTREGA/Portal_SGI_Setup_2.3.1_manifest.json
-            ENTREGA/Portal_SGI_2.3.1_Portatil_Windows_x64.zip
-            ENTREGA/Portal_SGI_2.3.1_Portatil_manifest.json
-            ENTREGA/Distribuicao-2.3.1/**
+            ENTREGA/Portal_SGI_Setup_2.3.2_Windows_x64.exe
+            ENTREGA/Portal_SGI_Setup_2.3.2_manifest.json
+            ENTREGA/Portal_SGI_2.3.2_Portatil_Windows_x64.zip
+            ENTREGA/Portal_SGI_2.3.2_Portatil_manifest.json
+            ENTREGA/Distribuicao-2.3.2/**
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -109,6 +117,9 @@ jobs:
           path: |
             .qa_tmp/installer-e2e-report.json
             .qa_tmp/diagnostico-execucao-windows.json
+            .qa_tmp/release-four-agents/relatorio-pedido-unico-gui.json
+            .qa_tmp/release-four-agents/pedido-unico-quatro-agentes.png
+            .qa_tmp/release-four-agents/tela-conferencia-entrega.png
           if-no-files-found: ignore
           include-hidden-files: true
           retention-days: 14
