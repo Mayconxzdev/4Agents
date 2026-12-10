@@ -1,4 +1,4 @@
-# Portal SGI Professional — 2.3.1 (candidato de encerramento do freela, 10/12/2026)
+# Portal SGI Professional — 2.3.2 (candidato de encerramento do freela, 10/12/2026)
 
 **Escopo do freela:** consultoria de Qualidade/ISO, SST/NRs, GED/OCR/indicadores e cursos (apostilas, apresentações, avaliações), integrados por uma interface Windows simples. **Vídeos narrados NÃO fazem parte do freela e NÃO são requisito de aceite.** Recursos de narração existentes são opcionais, ficam nas configurações avançadas e não devem aumentar o pacote mínimo nem bloquear a entrega.
 
@@ -8,7 +8,7 @@ Aplicativo Windows nativo para consultoria de **Qualidade/ISO**, **SST e NRs**, 
 
 ## Instalação
 
-**Candidato 2.3.1 validado no GitHub Actions Windows x64:** instalador NSIS `Portal_SGI_Setup_2.3.1_Windows_x64.exe` (104.372.511 bytes, SHA-256 `6D00121CF5617C962E2AA952206BCFCF8714C076E5735473B13977268038511C`) e ZIP portátil `Portal_SGI_2.3.1_Portatil_Windows_x64.zip` (149.783.040 bytes, SHA-256 `E293A94EC3579A924D5A393EFDFEBDC2D2ACA7DFAD189A56B0F4ABA95FB5128B`). O fluxo automatizado [build, execução portátil, instalação, abertura do aplicativo, desinstalação e preservação de dados](https://github.com/Mayconxzdev/4Agents/actions/runs/48548542900) **passou** no runner Windows, e a [regressão de código](https://github.com/Mayconxzdev/4Agents/actions/runs/48548542954) teve 655 aprovados, 8 ignorados por dependências opcionais e 0 falhas. Os pacotes estão anexados à execução do GitHub Actions, como **candidatos não assinados**, e podem expirar conforme retenção do GitHub.
+**Candidato 2.3.2 validado no GitHub Actions Windows x64:** instalador NSIS `Portal_SGI_Setup_2.3.2_Windows_x64.exe` (**104.385.263 bytes**, SHA-256 `3CB3EEE5656872277BC5AB01F464B1EEE0720BCC008F1262AE7A46FB478D059C`) e ZIP portátil `Portal_SGI_2.3.2_Portatil_Windows_x64.zip` (**149.781.489 bytes**, SHA-256 `D3E8AA2F7700EBFE5C4FF2BD8769165033C558343F5C2AB7CFEACF05F9348843`). [Baixe os binários e seus manifestos](https://github.com/Mayconxzdev/4Agents/actions/runs/48556737678/artifacts/16411490379) (artefato válido até 17/12/2026). O [teste de instalação, GUI empacotada, desinstalação e preservação dos dados](https://github.com/Mayconxzdev/4Agents/actions/runs/48556737678) **passou** no runner Windows, incluindo um pedido integrado dos quatro agentes; a [regressão independente](https://github.com/Mayconxzdev/4Agents/actions/runs/48556694228) teve **655 testes aprovados, 8 ignorados e zero falhas**. Fonte do binário: tag [`v2.3.2`](https://github.com/Mayconxzdev/4Agents/tree/v2.3.2), commit `856d266b0352e04e4ad38ea527401909cdeef186`. O instalador **não está assinado comercialmente** (`NotSigned`).
 
 **Atenção:** a compilação aprovada no Windows do GitHub **não significa que o instalador já esteja autorizado a executar no computador da consultora**. A assinatura do publicador continua `NotSigned`; um Windows com Smart App Control pode recusar a execução. Não contorne proteções de segurança. A distribuição comercial depende de identidade/certificado do titular, conferência dos direitos de terceiros e ensaio com a profissional responsável. O instalador anterior v2.3.0 e o seu histórico permanecem registrados em [notas 2.3](docs/RELEASE_NOTES_v2.3.0.md).
 
@@ -35,12 +35,14 @@ Em **Configurações → Narração em português brasileiro → Preparar voz pt
 ```powershell
 .\.venv\Scripts\python.exe native_main.py
 scripts\qa_isolado_windows.cmd
-.\scripts\build_nsis.ps1 -Version 2.3.1 -SkipPipInstall
+.\scripts\build_nsis.ps1 -Version 2.3.2 -SkipPipInstall
 ```
 
 O script `build_nsis.ps1` executa `build_windows.ps1` (PyInstaller), gera inventário SBOM/licenças e empacota o EXE via NSIS. A distribuição precisa de validação real Windows em uma conta de usuário sem privilégios elevados e de verificação do manifesto SHA-256.
 
-## Evidências e limites de aceite
+## Evidências históricas e limites de aceite
+
+A referência atual de código e distribuição é a 2.3.2 descrita acima; os números de versões anteriores abaixo são históricos.
 
 - **Quatro especialidades pela interface Windows:** quatro trabalhos sintéticos acionados pela GUI, processados e exportados em ZIP, com evidência visual de 8 telas. A preparação do cadastro e importação foi feita via Service, portanto N3 é parcial; veja [homologação GUI](docs/evolucao/FASE_23/HOMOLOGACAO_GUI_QUATRO_AGENTES_2026-12-06.md).
 
