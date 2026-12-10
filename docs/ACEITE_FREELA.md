@@ -1,4 +1,4 @@
-# Aceite do freela — Portal SGI Professional 2.3
+# Aceite do freela — Portal SGI Professional 2.3.1
 
 Data do acordo de escopo: **06/12/2026**. Este documento separa o produto contratado das iniciativas tecnológicas opcionais da pesquisa das 14 missões.
 
@@ -28,14 +28,16 @@ Aplicativo **Windows** utilizável por consultora de qualidade, segurança e cap
 
 ## Evidências na data de atualização
 
-| Componente | Evidência disponível | Aceite comercial |
+| Componente | Evidência técnica verificada em 10/12/2026 | Aceite comercial |
 |---|---|---|
-| Motor de back-end e testes | Versão 2.3: **641 testes aprovados**, 1 ignorado, 2 avisos de depreciação, zero falhas; regressão integral Windows (com triagem, backup e pré-aceite) | **Ainda não — falta validação profissional** |
-| 20 empresas sintéticas e OCR | **20/20 execuções técnicas**, mas só **15 em revisão profissional sem bloqueio** e **5 bloqueadas** por curso insuficiente/dados pendentes. Nenhum caso foi aprovado comercialmente | **Ainda não — N4 exige empresas reais autorizadas** |
-| Interface Windows | **9/9 telas**, entrevista com resposta persistida pela GUI, pré-aceite de quatro agentes com dois bloqueios claros e ZIP de 43 artefatos; sem envio externo de dados privados | **Ainda não — falta cliente real** |
-| Pacote PyInstaller + NSIS | **2.3.0 compilado**: NSIS 102.572.403 bytes, portátil 144.425.581 bytes; **645/645 hashes validados**. Windows **cancelou a instalação e a execução portátil**; sem assinatura confiável, dados de teste preservados | **Ainda não — execução/instalação pendentes** |
-| Vídeo narrado | Recurso complementar opcional; ensaio técnico de demonstração | **Fora do escopo** |
-| Provedores externos e worker remoto | Contratos e ensaios locais; sem uso real autorizado, sem comprovação de nuvem gratuita suficiente | **Opcional, não prometer como ativo** |
+| Motor de back-end e testes | **654 testes aprovados, 8 ignorados e 0 falhas** no [Windows independente do GitHub](https://github.com/Mayconxzdev/4Agents/actions/runs/48545664145). Houve 2 avisos não bloqueantes. | **Pendente de validação profissional com casos reais** |
+| Multiempresa, normas e dados | **20/20 trabalhos sintéticos** da bateria anterior concluíram tecnicamente; 15 foram encaminhados para revisão e 5 bloqueados por lacunas. Não demonstram conformidade legal. | **Pendente de documentos autorizados e responsável** |
+| Interface dos quatro agentes | Ensaio GUI com pedido integrado executou **10/10 etapas e exportou pacote técnico com 43 arquivos**; pré-aceite manteve **2 bloqueios** por informações faltantes e profundidade pedagógica. | **Pendente de aceite pela consultora** |
+| Entrega profissional simplificada | Reexportado o mesmo caso pelo método da aplicação: **23 arquivos relevantes**, com DOCX de revisão, matérias de Qualidade, SST, BI e Capacitação, ZIP CRC válido e alertas preservados. O pacote técnico não foi removido do sistema. | **Pendente de conferência editorial e técnica** |
+| Capacitação sem IA | Formulário de autoria guiada integrado à interface; auxilia a fornecer material técnico e questões sem arquivo JSON manual. Os 5 testes novos de exportação/autoria passaram no SERVIDOR; ainda requer avaliação de cursos reais e sua profundidade. | **Pendente de avaliação pedagógica** |
+| Pacote PyInstaller + NSIS | O [build 2.3.1 no GitHub](https://github.com/Mayconxzdev/4Agents/actions/runs/48545664058) **instalou, abriu EXE portátil e instalado, desinstalou e preservou dados**. Manifestos e hashes disponíveis. **NotSigned**. | **Pendente de assinatura confiável e ensaio no destino** |
+| Vídeo narrado | Módulo opcional legado preservado sem fazer parte do fluxo principal. | **Fora do escopo** |
+| Nuvem/MCP/worker remoto | Recursos anteriores preservados como opcionais, sem prometer contas gratuitas ou conexões não comprovadas. | **Não é requisito contratual** |
 
 O registro de aceite deve ser da cliente após um ensaio assistido. Não atribuir nível N4 à avaliação automatizada.
 
@@ -45,7 +47,15 @@ O registro de aceite deve ser da cliente após um ensaio assistido. Não atribui
 - Textos de normas ISO/ABNT protegidas por licença.
 - Documentos internos reais ou dados pessoais da consultora sem consentimento.
 - Hospedagem realmente remota/contas gratuitas para processamento especializado.
-- Assinatura de código confiável antes da distribuição: no Windows SERVIDOR, os dois executáveis sem assinatura foram **bloqueados antes da abertura**. Exige identidade do publicador, certificado CA e testes de instalação/executável assinado, sem desligar controles de segurança.
+- Assinatura de código confiável antes da distribuição: no Windows SERVIDOR, os executáveis anteriores sem assinatura tiveram a execução cancelada. **O candidato 2.3.1 foi aberto e instalado em runner Windows limpo**, mas permanece `NotSigned` e pode ser bloqueado no dispositivo da consultora. Exige titular e certificado de editora confiável, sem desativar controles de segurança.
 - Revisão e assinatura por profissional habilitada quando o conteúdo exigiu isso.
 
 **Regra de priorização:** não aumentar escopo ou complexidade para ativar complementos opcionais antes de concluir jornadas essenciais e testar a instalação básica.
+
+## Encerramento técnico 2.3.1 — o que não se confunde com aceite do cliente
+
+- **Código e CI:** a suíte completa aprovada está em [GitHub Actions 48545664145](https://github.com/Mayconxzdev/4Agents/actions/runs/48545664145) (654 aprovados, 8 ignorados, zero falhas). Não somar às baterias locais sobrepostas.
+- **Instalação:** [GitHub Actions 48545664058](https://github.com/Mayconxzdev/4Agents/actions/runs/48545664058) valida *no runner Windows* instalação, smoke da GUI empacotada, desinstalação e preservação dos dados. O pacote está sem assinatura de código; os resultados não autorizam contornar Smart App Control ou usar outro computador sem homologação.
+- **Entregáveis:** no pedido sintético integrado, a exportação técnica manteve 43 arquivos e a nova exportação profissional gerou 23 com resumo dos impedimentos. Rascunhos continuam sujeitos a revisão.
+- **Capacitação:** a entrada guiada facilita fornecer conteúdos e avaliações autorizadas, mas nenhum mecanismo pode validar automaticamente a adequação técnica, a carga horária ou o gabarito sem a instrutora.
+- **Aceite comercial:** exige que a consultora verifique serviços para empresas reais autorizadas, fontes ISO/NRs, resultados editáveis e direitos/licenças. Não converter validação de código em aprovação técnica/legal.

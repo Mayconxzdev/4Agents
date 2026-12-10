@@ -1,11 +1,11 @@
-# Guia de primeira utilização — Portal SGI 2.2
+# Guia de primeira utilização — Portal SGI 2.3.1 (candidato de testes)
 
 O Portal é um aplicativo Windows para quatro atividades: **qualidade/ISO, segurança e NRs, documentos/indicadores e cursos**. Não exige Python nem Microsoft Office no computador da profissional.
 
 ## 1. Instalar
 
-- **Instalador:** `Portal_SGI_Setup_2.3.0_Windows_x64.exe`. Os arquivos são distribuídos com manifesto SHA-256 e o instalador pode apresentar avisos porque ainda não possui assinatura digital comercial. Não desative proteções do Windows para instalá-lo.
-- **Alternativa portátil:** extrair `Portal_SGI_2.3.0_Portatil_Windows_x64.zip` e abrir `PortalSGI-Portable/PortalSGI.exe` apenas em computador autorizado. **Ela também pode ser bloqueada pelo Windows se não estiver assinada**; não contorne as proteções. Instalação limpa e execução em destino ainda não foram homologadas.
+- **Instalador:** `Portal_SGI_Setup_2.3.1_Windows_x64.exe`. Os arquivos são distribuídos com manifesto SHA-256 e o instalador pode apresentar avisos porque ainda não possui assinatura digital comercial. Não desative proteções do Windows para instalá-lo.
+- **Alternativa portátil:** extrair `Portal_SGI_2.3.1_Portatil_Windows_x64.zip` e abrir `PortalSGI-Portable/PortalSGI.exe` apenas em computador autorizado. **Ela também pode ser bloqueada pelo Windows se não estiver assinada**; não contorne as proteções. O candidato passou em Windows independente do GitHub Actions, mas não no PC definitivo da cliente e permanece sem assinatura de código. Não desative proteções de segurança.
 - Ambas as modalidades usam uma base local no perfil Windows; faça backup pela interface antes de substituir qualquer instalação antiga. Nunca apague a pasta de dados manualmente.
 
 ## 2. Abrir e diagnosticar
@@ -18,10 +18,11 @@ O Portal é um aplicativo Windows para quatro atividades: **qualidade/ISO, segur
 ## 3. Criar empresa e trabalhar
 
 1. Clique em **+ Empresa**, informe nome, CNPJ e CNAE quando conhecidos, descreva operações e cadastre os estabelecimentos/filiais necessários.
-2. Abra **Revisão e acervo** e importe um POP, uma planilha ou um documento de teste que você tenha autorização para usar.
+2. Abra **Acervo** e importe um POP, uma planilha ou um documento de teste que você tenha autorização para usar.
 3. Use **Ctrl+N → Novo trabalho** e descreva em linguagem natural. Exemplo: *“Analise os riscos do processo descrito no POP e crie um plano 5W2H e uma matriz de NRs candidatas, com justificativas.”*
 4. Verifique as fontes, dados e números antes de aprovar. Quando faltarem evidências, mantenha os pontos como pendentes — não transforme hipóteses em obrigações confirmadas.
-5. Exporte documentos editáveis, relatórios, indicadores, planilhas, cursos, slides e demais materiais pertinentes.
+5. Se o pedido for de **curso sem IA**, use o botão **Preparar plano didático guiado (sem IA)**, preencha conteúdo real, práticas, critérios de correção e ao menos uma questão com alternativas A) B) C) D). O programa importa o plano como fonte local e o utiliza nas apostilas, slides e avaliações.
+6. Em **Trabalhos**, use **Conferir entrega** antes de encaminhar ao cliente. **Exportar ZIP** entrega um resumo de revisão e os principais arquivos profissionais; os registros técnicos são preservados separadamente. Nunca envie uma entrega com bloqueios.
 
 ## 4. Internet e IA gratuitas
 
