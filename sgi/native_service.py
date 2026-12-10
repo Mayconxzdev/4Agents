@@ -1180,7 +1180,7 @@ class Service(MemoryService):
                 job.options = {k: v for k, v in job.options.items() if k != 'course_checkpoints'}
             event(db,cid,scope_id,'cancelar' if cancel else 'pausar','trabalho',jid,'Etapas concluídas preservadas')
             db.commit()
-    def export(self,cid,jid,path,*,scope_id=None,technical=False):
+    def export(self,cid,jid,path,*,scope_id=None,technical=True):
         with self.factory() as db:
             j=find_scoped(db,cid,jid,scope_id)
             if not j.results:raise ValueError('Ainda não há resultados.')
@@ -1188,7 +1188,7 @@ class Service(MemoryService):
         dest=Path(path);tmp=dest.with_name(dest.name+'.'+uuid.uuid4().hex+'.tmp')
         try:tmp.write_bytes(raw);os.replace(tmp,dest)
         finally:tmp.unlink(missing_ok=True)
-    def export_job_to_folder(self,cid,jid,target_dir=None,*,scope_id=None,technical=False):
+    def export_job_to_folder(self,cid,jid,target_dir=None,*,scope_id=None,technical=True):
         with self.factory() as db:
             j=find_scoped(db,cid,jid,scope_id)
             if not j.results:raise ValueError('Ainda não há resultados.')

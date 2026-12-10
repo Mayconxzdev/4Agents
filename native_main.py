@@ -1401,11 +1401,11 @@ class Window(QMainWindow):
             folder=info['folder']
             QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
             self.status.setText(f"Pasta de entregáveis pronta ({len(info['editable_files'])} editáveis): {folder}")
-        self.async_run(lambda:self.s.export_job_to_folder(cid,jid,scope_id=scope),done,'Extraindo entregáveis editáveis...')
+        self.async_run(lambda:self.s.export_job_to_folder(cid,jid,scope_id=scope,technical=False),done,'Extraindo entregáveis editáveis...')
     def export_job(self,cid,jid):
         scope=self.scope_id
         path,_=QFileDialog.getSaveFileName(self,'Salvar materiais',str(Path.home()/'Documents'/f'Trabalho-SGI-{jid}.zip'),'Arquivo ZIP (*.zip)')
-        if path:self.async_run(lambda:self.s.export(cid,jid,path,scope_id=scope),lambda _:self.status.setText('Materiais salvos em '+path),'Gerando arquivos...')
+        if path:self.async_run(lambda:self.s.export(cid,jid,path,scope_id=scope,technical=False),lambda _:self.status.setText('Materiais salvos em '+path),'Gerando arquivos...')
     def show_artifact_evidence(self,cid,jid,scope):
         from native_memory_ui import evidence_dialog
         job=next((item for item in self.s.jobs(cid,scope_id=scope) if item['id']==jid),None)
