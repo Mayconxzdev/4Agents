@@ -14,6 +14,7 @@ from pptx.dml.color import RGBColor as PptxRGB
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.util import Inches, Pt as PPTPt
 from pypdf import PdfReader
+from PIL import Image as PILImage
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.platypus import Image as RLImage, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
@@ -25,6 +26,18 @@ MAX_UPLOAD = 15 * 1024 * 1024
 MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 MIME_PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 MIME_PDF = "application/pdf"
+
+
+def _pdf_visual(png_bytes: bytes, *, max_width: float = 470, max_height: float = 275) -> RLImage:
+    """Fit a PNG into a PDF frame without stretching or cropping its content."""
+    with PILImage.open(BytesIO(png_bytes)) as visual:
+        visual_width, visual_height = visual.size
+    scale = min(max_width / visual_width, max_height / visual_height)
+    return RLImage(
+        BytesIO(png_bytes),
+        width=visual_width * scale,
+        height=visual_height * scale,
+    )
 
 
 def _clean_md_cell(value) -> str:
@@ -495,10 +508,12 @@ def _build_minute_schedule(modules: list[dict], total_hours: float | None) -> li
             cursor += minutes
         return rows
 
-    total_min = max(60, round((total_hours or 2.0) * 60))
+    total_min = max(1, round((total_hours or 2.0) * 60))
     open_min = 10 if total_min >= 90 else 5
     eval_min = 15 if total_min >= 90 else 10
-    avail_min = max(30, total_min - open_min - eval_min)
+    open_min = min(open_min, total_min // 6)
+    eval_min = min(eval_min, total_min // 3)
+    avail_min = total_min - open_min - eval_min
     n_mod = max(1, len(modules))
     q_min, rem = divmod(avail_min, n_mod)
 
@@ -517,8 +532,10 @@ def _build_minute_schedule(modules: list[dict], total_hours: float | None) -> li
     for idx, mod in enumerate(modules or [{"title": "Conteúdo técnico a definir"}], 1):
         parsed = _parse_module_sections(mod.get("content") or "")
         dur = q_min + (1 if idx - 1 < rem else 0)
-        theory_dur = max(10, round(dur * 0.65))
-        prac_dur = max(5, dur - theory_dur)
+        if not dur:
+            continue
+        theory_dur = min(dur - 1, round(dur * 0.65)) if dur >= 2 else dur
+        prac_dur = dur - theory_dur
         rows.append([
             _fmt_clock(cursor),
             _fmt_clock(cursor + theory_dur),
@@ -528,6 +545,8 @@ def _build_minute_schedule(modules: list[dict], total_hours: float | None) -> li
             "Apostila, slides, referências técnicas",
         ])
         cursor += theory_dur
+        if not prac_dur:
+            continue
         prac_label = "Estudo de caso e atividade prática" if (parsed["case_study"] or parsed["practical_exercise"]) else "Discussão orientada e aplicação prática"
         rows.append([
             _fmt_clock(cursor),
@@ -597,7 +616,7 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
     company_name = getattr(company, "name", "Organização")
 
     from .course_pedagogy import build_learning_graph, resolve_course_branding
-    from .course_visuals import render_learning_graph_png, render_workload_chart_png
+    from .course_visuals import render_learning_graph_pages, render_workload_chart_png
 
     extra = getattr(course, "_extra", None) or {}
     course_dict = {
@@ -762,13 +781,19 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
             theme.add_styled_table(doc, ["Módulo", "Título da Unidade", "Tempo Estimado"], toc_rows, col_widths_cm=[2.6, 11.4, 3.0])
         else:
             doc.add_paragraph("Nenhum módulo cadastrado até o momento.")
-        lg_png = render_learning_graph_png(learning_graph, title, company_name, brand_palette)
+        lg_pages = render_learning_graph_pages(learning_graph, title, company_name, brand_palette)
         wl_png = render_workload_chart_png(course_dict, company_name, brand_palette)
         doc.add_heading("Arquitetura Pedagógica e Distribuição de Carga", 2)
-        doc.add_picture(BytesIO(lg_png), width=Cm(16.0))
-        doc.add_paragraph("Grafo de Aprendizagem: sequência de pré-requisitos, módulos, práticas e verificação de objetivos.")
+        for page_index, lg_png in enumerate(lg_pages, 1):
+            if page_index > 1:
+                doc.add_page_break()
+            doc.add_picture(BytesIO(lg_png), width=Cm(16.0))
+            doc.add_paragraph(
+                f"Grafo de Aprendizagem — página {page_index} de {len(lg_pages)}. "
+                "Sequência de pré-requisitos, módulos, práticas e verificação de objetivos."
+            )
         doc.add_picture(BytesIO(wl_png), width=Cm(15.8))
-        doc.add_paragraph("Distribuição da carga horária por unidade entre teoria, aplicação prática e avaliação.")
+        doc.add_paragraph("Barras proporcionais ao tempo planejado em cada unidade.")
         doc.add_page_break()
 
         for index, m in enumerate(modules, 1):
@@ -851,12 +876,17 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
                 col_widths=[80, 405],
             ))
             blocks.append(Spacer(1, 12))
-        lg_png = render_learning_graph_png(learning_graph, title, company_name, brand_palette)
+        lg_pages = render_learning_graph_pages(learning_graph, title, company_name, brand_palette)
         wl_png = render_workload_chart_png(course_dict, company_name, brand_palette)
         blocks.append(Paragraph("Arquitetura Pedagógica e Carga Horária", st["H2"]))
-        blocks.append(RLImage(BytesIO(lg_png), width=470, height=275))
-        blocks.append(Spacer(1, 8))
-        blocks.append(RLImage(BytesIO(wl_png), width=470, height=264))
+        for page_index, lg_png in enumerate(lg_pages, 1):
+            blocks.append(KeepTogether([
+                Paragraph(f"Grafo de Aprendizagem — página {page_index} de {len(lg_pages)}", st["Body"]),
+                _pdf_visual(lg_png),
+                Spacer(1, 8),
+            ]))
+        blocks.append(_pdf_visual(wl_png))
+        blocks.append(Paragraph("Barras proporcionais ao tempo planejado em cada unidade.", st["Body"]))
         blocks.append(Spacer(1, 12))
 
         for i, m in enumerate(modules, 1):
@@ -1067,7 +1097,18 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
             ph.font.bold = True
             ph.font.color.rgb = theme.PPT_WHITE
 
-            s.shapes.add_picture(BytesIO(png_bytes), Inches(0.95), Inches(1.32), width=Inches(11.4))
+            with PILImage.open(BytesIO(png_bytes)) as visual:
+                visual_width, visual_height = visual.size
+            max_visual_width = min(11.8, prs.slide_width / 914400 - 1.2)
+            max_visual_height = min(5.55, prs.slide_height / 914400 - 1.95)
+            scale = min(max_visual_width / visual_width, max_visual_height / visual_height)
+            fitted_width = visual_width * scale
+            fitted_height = visual_height * scale
+            visual_x = (prs.slide_width / 914400 - fitted_width) / 2
+            s.shapes.add_picture(
+                BytesIO(png_bytes), Inches(visual_x), Inches(1.32),
+                width=Inches(fitted_width), height=Inches(fitted_height),
+            )
 
             ftr = s.shapes.add_textbox(Inches(0.75), Inches(7.02), Inches(11.8), Inches(0.32))
             pf = ftr.text_frame.paragraphs[0]
@@ -1090,21 +1131,22 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
             )
 
         if extra:
-            lg_png = render_learning_graph_png(learning_graph, title, company_name, brand_palette)
+            lg_pages = render_learning_graph_pages(learning_graph, title, company_name, brand_palette)
             wl_png = render_workload_chart_png(course_dict, company_name, brand_palette)
-            add_visual_slide(
-                "Arquitetura Pedagógica",
-                "Grafo de Aprendizagem (LearningGraph)",
-                lg_png,
-                f"{company_name} • Rastreabilidade de pré-requisitos, módulos, práticas e objetivos",
-                "Explique aos participantes como cada módulo se conecta aos pré-requisitos e às verificações práticas.",
-            )
+            for page_index, lg_png in enumerate(lg_pages, 1):
+                add_visual_slide(
+                    "Arquitetura Pedagógica",
+                    f"Grafo de Aprendizagem (p. {page_index}/{len(lg_pages)})",
+                    lg_png,
+                    f"{company_name} • Módulos {page_index} de {len(lg_pages)} • Pré-requisitos, práticas e objetivos",
+                    "Explique aos participantes como os módulos desta página se conectam aos pré-requisitos e às verificações práticas.",
+                )
             add_visual_slide(
                 "Planejamento de Tempo",
                 "Distribuição de Carga Horária por Unidade",
                 wl_png,
-                f"{company_name} • Equilíbrio entre teoria, prática/estudo de caso e verificação",
-                f"Reforce a distribuição total de {duration} entre exposição técnica, atividades práticas e avaliação.",
+                f"{company_name} • Tempo planejado por unidade",
+                f"Confira o tempo registrado por unidade e sua soma frente à carga horária declarada de {duration}.",
             )
 
         for i, m in enumerate(modules, 1):
@@ -1237,7 +1279,11 @@ def course_package(course, company, format="docx") -> tuple[bytes, str]:
             )
             doc.add_paragraph()
             if parsed["exercise_rubric"]:
-                theme.add_callout_box(doc, "Critérios Esperados de Entrega", str(parsed["exercise_rubric"]), kind="warning")
+                theme.add_callout_box(
+                    doc, "Conferência da atividade",
+                    "Registre a sua decisão e a evidência que a sustenta. O instrutor apresentará os critérios de correção na devolutiva.",
+                    kind="info",
+                )
 
         theme.add_technical_appendix(doc, references=refs_lineage)
         buff = BytesIO()

@@ -1,0 +1,15 @@
+{
+  "checked_at": "2026-12-11T20:35:47.473075+00:00",
+  "executable": "PortalSGI.exe",
+  "executable_sha256": "74439C9B21157BD7794DA8F375A36F730D3971DD5EE9AA520326DCEA0070DC73",
+  "module": "native_main",
+  "module_bytes": 182914,
+  "static_only": true,
+  "required_literals": {
+    "JOB_STAGE_LABELS": true,
+    "concluido": true,
+    "Concluído": true
+  },
+  "valid": true,
+  "notes": "CArchive extraído e bytecode inspecionado sem executar o aplicativo; não comprova instalação ou abertura da interface."
+}

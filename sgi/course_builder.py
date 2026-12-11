@@ -54,7 +54,7 @@ class CourseMaterialError(ValueError):
 
 class MaterialQuestion(Strict):
     question: str = Field(min_length=10, max_length=600)
-    answer: str = Field(min_length=5, max_length=1200)
+    answer: str = Field(min_length=1, max_length=1200)
     rationale: str = Field(min_length=25, max_length=1200)
 
 
@@ -86,7 +86,8 @@ class CourseMaterial(Strict):
 
 
 def guided_course_material(*, title: str, audience: str, objectives: str,
-                           minutes: int, modules: list[dict[str, Any]]) -> dict[str, Any]:
+                           minutes: int, modules: list[dict[str, Any]],
+                           prerequisites: str = '') -> dict[str, Any]:
     """Converte o conteúdo real informado pelo instrutor para o contrato existente.
 
     Nunca completa teoria, provas ou gabaritos com conteúdo inventado.
@@ -102,18 +103,12 @@ def guided_course_material(*, title: str, audience: str, objectives: str,
         raise CourseMaterialError('Os títulos dos módulos devem ser diferentes.')
     if sum(len(m.get('questions') or []) for m in modules) < 3:
         raise CourseMaterialError('Inclua pelo menos três questões respondidas e justificadas no programa.')
-    from .course_pedagogy import _detect_question_type
-    if not any(_detect_question_type(str(q.get('question') or '')) == 'Objetiva'
-               for module in modules for q in (module.get('questions') or ())):
-        raise CourseMaterialError(
-            'Inclua ao menos uma questão objetiva com alternativas A) B) C) D) '
-            'e resposta comentada para a avaliação do curso.')
     payload = {
         'kind': COURSE_MATERIAL_KIND,
         'title': title.strip(),
         'audience': audience.strip(),
         'objectives': objectives.strip(),
-        'prerequisites': 'A confirmar com a profissional e o instrutor.',
+        'prerequisites': prerequisites.strip() or 'A confirmar com a profissional e o instrutor.',
         'promotional_text': (
             f'Proposta de capacitação sobre {title.strip()} para {audience.strip()}. '
             'Conteúdo e inscrição sujeitos à revisão e aprovação da profissional responsável.'
@@ -247,6 +242,9 @@ def hours_requested(prompt: str) -> float | None:
         return float(words[match[1]])
     if re.search(r'\bmeia\s+hora\b', normalized):
         return 0.5
+    match = re.search(r'\b(\d{1,4})\s*(?:minutos?|min)\b', normalized)
+    if match:
+        return int(match[1]) / 60
     return None
 
 

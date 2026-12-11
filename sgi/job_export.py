@@ -58,6 +58,13 @@ LABELS = {
     'question_count': 'Total de questões', 'objective_questions': 'Questões objetivas',
     'depth_status': 'Profundidade pedagógica', 'issues': 'Pontos a revisar',
     'quality_issues': 'Problemas de qualidade dos dados',
+    'executive_summary': 'Síntese executiva',
+    'agents_covered': 'Especialidades envolvidas',
+    'deliverables': 'Entregáveis',
+    'key_findings': 'Principais observações',
+    'critical_pendencies': 'Pendências prioritárias',
+    'next_steps': 'Próximos passos',
+    'upstream_steps': 'Etapas de origem',
 }
 
 TECHNICAL_KEYS = {'sha256', 'sha256_html', 'source_hash', 'source_ids', 'candidate_source_ids'}

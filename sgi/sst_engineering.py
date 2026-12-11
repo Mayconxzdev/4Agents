@@ -18,45 +18,34 @@ from .document_extractor import extract_corpus
 from .nr_rule_packs import evaluate_establishment_nrs, load_rule_packs
 
 _HAZARD_GROUP_MAP = {
-    'NR-09': ('Físico / Químico / Biológico', 3, 4),
-    'NR-10': ('Acidente / Elétrico', 3, 5),
-    'NR-11': ('Acidente / Movimentação de Cargas', 3, 4),
-    'NR-12': ('Acidente / Mecânico (Máquinas)', 3, 5),
-    'NR-13': ('Acidente / Pressurizados', 2, 5),
-    'NR-14': ('Físico / Térmico', 3, 4),
-    'NR-15': ('Físico / Químico / Biológico (Insalubridade)', 3, 4),
-    'NR-16': ('Acidente / Periculosidade', 3, 5),
-    'NR-17': ('Ergonômico', 3, 3),
-    'NR-18': ('Acidente / Construção Civil', 3, 5),
-    'NR-19': ('Acidente / Explosivos', 2, 5),
-    'NR-20': ('Acidente / Químico (Inflamáveis)', 3, 5),
-    'NR-21': ('Físico / Intempéries (Céu Aberto)', 3, 3),
-    'NR-22': ('Acidente / Físico (Mineração)', 3, 5),
-    'NR-23': ('Acidente / Incêndio e Emergência', 2, 5),
-    'NR-25': ('Químico / Ambiental (Resíduos)', 2, 3),
-    'NR-26': ('Químico / Sinalização GHS', 3, 3),
-    'NR-29': ('Acidente / Portuário', 3, 5),
-    'NR-30': ('Acidente / Aquaviário', 2, 4),
-    'NR-31': ('Químico / Acidente (Rural)', 3, 4),
-    'NR-32': ('Biológico / Químico (Saúde)', 3, 4),
-    'NR-33': ('Acidente / Atmosfera Perigosa (Espaço Confinado)', 2, 5),
-    'NR-34': ('Acidente / Naval', 3, 5),
-    'NR-35': ('Acidente / Queda em Altura', 3, 5),
-    'NR-36': ('Ergonômico / Físico (Frigorífico)', 3, 4),
-    'NR-37': ('Acidente / Offshore', 2, 5),
-    'NR-38': ('Acidente / Biológico (Limpeza Urbana)', 3, 4),
+    'NR-09': 'Físico / Químico / Biológico',
+    'NR-10': 'Acidente / Elétrico',
+    'NR-11': 'Acidente / Movimentação de Cargas',
+    'NR-12': 'Acidente / Mecânico (Máquinas)',
+    'NR-13': 'Acidente / Pressurizados',
+    'NR-14': 'Físico / Térmico',
+    'NR-15': 'Físico / Químico / Biológico (Insalubridade)',
+    'NR-16': 'Acidente / Periculosidade',
+    'NR-17': 'Ergonômico',
+    'NR-18': 'Acidente / Construção Civil',
+    'NR-19': 'Acidente / Explosivos',
+    'NR-20': 'Acidente / Químico (Inflamáveis)',
+    'NR-21': 'Físico / Intempéries (Céu Aberto)',
+    'NR-22': 'Acidente / Físico (Mineração)',
+    'NR-23': 'Acidente / Incêndio e Emergência',
+    'NR-25': 'Químico / Ambiental (Resíduos)',
+    'NR-26': 'Químico / Sinalização GHS',
+    'NR-29': 'Acidente / Portuário',
+    'NR-30': 'Acidente / Aquaviário',
+    'NR-31': 'Químico / Acidente (Rural)',
+    'NR-32': 'Biológico / Químico (Saúde)',
+    'NR-33': 'Acidente / Atmosfera Perigosa (Espaço Confinado)',
+    'NR-34': 'Acidente / Naval',
+    'NR-35': 'Acidente / Queda em Altura',
+    'NR-36': 'Ergonômico / Físico (Frigorífico)',
+    'NR-37': 'Acidente / Offshore',
+    'NR-38': 'Acidente / Biológico (Limpeza Urbana)',
 }
-
-
-def _risk_level(prob: int, sev: int) -> str:
-    score = prob * sev
-    if score >= 15:
-        return 'Crítico'
-    if score >= 10:
-        return 'Alto'
-    if score >= 6:
-        return 'Moderado'
-    return 'Baixo'
 
 
 def _controls_for_nr(nr_code: str, matched_signals: dict[str, list[str]]) -> dict[str, str]:
@@ -64,9 +53,9 @@ def _controls_for_nr(nr_code: str, matched_signals: dict[str, list[str]]) -> dic
     exp = ', '.join((matched_signals.get('exposures') or [])[:3]) or 'exposições identificadas'
     return {
         'eliminacao_substituicao': f'Avaliar eliminação da exposição ({exp}) ou substituição de insumos/processos perigosos quando tecnicamente viável.',
-        'engenharia': f'Implementar proteções coletivas, enclausuramento, ventilação/exaustão, aterramento ou intertravamento em {equip}.',
-        'administrativo': f'Aplicar procedimentos operacionais, permissões de trabalho (APR/PT), sinalização, bloqueio (LOTO) e capacitação conforme {nr_code}.',
-        'epi': f'Fornecer EPIs com CA vigente compatíveis com {nr_code} e manter registro assinado de entrega e conservação (NR-06).',
+        'engenharia': f'Avaliar controles coletivos adequados às condições verificadas em {equip}.',
+        'administrativo': f'Verificar a necessidade de procedimentos, permissões, sinalização, bloqueio e capacitação conforme {nr_code}.',
+        'epi': f'Avaliar EPI com CA vigente se a exposição confirmada exigir esse controle (NR-06 / {nr_code}).',
     }
 
 
@@ -100,7 +89,7 @@ def build_gro_pgr(
         code = row['code']
         if not row.get('candidate') or code not in _HAZARD_GROUP_MAP:
             continue
-        # Only include in risk inventory if there is a real signal, confirmed activity, CNAE trigger, or contradiction
+        # Retain leads for field investigation; none supply measured exposure or a validated risk score.
         sigs = row.get('signals_matched') or {}
         has_context = bool(
             row.get('declared') == 'sim'
@@ -110,10 +99,7 @@ def build_gro_pgr(
         )
         if not has_context:
             continue
-        hgroup, prob, sev = _HAZARD_GROUP_MAP[code]
-        if row.get('epistemic_state') == 'contradição detectada':
-            prob = min(5, prob + 1)
-        level = _risk_level(prob, sev)
+        hgroup = _HAZARD_GROUP_MAP[code]
         sources_list = list(row.get('candidate_source_ids') or [])
         hazards_text = ', '.join(
             list(dict.fromkeys(
@@ -132,23 +118,23 @@ def build_gro_pgr(
             'hazard_group': hgroup,
             'hazard_and_source': hazards_text,
             'establishment': enq.get('establishment', getattr(company, 'name', '')),
-            'probability': prob,
-            'severity': sev,
-            'risk_score': prob * sev,
-            'risk_level': level,
+            'probability': None,
+            'severity': None,
+            'risk_score': None,
+            'risk_level': 'Não classificado',
             'controls_hierarchy': _controls_for_nr(code, sigs),
             'missing_documents': [m['document'] for m in (row.get('missing_documents') or [])],
             'source_ids': sources_list,
-            'calibration_status': 'preliminar — validar em campo por profissional habilitado (NR-01)',
+            'calibration_status': 'Confirmar exposição, frequência, controles existentes e dano possível em campo antes de classificar.',
         })
 
-    inventory.sort(key=lambda x: (-x['risk_score'], x['nr_code']))
     summary = {
         'total_risks': len(inventory),
-        'critico': sum(1 for r in inventory if r['risk_level'] == 'Crítico'),
-        'alto': sum(1 for r in inventory if r['risk_level'] == 'Alto'),
-        'moderado': sum(1 for r in inventory if r['risk_level'] == 'Moderado'),
-        'baixo': sum(1 for r in inventory if r['risk_level'] == 'Baixo'),
+        'pendente': len(inventory),
+        'critico': 0,
+        'alto': 0,
+        'moderado': 0,
+        'baixo': 0,
     }
     data = {
         'company': getattr(company, 'name', ''),
@@ -162,6 +148,7 @@ def build_gro_pgr(
         'uncertainties': [
             'Inventário preliminar de apoio ao GRO/PGR (NR-01); probabilidades, severidades e medidas de controle exigem levantamento de campo e assinatura de profissional legalmente habilitado.',
             'Ausência de evidência documental não comprova descumprimento legal; confirmar condições reais por estabelecimento.',
+            'A lista reúne hipóteses e condições para verificação; confirmar uma operação não confirma exposição nem nível de risco.',
         ],
     }
     return {

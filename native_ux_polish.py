@@ -44,7 +44,7 @@ _DESIGN_TOKENS_COLORS = {
     'info': '#0F4C5C',
 }
 _DESIGN_TOKENS_TYPOGRAPHY = {
-    'font_family': 'Segoe UI, system-ui, -apple-system, sans-serif',
+    'font_family': 'Segoe UI',
     'size_base': 14,
     'size_small': 12,
     'size_large': 18,

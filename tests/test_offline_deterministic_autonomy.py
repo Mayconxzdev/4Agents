@@ -254,11 +254,39 @@ def test_full_offline_no_llm_multi_domain_and_guided_gaps(tmp_path, monkeypatch)
         })
         assert 'nc_5w2h' in res['requeued']
         assert 'procedimento' in res['requeued']
+        assert 'diagnostico' not in res['requeued']
         updated_job = _wait_job(svc, cid, jid)
         updated_by_tool = {r['tool']: r for r in updated_job['results']}
+        assert updated_by_tool['diagnostico']['artifact_id'] == by_tool['diagnostico']['artifact_id']
         assert 'POP-LAB-004' in updated_by_tool['procedimento']['data']['title']
         assert all(f['action_5w2h']['who'] == 'Dra. Ana Paula (Qualidade)' for f in updated_by_tool['nc_5w2h']['data']['findings'])
         assert all(f['action_5w2h']['when'] == '2026-12-20' for f in updated_by_tool['nc_5w2h']['data']['findings'])
+    finally:
+        svc.close()
+
+
+def test_guided_actions_refresh_consuming_synthesis_but_keep_diagnostic(tmp_path):
+    svc = Service(tmp_path / 'guided-dependencies')
+    try:
+        cid = svc.add_company('Oficina Sintética', description='Inspeção de peças e controle documental')
+        source = tmp_path / 'inspecao.md'
+        source.write_text(
+            '# Procedimento de inspeção\nO responsável confere o desenho e registra o lote de peças.\n',
+            encoding='utf-8',
+        )
+        did = svc.import_file(cid, source, execution_profile=ExecutionProfile.SYMBOLIC)
+        jid = svc.start_cooperative_work(
+            cid, 'Planeje auditoria e 5W2H para a inspeção de peças.', [did],
+            execution_profile=ExecutionProfile.SYMBOLIC,
+        )['job_id']
+        before = {r['tool']: r for r in _wait_job(svc, cid, jid)['results']}
+        affected = svc.apply_guided_answers(cid, jid, {
+            'action_owner': 'Equipe de Qualidade', 'action_due_date': '2027-01-10',
+        })['requeued']
+        assert set(affected) == {'nc_5w2h', 'sintese_executiva'}
+        after = {r['tool']: r for r in _wait_job(svc, cid, jid)['results']}
+        assert after['sintese_executiva']['artifact_id'] != before['sintese_executiva']['artifact_id']
+        assert after['diagnostico']['artifact_id'] == before['diagnostico']['artifact_id']
     finally:
         svc.close()
 

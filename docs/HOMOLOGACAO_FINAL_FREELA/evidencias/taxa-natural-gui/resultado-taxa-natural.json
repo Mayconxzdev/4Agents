@@ -1,0 +1,106 @@
+{
+  "kind": "gui_natural_rate",
+  "synthetic": true,
+  "clicked": true,
+  "company_id": 1,
+  "document_id": 1,
+  "job_id": 1,
+  "status": "aguardando revisão",
+  "tools": [
+    "perfil_dados",
+    "indicadores"
+  ],
+  "errors": [],
+  "window": {
+    "logical_width": 1365,
+    "logical_height": 900,
+    "device_pixel_ratio": 1.0,
+    "platform": "windows"
+  },
+  "mapping": {
+    "document_id": 1,
+    "name": "Reprovadas sobre Inspecionadas",
+    "sheet": "",
+    "period_col": "Periodo",
+    "value_col": "Reprovadas",
+    "operation": "percentual",
+    "denominator_col": "Inspecionadas",
+    "unit": "%",
+    "auto_detect_header": true
+  },
+  "measurements": [
+    {
+      "period": "2026-01",
+      "value": 16.666666666666668,
+      "rows": 2,
+      "numerator": "5",
+      "denominator": "30",
+      "mom_abs": null,
+      "mom_pct": null,
+      "coordinates": {
+        "row_ranges": [
+          [
+            2,
+            3
+          ]
+        ],
+        "columns": [
+          "A",
+          "B",
+          "C"
+        ],
+        "sheet": "-",
+        "header_row": 1,
+        "sample_cells": [
+          "A2",
+          "B2",
+          "C2",
+          "A3",
+          "B3",
+          "C3"
+        ]
+      },
+      "document_id": 1,
+      "sheet": ""
+    },
+    {
+      "period": "2026-02",
+      "value": 30.0,
+      "rows": 1,
+      "numerator": "3",
+      "denominator": "10",
+      "mom_abs": 13.3333,
+      "mom_pct": 80.0,
+      "coordinates": {
+        "row_ranges": [
+          [
+            4,
+            4
+          ]
+        ],
+        "columns": [
+          "A",
+          "B",
+          "C"
+        ],
+        "sheet": "-",
+        "header_row": 1,
+        "sample_cells": [
+          "A4",
+          "B4",
+          "C4"
+        ]
+      },
+      "document_id": 1,
+      "sheet": ""
+    }
+  ],
+  "professional_files": 6,
+  "professional_package_valid": true,
+  "pre_acceptance_state": "professional_review_required",
+  "commercially_approved": false,
+  "rendered_status": "Aguardando revisão · 2 de 2 etapas · concluido · 100%",
+  "rendered_results_visible": true,
+  "screenshot_saved": true,
+  "screenshot": "indicador-taxa-natural.png"
+}

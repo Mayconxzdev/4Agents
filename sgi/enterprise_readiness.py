@@ -12,14 +12,14 @@ import re
 
 from .operation_intake import identify_declared_operations
 
-VERIFIED_ON = date(2026, 12, 7)
+VERIFIED_ON = date(2026, 12, 10)
 
 # Data e edição a partir de páginas oficiais consultadas em VERIFIED_ON.
 # Datas apenas anuais NÃO significam publicação em 01 de janeiro.
 _STANDARDS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "ISO 9001": (
         ("ISO 9001:2015", "2015", "https://www.iso.org/standard/62085.html"),
-        ("ISO 9001:2026", "2026-09-16", "https://www.iso.org/quality-management/iso-9001-2026"),
+        ("ISO 9001:2026", "2026-09-16", "https://www.iso.org/standard/9001"),
     ),
     "ISO 14001": (
         ("ISO 14001:2015", "2015", "https://www.iso.org/standard/60857.html"),
@@ -28,9 +28,17 @@ _STANDARDS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "ISO 45001": (
         ("ISO 45001:2018", "2018", "https://www.iso.org/standard/45001"),
     ),
+    "ISO 19011": (
+        ("ISO 19011:2018", "2018", "https://www.iso.org/standard/70017.html"),
+        ("ISO 19011:2026", "2026-05-27", "https://www.iso.org/standard/19011"),
+    ),
     "ISO/IEC 80079-34": (
         ("ISO/IEC 80079-34:2018", "2018", "https://www.iso.org/standard/70293.html"),
     ),
+}
+_ACCREDITED_TRANSITIONS = {
+    "ISO 9001": ("2026-09-16", "2029-09-30", "https://global-aci.org/en/news/global-aci-publishes-transition-requirements-for-iso-90012026/"),
+    "ISO 14001": ("2026-09-14", "2029-04-30", "https://global-aci.org/en/news/global-aci-publishes-transition-requirements-for-iso-140012026/"),
 }
 _NR1 = "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/nr-1"
 
@@ -90,13 +98,24 @@ def official_standard_snapshot(
         return metadata
     edition, published_on, url = valid[-1]
     metadata.update(edition=edition,published_on=published_on,official_url=url)
-    if key == "ISO 45001":
+    if key == "ISO 45001" and ref_date >= date(2024, 2, 23):
         metadata["amendment"] = "Amd 1:2024 (ação climática)"
-        metadata["note"] = "Projeto ISO/DIS 45001 não é edição publicada; revisão prevista em 2027."
+        if ref_date >= VERIFIED_ON:
+            metadata["note"] = "Projeto ISO/DIS 45001 não é edição publicada; revisão prevista em 2027."
+    if key == "ISO 19011":
+        metadata["role"] = "audit_guidance"
+        metadata["note"] = "Diretrizes de auditoria de sistemas de gestão, não requisito de certificação."
     if key == "ISO/IEC 80079-34":
         metadata["note"] = "Aplicação de SGQ à fabricação de produtos Ex; não presumir aplicabilidade."
-    if key == "ISO 9001" and ref_date >= date(2026, 9, 16):
-        metadata["note"] = "ISO 9001:2015 substituída; certificações existentes seguem transição a confirmar."
+        if ref_date >= VERIFIED_ON:
+            metadata["note"] += " ISO/IEC DIS 80079-34 em desenvolvimento; não é edição publicada."
+    transition = _ACCREDITED_TRANSITIONS.get(key)
+    if transition and metadata["as_of"] >= transition[0] and edition.endswith(":2026"):
+        _, ends_on, source = transition
+        metadata["transition"] = {
+            "ends_on": ends_on, "source": source,
+            "scope": "Certificações da edição 2015 no escopo do acordo Global ACI; confirmar com a certificadora.",
+        }
     return metadata
 
 def explain_standard_selection(
@@ -113,6 +132,18 @@ def explain_standard_selection(
     if latest["status"] == "requires_live_verification":
         state = "requires_live_verification"
         guidance = "Reconfira a edição no organismo oficial antes de orientar a cliente."
+    elif latest["status"] == "requires_archival_verification":
+        state = "requires_archival_verification"
+        guidance = "O catálogo não cobre essa data. Consulte o arquivo histórico oficial antes de afirmar vigência ou substituição."
+    elif any(v[0].upper() == selected and len(v[1]) > 4 and v[1] > latest["as_of"] for v in _STANDARDS[key]):
+        state = "not_yet_published"
+        guidance = "Esta edição ainda não havia sido publicada na data de referência."
+    elif key == "ISO 19011" and selected == latest["edition"].upper():
+        state = "edition_matches_snapshot"
+        guidance = "A edição confere; use como diretriz de auditoria, não como requisito de certificação."
+    elif key == "ISO 19011" and selected == "ISO 19011:2018":
+        state = "superseded_guidance"
+        guidance = "Diretriz anterior, substituída no catálogo ISO; não há transição de certificação pela ISO 19011."
     elif selected == latest["edition"].upper():
         state = "edition_matches_snapshot"
         guidance = "A edição confere com o snapshot; conformidade exige critérios licenciados e auditoria."
@@ -132,6 +163,7 @@ def explain_standard_selection(
         "state": state,
         "guidance": guidance,
         "official_url": latest["official_url"],
+        **({"transition": latest["transition"]} if state == "transition_requires_verification" and "transition" in latest else {}),
         "snapshot_verified_on": VERIFIED_ON.isoformat(),
     }
 
@@ -241,7 +273,7 @@ def build_enterprise_readiness(
     }
     standards={key:official_standard_snapshot(code,as_of=ref_date) for key,code in {
         "iso9001":"ISO 9001","iso14001":"ISO 14001",
-        "iso45001":"ISO 45001","isoiec80079_34":"ISO/IEC 80079-34",
+        "iso45001":"ISO 45001","iso19011":"ISO 19011","isoiec80079_34":"ISO/IEC 80079-34",
         "nr01":"NR-01",
     }.items()}
     # Critérios da própria empresa: usar apenas referência/edição/código.

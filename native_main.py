@@ -26,6 +26,7 @@ OBJECTIVES={
 'dados':('03','Documentos e indicadores','Organize evidências, formulários e dados de planilhas.','Organize os documentos, indicadores e registros relevantes para a empresa.'),
 'treinamento':('04','Cursos e treinamentos','Apostila, slides, avaliação, gabarito e divulgação.','Prepare um treinamento de 1 hora, com exemplos, exercícios, apostila e apresentação.')}
 NORMATIVE_HINTS=('nr ','nr-','nr1','nr4','nr12','nr33','nr35','iso ','iso9001','iso 9001','iso 14001','iso 45001','norma','normativ','mte','auditoria','inmetro','abnt','pgr','pcmso','cipa','regulament')
+JOB_STAGE_LABELS={'concluido':'Concluído'}
 
 
 def should_default_research(objective: str, website: str = '', prompt: str = '') -> bool:
@@ -105,7 +106,9 @@ class FileDropListWidget(QListWidget):
 def label(text,kind=None,wrap=False):
     w=QLabel(text);w.setTextFormat(Qt.PlainText)
     if kind:w.setObjectName(kind)
-    w.setWordWrap(wrap);return w
+    w.setWordWrap(wrap)
+    if wrap:w.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
+    return w
 def button(text,callback=None,primary=False):
     b=QPushButton(text)
     if primary:b.setObjectName('primary')
@@ -177,7 +180,7 @@ class Window(QMainWindow):
         scopes.addWidget(button('Unidades',self.manage_scopes))
         scopes.addWidget(button('Memória',self.open_memory))
         bl.addLayout(scopes)
-        self.scroll=QScrollArea();self.scroll.setWidgetResizable(True);self.page=QWidget();self.page.setObjectName('canvas');self.content=QVBoxLayout(self.page);self.content.setContentsMargins(1,2,8,12);self.content.setSpacing(14);self.content.setAlignment(Qt.AlignTop);self.content.setSizeConstraint(QVBoxLayout.SetMinimumSize);self.scroll.setWidget(self.page);bl.addWidget(self.scroll,1)
+        self.scroll=QScrollArea();self.scroll.setWidgetResizable(True);self.page=QWidget();self.page.setObjectName('canvas');self.content=QVBoxLayout(self.page);self.content.setContentsMargins(1,2,8,12);self.content.setSpacing(14);self.content.setAlignment(Qt.AlignTop);self.content.setSizeConstraint(QVBoxLayout.SetNoConstraint);self.scroll.setWidget(self.page);bl.addWidget(self.scroll,1)
         self.status=label('Pronto para trabalhar offline. Seus dados ficam neste computador.','sub');bl.addWidget(self.status);outer.addWidget(body,1)
         QShortcut(QKeySequence('Ctrl+K'),self,activated=self.open_global_search)
         QShortcut(QKeySequence('Ctrl+N'),self,activated=lambda:self.work())
@@ -566,23 +569,24 @@ class Window(QMainWindow):
             )
             self.content.addWidget(empty)
             return
-        hero,hl=card();hero.setObjectName('hero');hero_row=QHBoxLayout();textcol=QVBoxLayout()
+        hero,hl=card();hero.setObjectName('hero');hero_row=QVBoxLayout();textcol=QVBoxLayout()
         textcol.addWidget(label(current['name'],'cardtitle',True))
-        subtitle_bits=[x for x in (current.get('sector',''),current.get('cnae_principal',''),current.get('website','')) if x]
+        subtitle_bits=[x for x in (current.get('sector',''),current.get('cnae_principal','')) if x]
         textcol.addWidget(label(' · '.join(subtitle_bits) if subtitle_bits else 'Pronto para importar documentos e iniciar trabalhos.', 'sub',True))
-        hero_row.addLayout(textcol,1)
+        hero_row.addLayout(textcol)
         radar=self.s.routine_radar(self.cid,scope_id=self.scope_id)
         alerts_n=int(radar.get('total_alerts') or 0)
+        hero_actions=QHBoxLayout()
         if alerts_n>0:
-            hero_row.addWidget(button(f'Pendências ({alerts_n})',self.routine_page))
-        hero_row.addWidget(button('Diagnóstico de entrada',self.show_enterprise_readiness))
-        hero_row.addWidget(button('Perfil empresarial',self.open_enterprise_profile))
-        hero_row.addWidget(button('Trocar empresa',self.companies,True));hl.addLayout(hero_row)
+            hero_actions.addWidget(button(f'Pendências ({alerts_n})',self.routine_page))
+        hero_actions.addWidget(button('Diagnóstico de entrada',self.show_enterprise_readiness))
+        hero_actions.addWidget(button('Perfil empresarial',self.open_enterprise_profile))
+        hero_row.addLayout(hero_actions);hl.addLayout(hero_row)
         self.content.addWidget(hero)
         coop_card,cl=card()
-        cl.addWidget(label('Trabalho cooperativo automático (sem escolher agente ou ferramenta)','cardtitle'))
+        cl.addWidget(label('Trabalho cooperativo','cardtitle'))
         cl.addWidget(label('Descreva o que precisa resolver (auditoria, documento revisado, queda de indicador, nova NR ou treinamento). O Portal seleciona os domínios, reaproveita evidências e consolida a revisão.','sub',True))
-        coop_row=QHBoxLayout()
+        coop_row=QVBoxLayout()
         self.coop_input=QLineEdit()
         self.coop_input.setAccessibleName('Pedido de trabalho cooperativo')
         self.coop_input.setPlaceholderText('Ex.: A partir da planilha de indicadores, tratar desvios em 5W2H e preparar reciclagem da equipe...')
@@ -610,9 +614,11 @@ class Window(QMainWindow):
                     msg='\n'.join(f"• {q['label']}: {q['reason']}" for q in qs) or 'Anexe os insumos indispensáveis antes de continuar.'
                     QMessageBox.information(self,'Informação indispensável',msg)
             self.async_run(lambda:self.s.start_cooperative_work(cid_cur,txt,scope_id=scope_cur,ai=False),_done,'Coordenando domínios automaticamente...')
-        coop_row.addWidget(self.coop_input,1)
-        coop_row.addWidget(button('Importar arquivos',_quick_import))
-        coop_row.addWidget(button('Coordenar e executar',_run_coop,True))
+        coop_row.addWidget(self.coop_input)
+        coop_actions=QHBoxLayout()
+        coop_actions.addWidget(button('Importar arquivos',_quick_import))
+        coop_actions.addWidget(button('Coordenar e executar',_run_coop,True))
+        coop_row.addLayout(coop_actions)
         cl.addLayout(coop_row)
         self.content.addWidget(coop_card)
         grid=QGridLayout();grid.setSpacing(12)
@@ -624,7 +630,16 @@ class Window(QMainWindow):
         self.content.addLayout(grid)
         w,l=card();l.addWidget(label('Atividade recente','cardtitle'))
         for j in self.s.jobs(self.cid,scope_id=self.scope_id)[:4]:
-            l.addWidget(button(f"#{j['id']} · {j['request'][:65]} · {j['status']}",lambda checked=False,j=j:self.job(j['company_id'],j['id'])))
+            row=QHBoxLayout();row.setSpacing(8)
+            request_text=str(j.get('request') or '').strip()
+            request_summary=request_text[:140].rstrip()
+            if len(request_text)>len(request_summary):request_summary+='…'
+            summary=f"#{j['id']} · {j.get('status','')}\n{request_summary}"
+            row.addWidget(label(summary,'sub',True),1)
+            open_button=button('Abrir',lambda checked=False,j=j:self.job(j['company_id'],j['id']))
+            open_button.setFixedWidth(90)
+            row.addWidget(open_button,0,Qt.AlignRight|Qt.AlignVCenter)
+            l.addLayout(row)
         if not self.s.jobs(self.cid,scope_id=self.scope_id):l.addWidget(label('Seus trabalhos aparecerão aqui assim que você iniciar o primeiro atendimento.','sub'))
         self.content.addWidget(w);self.content.addStretch()
     def companies(self):
@@ -1022,8 +1037,10 @@ class Window(QMainWindow):
             rubric = field('Critérios de correção', multiline=True,
                             hint='Como o instrutor identifica uma resposta correta?')
             questions = field('Questões com resposta e justificativa', multiline=True,
-                              hint='Uma por linha: Pergunta com alternativas A) B) C) D) | Resposta correta | Justificativa. Misture objetivas e discursivas.')
+                              hint='Uma por linha: Pergunta | Resposta esperada | Justificativa. Use alternativas apenas quando fornecidas no material.')
             controls.append((title, learning, content, case, practice, rubric, questions))
+        prerequisites = field('Pré-requisitos do público (opcional)', multiline=True,
+                              hint='Conhecimentos ou materiais necessários antes da aula.')
         scroll.setWidget(panel)
         layout.addWidget(scroll, 1)
         actions = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
@@ -1061,7 +1078,8 @@ class Window(QMainWindow):
             try:
                 payload = guided_course_material(
                     title=text_value(main_title), audience=text_value(audience),
-                    objectives=text_value(objectives), minutes=duration, modules=units)
+                    objectives=text_value(objectives), minutes=duration, modules=units,
+                    prerequisites=text_value(prerequisites))
             except (CourseMaterialError, ValueError) as exc:
                 QMessageBox.warning(dialog, 'Revise o plano didático', str(exc))
                 return
@@ -1239,7 +1257,7 @@ class Window(QMainWindow):
         if isinstance(prog,dict):
             step_name=prog.get('stage') or prog.get('step') or ''
             if step_name:
-                stage_label=TOOLS.get(step_name,str(step_name))
+                stage_label=JOB_STAGE_LABELS.get(str(step_name).strip().casefold(), TOOLS.get(step_name,str(step_name)))
                 prog_detail.append(stage_label)
             if prog.get('provider'):
                 prog_detail.append('IA: '+str(prog['provider']))

@@ -6,7 +6,7 @@ Unicode True
 !include "MUI2.nsh"
 
 !ifndef SGI_VERSION
-  !define SGI_VERSION "2.3.0"
+  !define SGI_VERSION "2.3.2"
 !endif
 !define APP_TITLE "Portal SGI Professional"
 !define APP_EXE "PortalSGI.exe"

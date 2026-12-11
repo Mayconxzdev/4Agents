@@ -1,52 +1,57 @@
-PORTAL SGI PROFESSIONAL 2.3 PARA WINDOWS
-=======================================
+PORTAL SGI PROFESSIONAL 2.3.2 — CANDIDATO LOCAL
+==============================================
 
-1. INICIAR
-   Distribuição Windows x64: Portal_SGI_Setup_2.3.0_Windows_x64.exe (instalador)
-   ou Portal_SGI_2.3.0_Portatil_Windows_x64.zip (alternativa sem instalação).
-   Instalador e executável portátil sem assinatura digital comercial foram
-   CANCELADOS pelo Windows no teste do SERVIDOR. A causa exata exige análise da
-   política de segurança. NÃO DESATIVE PROTEÇÕES para forçar a instalação.
-   Só utilize em PC autorizado após assinatura de código e homologação de execução.
-   A interface básica não exige Python, Office, Docker ou conta paga.
+ESTADO DO PACOTE
+Este pacote foi montado a partir do checkout atualizado de main. Ele não é a
+versão oficial congelada na tag v2.3.2 (commit 856d266). A tag permanece
+inalterada; as alterações posteriores ainda dependem de homologação e aceite.
+O executável e o instalador não têm assinatura comercial. O Windows cancelou
+o teste local do executável portátil neste ambiente. Não desative proteções nem
+force a execução; use somente em PC autorizado após a homologação necessária.
+O build local foi refeito em 11/12/2026; o ZIP portátil tem manifesto `tested=false`.
+Essas alterações permanecem candidatas e não são uma nova versão comercial.
 
-2. PRIMEIRO USO
-   Cadastre a empresa e a unidade, descreva operações reais e abra o
-   DIAGNÓSTICO DE ENTRADA. Responda às perguntas que o Portal apresentar;
-   cada resposta é salva por cliente com responsável e histórico de revisão.
-   Importe documentos autorizados e peça o trabalho em linguagem natural.
-   Quando terminar, abra CONFERIR ENTREGA. O Portal marca lacunas, documentos
-   vencidos, OCR incompleto e cursos insuficientes antes do envio ao cliente.
-   Resultados normativos e materiais didáticos exigem revisão profissional.
+PRIMEIRO USO
+Cadastre a empresa e a unidade, descreva operações reais e abra o diagnóstico
+de entrada. Responda às perguntas que o Portal apresentar; as respostas têm
+histórico por empresa/unidade. Importe documentos autorizados e peça o trabalho
+em linguagem natural. Ao terminar, abra Conferir entrega. Lacunas, extrações
+incompletas e cursos insuficientes podem impedir o pré-aceite.
 
-3. QUATRO ÁREAS INTEGRADAS
-   Qualidade e ISO; Segurança do Trabalho e NRs; Documentos/Indicadores; Cursos e Capacitação.
-   O coordenador pode trabalhar com mais de uma área quando o objetivo exigir.
+QUATRO ÁREAS INTEGRADAS
+Qualidade e ISO; SST e NRs; documentos, formulários e indicadores; cursos e
+capacitação. O coordenador combina as áreas conforme o objetivo do pedido.
 
-4. CAPACITAÇÃO E ESCOPO DO FREELA
-   O Portal monta materiais técnicos revisáveis: planos de aula, apostilas, apresentações
-   editáveis, exercícios, avaliações, gabaritos e guias de instrutor.
-   VÍDEOS NARRADOS E NARRAÇÃO POR VOZ NÃO FAZEM PARTE DO FREELA.
-   Recursos experimentais de voz, quando disponíveis, ficam nas configurações
-   avançadas e nunca são requisito de instalação, uso ou aceite do contrato.
+ESCOPO DA CAPACITAÇÃO
+O Portal prepara planos didáticos, apostilas, apresentações editáveis,
+exercícios, avaliações, gabaritos e guias de instrutor, sempre para revisão.
+Vídeos narrados e voz são recursos opcionais fora do escopo do freela.
 
-5. SEGURANÇA, CUSTOS E PRIVACIDADE
-   As operações padrão mantêm os arquivos no computador. Configure IA externa somente
-   com provedor, conta e trabalho autorizados, utilizando apenas fontes classificadas
-   expressamente como públicas. Nunca envie acervos confidenciais sem autorização.
-   Não há contratação automática de serviços pagos.
+PRIVACIDADE E CUSTOS
+O processamento padrão mantém documentos no computador. IA externa exige
+autorização explícita do provedor, da conta, do trabalho e dos dados; documentos
+confidenciais não são enviados por padrão. O Portal não contrata serviços pagos
+automaticamente. O modo offline mantém cálculos, planejamento, dados e geração
+de materiais sem exigir Ollama, Office, Docker ou conta paga.
 
-6. ACESSIBILIDADE
-   Ctrl+K: busca; Ctrl+N: novo trabalho; F1: diagnóstico.
-   Ajuste tipografia e contraste nas Configurações.
+BACKUP, DADOS E DESINSTALAÇÃO
+Os dados ficam em %USERPROFILE%\.portal_sgi. A desinstalação remove o programa,
+mas preserva a base de documentos, empresas e backups. Faça backup antes de
+atualizações importantes.
 
-7. BACKUP E DESINSTALAÇÃO
-   Os dados pessoais do Portal permanecem em %USERPROFILE%\.portal_sgi.
-   A desinstalação remove o programa, NÃO a base de documentos, empresas e backups.
-   Faça cópias de segurança antes de atualizações importantes.
-   O aplicativo é distribuído sem assinatura digital comercial enquanto não houver
-   um certificado válido de assinatura de código.
+ACESSIBILIDADE
+Ctrl+K: busca; Ctrl+N: novo trabalho; F1: diagnóstico.
+Ajuste tipografia e contraste nas Configurações.
 
-8. SUPORTE TÉCNICO E DOCUMENTAÇÃO
-   https://github.com/Mayconxzdev/4Agents
-   Consulte README.md, docs/GUIA_PRIMEIRA_UTILIZACAO.md e documentos de homologação.
+LICENÇA
+O código original do Portal está sob MIT; consulte o arquivo LICENSE. Cada
+dependência e conteúdo de terceiros tem seus próprios termos em LICENCAS,
+LICENCAS_TERCEIROS.txt e no SBOM. Esta licença não inclui normas ISO/ABNT,
+marcas, documentos empresariais ou ativos de terceiros.
+
+SUPORTE E DOCUMENTAÇÃO
+https://github.com/Mayconxzdev/4Agents
+Consulte README.md, docs/GUIA_PRIMEIRA_UTILIZACAO.md e os documentos de
+homologação. Resultados normativos, de SST e didáticos exigem revisão
+profissional; o Portal não substitui certificação, laudo ou responsabilidade
+técnica.

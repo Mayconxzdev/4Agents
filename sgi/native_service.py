@@ -21,7 +21,7 @@ from .models import (
 )
 from .documents import MAX_UPLOAD, ALLOWED_EXTENSIONS, validate_office_container
 from .indexing import extended_index
-from .consultation import configured_providers, provider_signature, resolve_docs, AI_TOOLS, TOOLS
+from .consultation import configured_providers, provider_signature, resolve_docs, AI_TOOLS, TOOLS, MAX_JOB_DOCUMENTS
 from .job_runner import lock, find_scoped, Worker
 from .storage import initialize_storage, next_document_id
 from .native_exports import export_desktop
@@ -74,6 +74,196 @@ DEFAULT_CLOUD_PRESETS = [
     {'id': 'xai', 'name': 'xAI', 'base_url': 'https://api.x.ai/v1', 'api_style': 'compatible'},
     {'id': 'together', 'name': 'Together AI', 'base_url': 'https://api.together.xyz/v1', 'api_style': 'compatible'},
 ]
+
+
+def _resolve_explicit_rate_mapping(request_text, documents, data_dir):
+    """Resolve an explicitly named numerator/denominator from scoped spreadsheets.
+
+    Ambiguous files, sheets, headers or period columns require clarification;
+    this helper never guesses a mapping from similarity or column order.
+    """
+    from .analytics import calculate
+    from .data_intelligence import audit_tabular_dataset
+    from .evidence import normalize
+
+    request = normalize(request_text or '')
+    calculation_verbs = {
+        'calcule', 'calcular', 'calculo', 'apure', 'apurar', 'meca', 'medir',
+        'mensure', 'estime', 'estimar', 'determine', 'determinar', 'obtenha', 'obter',
+        'gere', 'gerar', 'produza', 'produzir', 'crie', 'criar', 'monte', 'montar',
+        'prepare', 'preparar', 'elabore', 'elaborar',
+    }
+    other_actions = {
+        'atualize', 'atualizar', 'avalie', 'avaliar', 'analise', 'analisar',
+        'compare', 'comparar', 'construa', 'construir', 'faca', 'fazer',
+        'desenvolva', 'desenvolver', 'audite', 'auditar', 'revise', 'revisar',
+        'verifique', 'verificar', 'inspecione', 'inspecionar',
+    }
+    all_actions = calculation_verbs | other_actions
+    action = r'(?:' + '|'.join(re.escape(verb) for verb in sorted(all_actions, key=len, reverse=True)) + r')'
+    boundary = rf'(?=(?:[.!?;]\s*|,\s*(?:(?:e|tambem)\s+)?{action}\b|\s+(?:(?:e|tambem)\s+)?{action}\b|\s+(?:(?:e(?:\s+tambem)?|tambem)\s+)?(?:a\s+)?taxa\s+de\b|$))'
+    rate_pattern = re.compile(rf'\btaxa\s+de\s+(.+?)\s+sobre\s+(.+?){boundary}')
+    directive = re.compile(r'\b(?P<verb>' + action[3:-1] + r')\b')
+    mentions = list(re.finditer(r'\btaxa\s+de\b', request))
+    matches_by_start = {}
+    for mention in mentions:
+        match = rate_pattern.match(request, mention.start())
+        if match:
+            matches_by_start[mention.start()] = match
+
+    intended_rates = []
+    for mention in mentions:
+        clause_start = max(request.rfind(mark, 0, mention.start()) for mark in '.!?;\n') + 1
+        preceding = request[clause_start:mention.start()]
+        directives = list(directive.finditer(preceding))
+        if directives:
+            last = directives[-1]
+            action_end = clause_start + last.end()
+            linking_words = set(re.findall(r'[a-z0-9]+', request[action_end:mention.start()]))
+            allowed_linking_words = {
+                'a', 'o', 'as', 'os', 'da', 'do', 'das', 'dos', 'na', 'no', 'nas', 'nos',
+                'em', 'para', 'por', 'de', 'tambem', 'mensalmente', 'semanalmente', 'anualmente',
+            }
+            linked_to_current_rate = (
+                last.group('verb') in calculation_verbs
+                and linking_words <= allowed_linking_words
+            )
+            if last.group('verb') in calculation_verbs and not linked_to_current_rate:
+                previous_formulas = [
+                    (start, match) for start, match in matches_by_start.items()
+                    if action_end <= start < mention.start() and match.end() < mention.start()
+                ]
+                if previous_formulas:
+                    previous_start, previous_match = max(previous_formulas, key=lambda item: item[0])
+                    before_previous = set(re.findall(r'[a-z0-9]+', request[action_end:previous_start]))
+                    connector = request[previous_match.end():mention.start()]
+                    linked_to_current_rate = (
+                        before_previous <= allowed_linking_words
+                        and bool(re.fullmatch(r'\s+(?:e(?:\s+tambem)?|tambem)\s+(?:a\s+)?', connector))
+                    )
+            if linked_to_current_rate:
+                intended_rates.append(mention)
+        elif mention.start() in matches_by_start:
+            # Formula explicitamente delimitada também é utilizável sem verbo no pedido.
+            intended_rates.append(mention)
+
+    if not intended_rates:
+        return None
+    if len(intended_rates) > 1:
+        return {
+            'question_key': 'multiple_rate_requests',
+            'question': 'O pedido contém mais de uma taxa. Confirme cada numerador e denominador separadamente para não omitir nem misturar cálculos.',
+        }
+    matches = [matches_by_start[item.start()] for item in intended_rates if item.start() in matches_by_start]
+    if not matches:
+        return {
+            'question': 'Para calcular essa taxa, indique as colunas do numerador e do denominador e confirme o período quando houver mais de uma opção.',
+        }
+    match = matches[0]
+
+    numerator_name, denominator_name = (part.strip() for part in match.groups())
+    if not numerator_name or not denominator_name:
+        return {'question': 'Indique os nomes exatos do numerador e do denominador da taxa.'}
+
+    datasets = []
+    for document in documents:
+        extension = Path(document.filename).suffix.lower()
+        if extension not in ('.csv', '.xlsx'):
+            continue
+        try:
+            raw = (Path(data_dir) / 'uploads' / document.storage_name).read_bytes()
+        except OSError:
+            continue
+        if extension == '.xlsx':
+            from openpyxl import load_workbook
+
+            try:
+                workbook = load_workbook(BytesIO(raw), read_only=True, data_only=True)
+                try:
+                    sheets = list(workbook.sheetnames)
+                finally:
+                    workbook.close()
+            except (ValueError, OSError, zipfile.BadZipFile):
+                continue
+        else:
+            sheets = ['']
+        for sheet in sheets:
+            try:
+                dataset = audit_tabular_dataset(
+                    raw, document.filename, sheet,
+                    document_id=document.id, sha256=document.sha256,
+                )
+            except (ValueError, OSError, zipfile.BadZipFile):
+                continue
+            dataset['_document'] = document
+            datasets.append(dataset)
+
+    candidates = []
+    wanted_num = normalize(numerator_name)
+    wanted_den = normalize(denominator_name)
+    for dataset in datasets:
+        if dataset.get('header_deduplicated'):
+            continue
+        columns = dataset.get('columns', [])
+        numerator = [c for c in columns if normalize(c['name']) == wanted_num and c.get('numeric')]
+        denominator = [c for c in columns if normalize(c['name']) == wanted_den and c.get('numeric')]
+        periods = [c for c in columns if c.get('period')]
+        if len(numerator) == len(denominator) == 1 and len(periods) == 1 and numerator[0]['name'] != denominator[0]['name']:
+            candidates.append((dataset, numerator[0], denominator[0], periods[0]))
+
+    if len(candidates) != 1:
+        reason = (
+            'Não encontrei uma única planilha com essas duas colunas numéricas e um período inequívoco.'
+            if not candidates else
+            'As mesmas colunas aparecem em mais de uma planilha ou aba elegível.'
+        )
+        return {'question': reason}
+
+    dataset, numerator, denominator, period_column = candidates[0]
+    issues = dataset.get('quality_issues', {})
+    if issues.get('duplicate_rows'):
+        return {'question': 'Há linhas duplicadas na planilha; confirme se devem entrar no cálculo.'}
+    relevant_columns = {numerator['name'], denominator['name']}
+    if any(conflict.get('column') in relevant_columns for conflict in issues.get('unit_conflicts', [])):
+        return {'question': 'As colunas da taxa contêm unidades inconsistentes; padronize-as antes do cálculo.'}
+
+    document = dataset['_document']
+    mapping = {
+        'document_id': document.id,
+        'name': f"{numerator['name']} sobre {denominator['name']}",
+        'sheet': dataset.get('sheet', ''),
+        'period_col': period_column['name'],
+        'value_col': numerator['name'],
+        'operation': 'percentual',
+        'denominator_col': denominator['name'],
+        'unit': '%',
+        'auto_detect_header': True,
+    }
+    try:
+        calculate(
+            (Path(data_dir) / 'uploads' / document.storage_name).read_bytes(),
+            document.filename,
+            mapping['sheet'],
+            mapping['period_col'],
+            mapping['value_col'],
+            mapping['operation'],
+            mapping['denominator_col'],
+            trace=True,
+            auto_detect_header=True,
+        )
+    except ValueError as exc:
+        return {'question': f'O mapeamento é identificável, mas os dados não permitem calcular a taxa com segurança: {exc}'}
+
+    prefix = request[:match.start()].strip()
+    trailing = request[match.end():].strip(' .!?;')
+    simple_request = (
+        not trailing
+        and bool(re.fullmatch(
+            r'(?:por favor\s+)?(?:calcular|calcule|calculo(?:\s+de)?)(?:\s+tambem)?(?:\s+a)?',
+            prefix,
+        ))
+    )
+    return {'mapping': mapping, 'single_rate_request': simple_request}
 
 class Service(MemoryService):
     def __init__(self,folder,*,registry=None,approved_extensions=None):
@@ -1101,15 +1291,25 @@ class Service(MemoryService):
 
             # Keep unaffected fulfilled results; re-queue only pending steps or steps that asked these questions
             answered_keys = set(cleaned)
-            kept_results = []
-            requeue_tools = []
-            for r in (j.results or []):
+            results = j.results or []
+            affected = set()
+            for r in results:
                 asked = {q.get('key') for q in (r.get('missing_questions') or []) if isinstance(q, dict)}
                 if r.get('review_state') == 'pendente de insumo' or (asked & answered_keys):
                     if r.get('tool'):
-                        requeue_tools.append(r['tool'])
-                else:
-                    kept_results.append(r)
+                        affected.add(r['tool'])
+            # A result that consumed revised material also needs to be recomputed.
+            # Iterate to a fixed point, even for migrated jobs whose order differs.
+            while True:
+                consumers = {
+                    r['tool'] for r in results
+                    if r.get('tool') and affected.intersection(r.get('context_used') or ())
+                }
+                if consumers <= affected:
+                    break
+                affected.update(consumers)
+            requeue_tools = list(dict.fromkeys(r['tool'] for r in results if r.get('tool') in affected))
+            kept_results = [r for r in results if r.get('tool') not in affected]
 
             if not requeue_tools:
                 opts['planning_notes'] = [*opts.get('planning_notes', ()), 'Informações complementares registradas no trabalho.']
@@ -1439,6 +1639,8 @@ class Service(MemoryService):
     # ── Routine Automation & 4-Domain Cooperative Orchestration ──────────────
     def plan_cooperative_work(self, cid, request_text, doc_ids=None, *, scope_id=None, ai=False, trigger=None):
         from .routine_coordinator import analyze_work_request
+        from .evidence import normalize
+        unselected = 0
         with self.factory() as db:
             company = db.get(Company, cid)
             if not company:
@@ -1453,6 +1655,25 @@ class Service(MemoryService):
                         Document.is_current.is_(True),
                     ).order_by(Document.id)
                 ))
+                if len(docs) > MAX_JOB_DOCUMENTS:
+                    from .data_intelligence import hybrid_search_documents
+
+                    by_id = {doc.id: doc for doc in docs}
+                    hits = hybrid_search_documents(db, cid, request_text, scope_id=scope_id,
+                                                   limit=MAX_JOB_DOCUMENTS * 2, allowed_doc_ids=set(by_id))['hits']
+                    ranked_ids = dict.fromkeys(hit['document_id'] for hit in hits)
+                    ranked_ids.update(dict.fromkeys(reversed(by_id)))
+                    selected_ids = list(ranked_ids)[:MAX_JOB_DOCUMENTS]
+                    # Preserve the data route even if all the best lexical matches are text.
+                    def is_table(doc_id):
+                        return Path(by_id[doc_id].filename).suffix.lower() in ('.csv', '.xlsx')
+
+                    if not any(map(is_table, selected_ids)):
+                        table_id = next((doc_id for doc_id in ranked_ids if is_table(doc_id)), None)
+                        if table_id is not None:
+                            selected_ids[-1] = table_id
+                    unselected = len(docs) - len(selected_ids)
+                    docs = [by_id[doc_id] for doc_id in selected_ids]
             else:
                 docs = resolve_docs(db, cid, list(doc_ids), self.folder, current=True, scope_id=scope_id)
             mem = verified_context(db, cid, scope_id, request_text)
@@ -1464,7 +1685,53 @@ class Service(MemoryService):
                 trigger=trigger,
                 ai_enabled=bool(ai),
             )
+            rate = _resolve_explicit_rate_mapping(request_text, docs, self.folder)
+            if rate:
+                plan['indispensable_questions'] = [
+                    question for question in plan.get('indispensable_questions', [])
+                    if question.get('key') != 'spreadsheet_input'
+                ]
+                if rate.get('question'):
+                    plan['indispensable_questions'].append({
+                        'key': 'indicator_mapping',
+                        'label': 'Confirme a fonte, o período, o numerador e o denominador da taxa',
+                        'reason': rate['question'],
+                        'field_type': 'indicator_mapping',
+                    })
+                else:
+                    metric = rate['mapping']
+                    plan['metric'] = metric
+                    plan['indispensable_questions'] = [
+                        question for question in plan.get('indispensable_questions', [])
+                        if question.get('key') != 'indicator_mapping'
+                    ]
+                    steps = list(plan.get('deliverables') or [])
+                    if rate.get('single_rate_request'):
+                        steps = ['indicadores']
+                    else:
+                        # Em pedidos compostos, preserve entregáveis escolhidos pelo planejador;
+                        # a formulação do segundo objetivo não precisa citar literalmente "BI".
+                        if 'indicadores' not in steps:
+                            steps.append('indicadores')
+                    plan['deliverables'] = steps
+                    from .autonomy import TOOL_METADATA
+                    from .routine_coordinator import DOMAIN_LABELS
+                    agents = list(dict.fromkeys(
+                        (TOOL_METADATA.get(step) or {}).get('agent', 'coordenador')
+                        for step in steps
+                    ))
+                    plan['agents_sequence'] = agents
+                    plan['agents_labels'] = [DOMAIN_LABELS.get(agent, agent) for agent in agents]
+                    plan['multi_domain'] = len([agent for agent in agents if agent != 'coordenador']) >= 2
+                    plan['rationale'] = [
+                        reason for reason in plan.get('rationale', [])
+                        if not reason.startswith(('perfil_dados:', 'nc_5w2h:', 'sintese_executiva:'))
+                    ]
+                    plan['rationale'].append(
+                        'indicadores: taxa mapeada pelas colunas e período explicitamente identificados na fonte selecionada'
+                    )
             plan['selected_document_ids'] = [d.id for d in docs]
+            plan['unselected_document_count'] = unselected
             return plan
 
     def start_cooperative_work(
@@ -1501,6 +1768,7 @@ class Service(MemoryService):
             cloud=cloud,
             execution_profile=execution_profile,
             deliverables=plan['deliverables'],
+            metric=plan.get('metric'),
             goal_context=goal_ctx,
             facts=facts,
             scope_id=scope_id,

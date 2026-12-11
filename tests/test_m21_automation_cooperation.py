@@ -167,20 +167,32 @@ def test_analyze_work_request_no_duplicate_deliverables():
 def test_build_cross_domain_links():
     results = [
         {'tool': 'bi_auto', 'review_state': 'aguardando revisao'},
-        {'tool': 'nc_5w2h', 'review_state': 'aguardando revisao'},
+        {'tool': 'nc_5w2h', 'review_state': 'aguardando revisao', 'context_used': ['bi_auto']},
         {'tool': 'auditoria', 'review_state': 'aguardando revisao'},
-        {'tool': 'capa_8d', 'review_state': 'aguardando revisao'},
+        {'tool': 'capa_8d', 'review_state': 'aguardando revisao', 'context_used': ['auditoria']},
     ]
     links = build_cross_domain_links(results)
     assert isinstance(links, list)
     # Deve haver links entre dominios (ex: bi_auto -> nc_5w2h, auditoria -> capa_8d)
     relations = {l['relation'] for l in links}
-    assert 'feeds_actions' in relations or 'feeds_root_cause' in relations
+    assert relations == {'feeds_actions', 'feeds_root_cause'}
 
 
 def test_build_cross_domain_links_empty():
     links = build_cross_domain_links([])
     assert links == []
+
+
+def test_cooperation_links_require_observed_handoff_between_usable_results():
+    results = [
+        {'tool': 'auditoria', 'execution_state': 'fulfilled'},
+        {'tool': 'bi_auto', 'execution_state': 'fulfilled'},
+        {'tool': 'nc_5w2h', 'execution_state': 'fulfilled', 'context_used': ['auditoria']},
+        {'tool': 'curso', 'execution_state': 'pending', 'context_used': ['nc_5w2h']},
+        {'tool': 'formulario', 'execution_state': 'fulfilled', 'context_used': ['curso']},
+    ]
+    links = build_cross_domain_links(results)
+    assert {(link['from_tool'], link['to_tool']) for link in links} == {('auditoria', 'nc_5w2h')}
 
 
 # ---------------------------------------------------------------------------

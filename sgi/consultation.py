@@ -109,7 +109,7 @@ class Module(Strict):
 
 class Question(Strict):
     question: str = Field(min_length=10, max_length=600)
-    answer: str = Field(min_length=5, max_length=1200)
+    answer: str = Field(min_length=1, max_length=1200)
     rationale: str = Field(min_length=25, max_length=1200)
     source_ids: list[int] = Field(max_length=30)
 
@@ -406,9 +406,12 @@ def call_model(schema, prompt, sources, options, company, *, client_factory=http
     )
 
 
+MAX_JOB_DOCUMENTS = 30
+
+
 def resolve_docs(db, company_id, ids, folder, *, current=True, scope_id=None):
-    if len(ids) > 30 or len(set(ids)) != len(ids):
-        raise ValueError('Selecione até 30 documentos distintos')
+    if len(ids) > MAX_JOB_DOCUMENTS or len(set(ids)) != len(ids):
+        raise ValueError(f'Selecione até {MAX_JOB_DOCUMENTS} documentos distintos')
     docs = []
     for i in ids:
         doc = db.get(Document, i)
@@ -1147,10 +1150,10 @@ def _deterministic_executive_synthesis(company, job, job_ctx: dict) -> dict:
     if 'nc_5w2h' in handoff:
         ncs = handoff['nc_5w2h'].get('findings') or []
         high = [f for f in ncs if f.get('severity') == 'alta']
-        key_findings.append(f'Rascunho de {len(ncs)} achado(s)/NC(s) com plano de ação 5W2H ({len(high)} de severidade alta).')
+        key_findings.append(f'Rascunho de {len(ncs)} registro(s) para revisão com plano de ação 5W2H ({len(high)} de prioridade alta).')
         for f in high[:3]:
-            critical_pendencies.append(f"NC de severidade alta: {f.get('title')} — responsável sugerido: {f.get('who') or 'a definir'}.")
-        next_steps.append('Revisar e aprovar os rascunhos de NCs e planos de ação 5W2H com prazos e responsáveis.')
+            critical_pendencies.append(f"Registro de prioridade alta: {f.get('title')} — responsável sugerido: {f.get('who') or 'a definir'}.")
+        next_steps.append('Revisar as observações e os planos de ação 5W2H. Classificar não conformidades somente com evidência e critério confirmados.')
 
     if 'nrs' in handoff:
         flagged = handoff['nrs'].get('flagged_nrs') or []
@@ -1768,7 +1771,7 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
                     code = str(c.get('nr_code') or '').upper()
                     if not code:
                         continue
-                    captured_by_code[code] = c
+                    captured_by_code.setdefault(code, c)
                     if code not in official_meta or (not official_meta[code].get('official_version') and c.get('official_version')):
                         official_meta[code] = {
                             'url': (catalog_urls.get(code) or {}).get('url') or c.get('url', ''),
@@ -1806,6 +1809,11 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
             previous_official_metadata=prev_official_meta,
             data_dir=folder,
         )
+        if not opts.get('native_context'):
+            # The legacy web endpoint historically lists active rules only.
+            eval_payload['rows'] = [
+                row for row in eval_payload['rows'] if row['vigencia_status'] != 'revogada'
+            ]
         for row in eval_payload['rows']:
             code = row['code']
             if code in catalog_urls:
@@ -2015,7 +2023,17 @@ def run_tool(db, company, job, tool, folder, *, is_cancelled=None, on_progress=N
         doc = next((d for d in docs if d.id == ident), None)
         if not doc:
             raise ValueError('Selecione o documento de dados no trabalho')
-        result = calculate((folder / 'uploads' / doc.storage_name).read_bytes(), doc.filename, cfg.get('sheet', ''), cfg.get('period_col', ''), cfg.get('value_col', ''), cfg.get('operation', ''), cfg.get('denominator_col', ''), trace=True)
+        result = calculate(
+            (folder / 'uploads' / doc.storage_name).read_bytes(),
+            doc.filename,
+            cfg.get('sheet', ''),
+            cfg.get('period_col', ''),
+            cfg.get('value_col', ''),
+            cfg.get('operation', ''),
+            cfg.get('denominator_col', ''),
+            trace=True,
+            auto_detect_header=bool(cfg.get('auto_detect_header', False)),
+        )
         ind = Indicator(
             company_id=company.id,
             scope_id=getattr(job,'scope_id',None),

@@ -21,7 +21,7 @@ import pypdfium2 as pdfium
 import pytest
 
 from sgi import course_builder, quality_gate
-from sgi.course_exports import build_full_course_artifacts
+from sgi.course_exports import build_full_course_artifacts, course_schedule_xlsx
 from sgi.course_pedagogy import (
     audit_cross_material_consistency,
     build_learning_graph,
@@ -359,6 +359,26 @@ def test_8h_checkpoint_recovery_preserves_valid_units_on_failure(tmp_path):
     assert len(resume_calls) == 5  # Only Units 3..7 (4..8 in 1-based)
     assert len(draft['modules']) == 8
     assert len(draft['questions']) == 16
+
+
+def test_course_schedule_xlsx_labels_automatic_time_split_as_estimate():
+    course = {
+        'title': 'Capacitação sintética',
+        'audience': 'Equipe operacional',
+        'duration_hours': 2,
+        'objectives': ['Identificar o procedimento aplicável'],
+        'modules': [{'title': 'Conceitos e prática', 'content': 'Aplicação acompanhada do procedimento.'}],
+        'questions': [],
+    }
+    company = SimpleNamespace(name='Organização de teste')
+
+    workbook = load_workbook(BytesIO(course_schedule_xlsx(course, company)))
+    audit_sheet = workbook['Auditoria Pedagógica']
+
+    label = str(audit_sheet['A6'].value).casefold()
+    assert 'estimad' in label
+    assert 'automaticamente' in label
+    assert 'revise' in label
 
 
 def test_full_deliverables_readers_scorm_subtitles_and_mp4_video(tmp_path):

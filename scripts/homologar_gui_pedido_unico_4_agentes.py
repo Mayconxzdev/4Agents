@@ -22,6 +22,7 @@ from native_ux_polish import apply_ux_theme
 
 parser=argparse.ArgumentParser()
 parser.add_argument("--out",type=Path,required=True)
+parser.add_argument("--window-size", nargs=2, type=int, metavar=("LARGURA", "ALTURA"))
 args=parser.parse_args()
 args.out.mkdir(parents=True,exist_ok=True)
 svc=Service(args.out/"dados")
@@ -66,12 +67,17 @@ if QApplication.platformName() == 'offscreen' and not QFontDatabase.families():
     if not QFontDatabase.families():
         raise RuntimeError('QA visual indisponível: fontes ausentes no renderizador offscreen.')
 app.setStyle("Fusion");app.setStyleSheet(STYLE)
-win=Window(svc);apply_ux_theme(win);win.reload_companies(cid);win.home();win.show()
+win=Window(svc);apply_ux_theme(win);win.reload_companies(cid);win.home()
+if args.window_size:
+    win.resize(*args.window_size)
+win.show()
 win.coop_input.setText(prompt)
 buttons=[x for x in win.findChildren(QPushButton) if x.text()=="Coordenar e executar"]
 assert len(buttons)==1,"Botão de coordenação único não encontrado"
 report={"kind":"gui_cooperative_four_domains","synthetic":True,"clicked":False,
         "job_id":None,"status":None,"tools":[],"missing":[],"errors":[]}
+report["window"] = {"logical_width": win.width(), "logical_height": win.height(),
+                    "device_pixel_ratio": win.devicePixelRatioF(), "platform": app.platformName()}
 start=time.monotonic()
 
 def finish():

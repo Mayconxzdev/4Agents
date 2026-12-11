@@ -1,4 +1,6 @@
-# Portal SGI Professional — 2.3.2 (candidato de encerramento do freela, 10/12/2026)
+# Portal SGI Professional — 2.3.2 (candidato de encerramento do freela, 11/12/2026)
+
+> **Estado desta fonte:** a tag [`v2.3.2`](https://github.com/Mayconxzdev/4Agents/tree/v2.3.2) e o binário validado no Actions vêm do commit `856d266b0352e04e4ad38ea527401909cdeef186`. O código de `main` evoluiu depois dessa tag e contém correções ainda não incorporadas ao instalador oficial; qualquer binário recriado deste checkout é uma nova candidata, não o artefato congelado da tag. Não há nova versão comercialmente homologada nesta fonte.
 
 **Escopo do freela:** consultoria de Qualidade/ISO, SST/NRs, GED/OCR/indicadores e cursos (apostilas, apresentações, avaliações), integrados por uma interface Windows simples. **Vídeos narrados NÃO fazem parte do freela e NÃO são requisito de aceite.** Recursos de narração existentes são opcionais, ficam nas configurações avançadas e não devem aumentar o pacote mínimo nem bloquear a entrega.
 
@@ -6,11 +8,13 @@
 
 Aplicativo Windows nativo para consultoria de **Qualidade/ISO**, **SST e NRs**, **GED/Formulários/Indicadores** e **Capacitação**. A aplicação possui backend em Python, PySide6, banco SQLite isolado por empresa/estabelecimento e recursos locais determinísticos. A IA em nuvem só pode ser utilizada em trabalhos autorizados e com política de custo, privacidade e cotas.
 
+**Homologação de encerramento de 11/12/2026:** a regressão completa registrou **759 aprovados, 1 ignorado, 0 falhas**. O payload foi recompilado em Windows; os contratos do PYZ e a localização estática de `native_main` foram conferidos. O instalador e o ZIP candidatos continuam sem assinatura; o ZIP marca `tested=false`, e nenhum pacote foi executado ou instalado. Consulte o [relatório completo](docs/HOMOLOGACAO_FINAL_FREELA/RELATORIO_FINAL.md) e os [hashes do candidato](docs/HOMOLOGACAO_FINAL_FREELA/RESULTADO_INSTALACAO.md). Esse resultado não converte o binário em release nem substitui o aceite profissional.
+
 ## Instalação
 
-**Candidato 2.3.2 validado no GitHub Actions Windows x64:** instalador NSIS `Portal_SGI_Setup_2.3.2_Windows_x64.exe` (**104.385.263 bytes**, SHA-256 `3CB3EEE5656872277BC5AB01F464B1EEE0720BCC008F1262AE7A46FB478D059C`) e ZIP portátil `Portal_SGI_2.3.2_Portatil_Windows_x64.zip` (**149.781.489 bytes**, SHA-256 `D3E8AA2F7700EBFE5C4FF2BD8769165033C558343F5C2AB7CFEACF05F9348843`). [Baixe os binários e seus manifestos](https://github.com/Mayconxzdev/4Agents/actions/runs/48556737678/artifacts/16411490379) (artefato válido até 17/12/2026). O [teste de instalação, GUI empacotada, desinstalação e preservação dos dados](https://github.com/Mayconxzdev/4Agents/actions/runs/48556737678) **passou** no runner Windows, incluindo um pedido integrado dos quatro agentes; a [regressão independente](https://github.com/Mayconxzdev/4Agents/actions/runs/48556694228) teve **655 testes aprovados, 8 ignorados e zero falhas**. Fonte do binário: tag [`v2.3.2`](https://github.com/Mayconxzdev/4Agents/tree/v2.3.2), commit `856d266b0352e04e4ad38ea527401909cdeef186`. O instalador **não está assinado comercialmente** (`NotSigned`).
+**Artefato oficial congelado 2.3.2:** o instalador NSIS `Portal_SGI_Setup_2.3.2_Windows_x64.exe` (**104.385.263 bytes**, SHA-256 `3CB3EEE5656872277BC5AB01F464B1EEE0720BCC008F1262AE7A46FB478D059C`) e o ZIP portátil `Portal_SGI_2.3.2_Portatil_Windows_x64.zip` (**149.781.489 bytes**, SHA-256 `D3E8AA2F7700EBFE5C4FF2BD8769165033C558343F5C2AB7CFEACF05F9348843`) vêm do commit/tag indicados acima. [Baixe os binários e seus manifestos](https://github.com/Mayconxzdev/4Agents/actions/runs/48556737678). O [teste de instalação, GUI empacotada, desinstalação e preservação dos dados](https://github.com/Mayconxzdev/4Agents/actions/runs/48556737678) passou no runner Windows; a [regressão independente](https://github.com/Mayconxzdev/4Agents/actions/runs/48556694228) registrou 655 testes aprovados, 8 ignorados e zero falhas. Esses resultados pertencem à tag, não às alterações posteriores em `main`. O instalador não está assinado comercialmente (`NotSigned`).
 
-**Atenção:** a compilação aprovada no Windows do GitHub **não significa que o instalador já esteja autorizado a executar no computador da consultora**. A assinatura do publicador continua `NotSigned`; um Windows com Smart App Control pode recusar a execução. Não contorne proteções de segurança. A distribuição comercial depende de identidade/certificado do titular, conferência dos direitos de terceiros e ensaio com a profissional responsável. O instalador anterior v2.3.0 e o seu histórico permanecem registrados em [notas 2.3](docs/RELEASE_NOTES_v2.3.0.md).
+**Atenção:** nem a compilação da tag no Windows do GitHub nem uma compilação local garantem que o artefato possa ou deva executar no PC da consultora. O instalador não tem assinatura comercial e o smoke portátil local foi cancelado pelo Windows. Não contorne proteções. A distribuição depende de certificado/autorização do titular, revisão de direitos de terceiros e homologação no computador de destino. O instalador anterior v2.3.0 e seu histórico permanecem em [notas 2.3](docs/RELEASE_NOTES_v2.3.0.md).
 
 **Novo fluxo de trabalho:** na interface, **Exportar ZIP** e **Abrir pasta de entregáveis** priorizam os arquivos profissionais e um resumo de pendências; o pacote técnico integral continua disponível internamente para auditoria e integrações. Em **Novo trabalho → Treinamento → Preparar plano didático guiado (sem IA)**, a profissional pode fornecer o conteúdo real e questões avaliativas sem criar JSON manualmente. Fatos e gabaritos não são inventados.
 
@@ -39,6 +43,12 @@ scripts\qa_isolado_windows.cmd
 ```
 
 O script `build_nsis.ps1` executa `build_windows.ps1` (PyInstaller), gera inventário SBOM/licenças e empacota o EXE via NSIS. A distribuição precisa de validação real Windows em uma conta de usuário sem privilégios elevados e de verificação do manifesto SHA-256.
+
+Quando houver certificado Authenticode confiável autorizado pelo titular, o fluxo é: build do payload; `assinar_release_com_certificado.ps1 -Phase Payload`; ZIP portátil e NSIS sem recompilar o payload; `-Phase Installer`. O fluxo atual regenera o manifesto/SBOM após assinar o payload e registra o hash pós-assinatura do instalador somente após `Get-AuthenticodeSignature` retornar `Valid`. Sem certificado, mantenha os artefatos como não assinados; não gere nem instale certificados de teste.
+
+### Licença do código do Portal
+
+O código original do Portal neste repositório está sob [MIT](LICENSE), permitindo uso, alteração e distribuição comercial com preservação do aviso de copyright e da licença. Dependências, modelos, fontes, bibliotecas e demais materiais de terceiros mantêm suas próprias licenças; confira `licenses/`, o SBOM e os avisos distribuídos. O MIT não licencia normas ISO/ABNT protegidas, marcas, dados empresariais nem ativos de terceiros.
 
 ## Evidências históricas e limites de aceite
 

@@ -22,6 +22,7 @@ from sgi.windows_distribution import (
     list_snapshots,
     restore_snapshot_with_rollback,
 )
+from sgi.desktop_ui import APP_VERSION as UI_APP_VERSION, MAIN_WINDOW_TITLE
 
 # ---------------------------------------------------------------------------
 # Constantes de aplicação
@@ -119,7 +120,9 @@ def test_restore_snapshot_with_rollback(tmp_path):
 
     restored = restore_snapshot_with_rollback(data_dir, snap_path, confirm=True)
     assert restored['restored_from'] == snap_path
-    assert restored['data_dir'] == str(data_dir)
+    # Windows may return the canonical casing of a junction/alias; compare the
+    # resolved directory identity instead of its case-sensitive presentation.
+    assert Path(restored['data_dir']).samefile(data_dir)
     assert Path(restored['rollback_point']).is_dir()
 
     # O arquivo que existia no snapshot deve estar presente após a restauração
@@ -176,6 +179,72 @@ def test_distribution_manifest_includes_licenses_and_sbom_and_detects_tampering(
     assert 'LICENCAS_TERCEIROS.txt' in result['mismatched_files']
 
 
+def test_signature_metadata_records_post_sign_hash_only_after_valid_authenticode(tmp_path):
+    import json
+    import pytest
+    from sgi.windows_distribution import record_distribution_signature
+
+    payload = tmp_path / 'PortalSGI.exe'
+    payload.write_bytes(b'signed payload bytes')
+    manifest_path = tmp_path / 'integrity.json'
+    manifest_path.write_text(json.dumps({
+        'app_version': APP_VERSION,
+        'payload': [{'path': 'PortalSGI.exe', 'bytes': 14, 'sha256': 'old'}],
+    }), encoding='utf-8')
+
+    with pytest.raises(ValueError, match='Valid'):
+        record_distribution_signature(
+            manifest_path, payload, phase='Payload', publisher='Publisher',
+            authenticode_status='NotSigned', certificate_thumbprint='ABCD',
+            certificate_expires='2030-01-01T00:00:00Z',
+        )
+
+    result = record_distribution_signature(
+        manifest_path, payload, phase='Payload', publisher='Publisher',
+        authenticode_status='Valid', certificate_thumbprint='ABCD',
+        certificate_expires='2030-01-01T00:00:00Z',
+    )
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    assert result['signed'] is True
+    assert manifest['payload_signature']['artifact'] == payload.name
+    assert manifest['payload_signature']['sha256'] == result['sha256']
+    assert manifest['payload_signature']['bytes'] == payload.stat().st_size
+
+    installer = tmp_path / f'Portal_SGI_Setup_{APP_VERSION}_Windows_x64.exe'
+    installer.write_bytes(b'signed installer bytes')
+    installer_manifest = tmp_path / 'installer.json'
+    installer_manifest.write_text(json.dumps({
+        'version': APP_VERSION,
+        'installer': str(installer),
+        'sha256': 'pre-sign hash',
+        'bytes': 1,
+        'signed': False,
+    }), encoding='utf-8')
+    installer_result = record_distribution_signature(
+        installer_manifest, installer, phase='Installer', publisher='Publisher',
+        authenticode_status='Valid', certificate_thumbprint='EF01',
+        certificate_expires='2030-01-01T00:00:00Z',
+    )
+    installer_data = json.loads(installer_manifest.read_text(encoding='utf-8'))
+    assert installer_data['signed'] is True
+    assert installer_data['sha256'] == installer_result['sha256']
+    assert installer_data['bytes'] == installer.stat().st_size
+    assert installer_data['signature']['sha256'] == installer_result['sha256']
+
+
+def test_portable_readme_and_release_readme_do_not_refer_to_superseded_230_candidate():
+    from pathlib import Path
+
+    readme = Path('LEIA-ME.txt').read_text(encoding='utf-8-sig')
+    project_readme = Path('README.md').read_text(encoding='utf-8-sig')
+    assert '2.3.0_Windows_x64.exe' not in readme
+    assert '2.3.0_Portatil_Windows_x64.zip' not in readme
+    assert 'checkout atualizado de main' in readme.casefold()
+    assert 'tag v2.3.2' in readme.casefold()
+    assert '`v2.3.2`' in project_readme
+    assert 'código de `main`' in project_readme.casefold()
+
+
 # ---------------------------------------------------------------------------
 # Hardware checks (report-only sem display)
 # ---------------------------------------------------------------------------
@@ -196,4 +265,5 @@ def test_detect_hardware_returns_dict():
 # ---------------------------------------------------------------------------
 
 def test_no_regression_on_app_version():
-    assert APP_VERSION == '2.3.0'
+    assert APP_VERSION == UI_APP_VERSION == '2.3.2'
+    assert MAIN_WINDOW_TITLE.endswith('v2.3.2')

@@ -25,7 +25,7 @@ _CHECK_TITLES = {
     "step_blocked": "Etapas que exigem correção",
     "step_missing": "Etapas planejadas sem resultado",
     "step_state_unknown": "Estado de revisão não reconhecido",
-    "step_state_unclassified": "Revisão manual de resultados legados",
+    "step_state_unclassified": "Resultados que ainda exigem conferência",
     "quality_warnings": "Alertas técnicos pendentes",
     "stale_evidence": "Evidências desatualizadas",
     "source_document_missing": "Fontes documentais ausentes",
@@ -117,7 +117,7 @@ def review_delivery(
     if unclassified_states:
         caution("step_state_unclassified",
                 f"{len(unclassified_states)} resultado(s) sem classificação explícita de revisão.",
-                "Conferir os materiais determinísticos legados antes de aprovar a entrega.")
+                "Abra os materiais dessas etapas e confirme seu conteúdo antes de encaminhar a entrega.")
     unknown_states = [
         result for result in results
         if (state := str(result.get("review_state") or "").strip().lower())

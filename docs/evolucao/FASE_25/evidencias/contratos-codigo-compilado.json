@@ -1,0 +1,39 @@
+﻿{
+    "artifact":  ".build/PortalSGI/PYZ-00.pyz",
+    "checked_at":  "2026-12-07T19:59:21.975530+00:00",
+    "pyz_sha256":  "6f97eb880240081fe4447597c14fa7486198ddf07dd4a42d16f0464a25ce4c36",
+    "bytes":  17134282,
+    "valid":  true,
+    "checks":  [
+                   {
+                       "module":  "sgi.delivery_acceptance",
+                       "present":  true,
+                       "missing_contracts":  [
+
+                                             ]
+                   },
+                   {
+                       "module":  "sgi.operation_intake",
+                       "present":  true,
+                       "missing_contracts":  [
+
+                                             ]
+                   },
+                   {
+                       "module":  "sgi.native_service",
+                       "present":  true,
+                       "missing_contracts":  [
+
+                                             ]
+                   },
+                   {
+                       "module":  "sgi.enterprise_readiness",
+                       "present":  true,
+                       "missing_contracts":  [
+
+                                             ]
+                   }
+               ],
+    "build_commit":  "4a39bc7a8cc5a2ecdc945e95ff2c7b712cd28f2d",
+    "notes":  "Contratos encontrados no bytecode compilado. Não comprova execução por Windows."
+}

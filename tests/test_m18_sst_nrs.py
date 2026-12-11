@@ -13,6 +13,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from docx import Document
+from openpyxl import load_workbook
 
 from sgi.nr_rule_packs import evaluate_establishment_nrs, load_rule_packs
 from sgi.sst_engineering import (
@@ -21,7 +23,7 @@ from sgi.sst_engineering import (
     build_incidente_sst,
     _controls_for_nr,
 )
-from sgi.sst_exports import inspecao_sst_xlsx, incidente_sst_docx
+from sgi.sst_exports import gro_pgr_docx, gro_pgr_xlsx, inspecao_sst_xlsx, incidente_sst_docx, nrs_matrix_xlsx
 
 
 _COMPANY = SimpleNamespace(name='Acme Indústria Ltda')
@@ -50,6 +52,27 @@ def test_evaluate_establishment_nrs():
     assert 'rows' in result
     est = result['enquadramento'].get('establishment', '')
     assert est == 'Acme Indústria Ltda' or est == ''
+
+
+def test_all_nrs_workbook_sheets_are_printable_without_horizontal_splitting():
+    result = evaluate_establishment_nrs(_COMPANY, [], facts={}, scope_info=None, data_dir=None)
+    workbook = load_workbook(BytesIO(nrs_matrix_xlsx(result, company_name=_COMPANY.name)))
+    try:
+        assert len(workbook.sheetnames) == 4
+        for sheet in workbook.worksheets:
+            assert sheet.sheet_properties.pageSetUpPr.fitToPage
+            assert sheet.page_setup.orientation == sheet.ORIENTATION_LANDSCAPE
+            assert str(sheet.page_setup.paperSize) == sheet.PAPERSIZE_A3
+            assert sheet.page_setup.fitToWidth == 1
+            assert sheet.page_setup.fitToHeight == 0
+            assert sheet.print_title_rows
+        assert workbook['Matriz NRs'].print_title_rows == '$1:$4'
+        assert all(sheet.print_title_rows == '$1:$1' for sheet in workbook.worksheets[1:])
+        assert 'Nenhum alerta de revogação/impacto foi identificado' in str(
+            workbook['Revogações e Impacto']['D2'].value
+        )
+    finally:
+        workbook.close()
 
 
 # ---------------------------------------------------------------------------
@@ -91,6 +114,77 @@ def test_build_gro_pgr(mock_eval):
     assert result['data']['establishment'] == 'Acme Indústria Ltda'
     assert len(result['data']['risk_inventory']) >= 1
     assert result['data']['risk_inventory'][0]['nr_code'] == 'NR-12'
+
+
+def test_gro_exports_investigation_without_fabricating_probability_or_severity():
+    sources = [{
+        'id': 7, 'title': 'Registro interno de laboratório',
+        'text': 'A bancada eletromecânica utiliza prensa para montagem de peças.',
+    }]
+    data = build_gro_pgr([], None, sources, _COMPANY, facts={'NR-12': 'sim'})['data']
+    rows = data['risk_inventory']
+    assert any(item['nr_code'] == 'NR-12' for item in rows)
+    assert all(item['risk_score'] is None for item in rows)
+    assert all(item['probability'] is None and item['severity'] is None for item in rows)
+    assert data['summary']['pendente'] == len(rows)
+    assert data['summary']['alto'] == data['summary']['critico'] == 0
+
+    sheet = load_workbook(BytesIO(gro_pgr_xlsx(data))).active
+    assert all(sheet.cell(row, col).value is None for row in range(5, sheet.max_row + 1) for col in (6, 7))
+    assert sheet['H5'].value == 'Não classificado'
+    doc = Document(BytesIO(gro_pgr_docx(data)))
+    cells = [cell.text for table in doc.tables for row in table.rows for cell in row.cells]
+    assert 'Não classificado' in cells
+    assert not any('P=None' in cell or 'P=3' in cell for cell in cells)
+
+
+def test_gro_summary_labels_unclassified_items_and_caution_instead_of_zero_risk():
+    data = {
+        'establishment': 'Unidade sintética',
+        'summary': {'total_risks': 2, 'pendente': 2, 'critico': 0, 'alto': 0, 'moderado': 0},
+        'risk_inventory': [
+            {'risk_id': 'GRO-01', 'nr_code': 'NR-12', 'hazard_group': 'Mecânico',
+             'hazard_and_source': 'Prensa a verificar', 'risk_level': 'Não classificado',
+             'probability': None, 'severity': None, 'risk_score': None},
+            {'risk_id': 'GRO-02', 'nr_code': 'NR-10', 'hazard_group': 'Elétrico',
+             'hazard_and_source': 'Painel a verificar', 'risk_level': 'Não classificado',
+             'probability': None, 'severity': None, 'risk_score': None},
+        ],
+    }
+    sheet = load_workbook(BytesIO(gro_pgr_xlsx(data))).active
+    assert 'Não classificados: 2' in sheet['A2'].value
+    assert 'Crítico: 0' not in sheet['A2'].value
+    doc = Document(BytesIO(gro_pgr_docx(data)))
+    doc_text = '\n'.join(
+        [p.text for p in doc.paragraphs]
+        + [cell.text for table in doc.tables for row in table.rows for cell in row.cells]
+    )
+    assert 'Não classificados: 2' in doc_text
+    assert 'confirme exposição' in doc_text.casefold()
+
+
+def test_training_handoff_describes_sst_inputs_as_hypotheses_not_confirmed_critical_risks():
+    from sgi.routine_coordinator import build_cross_domain_links
+
+    links = build_cross_domain_links([
+        {'tool': 'gro_pgr'},
+        {'tool': 'curso', 'context_used': ['gro_pgr']},
+    ])
+    training = next(link for link in links if link['relation'] == 'feeds_training')
+    assert 'hipóteses' in training['summary'].casefold()
+    assert 'confirmar' in training['summary'].casefold()
+    assert 'riscos críticos' not in training['summary'].casefold()
+
+
+def test_generic_laboratory_word_does_not_infer_health_or_insalubrity_risks():
+    source = {
+        'id': 7, 'title': 'Registro interno de laboratório',
+        'text': 'A bancada eletromecânica utiliza prensa para montagem de peças.',
+    }
+    data = build_gro_pgr([], None, [source], _COMPANY)['data']
+    inferred_codes = {row['nr_code'] for row in data['risk_inventory']}
+    assert 'NR-12' in inferred_codes
+    assert not {'NR-15', 'NR-32'} & inferred_codes
 
 
 # ---------------------------------------------------------------------------

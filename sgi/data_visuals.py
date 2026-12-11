@@ -29,6 +29,49 @@ from .quality_visuals import (
 )
 
 
+def _dashboard_subtitle(
+    measurements: list[dict[str, Any]], target: float | None, *, join_mode: str = 'period'
+) -> str:
+    if join_mode == 'key':
+        goal = 'meta definida' if target is not None else 'meta não definida'
+        return f'Comparação por categoria; evolução temporal não aplicável; {goal}.'
+    periods = {
+        str(item.get('period') or item.get('key') or '').strip()
+        for item in measurements
+    } - {''}
+    latest_mom = measurements[-1].get('mom_pct') if measurements else None
+    goal = 'meta definida' if target is not None else 'meta não definida'
+    if len(periods) <= 1 and latest_mom is None:
+        availability = 'Período único' if periods else 'Sem períodos disponíveis'
+        return f'{availability}; tendência e variação MoM não calculáveis; {goal}.'
+    if len(periods) > 1:
+        trend = 'Tendência disponível'
+    else:
+        trend = 'Tendência não calculável'
+    mom = 'variação MoM disponível' if latest_mom is not None else 'variação MoM não calculável'
+    return f'{trend}; {mom}; {goal}.'
+
+
+def _dashboard_axis_bounds(values: list[float]) -> tuple[float, float]:
+    lower, upper = min(values), max(values)
+    span = upper - lower
+    tolerance = max(abs(lower), abs(upper), 1.0) * 1e-9
+    if span <= tolerance:
+        padding = max(abs(lower) * 0.05, 1e-6)
+        return lower - padding, upper + padding
+    padding = span * 0.14
+    return lower - padding, upper + padding
+
+
+def _dashboard_value_precision(lower: float, upper: float) -> int:
+    """Keep close, small values legible without adding needless decimal noise."""
+    step = abs(upper - lower) / 4
+    if step >= 1 or step == 0:
+        return 2
+    import math
+    return max(2, min(8, math.ceil(-math.log10(step)) + 1))
+
+
 def render_bi_dashboard_png(
     measurements: list[dict[str, Any]],
     *,
@@ -36,6 +79,8 @@ def render_bi_dashboard_png(
     company_name: str = '',
     unit: str = '',
     target: float | None = None,
+    higher_is_better: bool = True,
+    join_mode: str = 'period',
 ) -> bytes:
     """Render an executive BI KPI + trend line chart PNG with target line and MoM% cards."""
     width, height = 1320, 740
@@ -50,7 +95,7 @@ def render_bi_dashboard_png(
 
     draw.rectangle([(0, 0), (width, 72)], fill=PRIMARY)
     draw.text((24, 14), f'{title[:70]} — {company_name or "Portal SGI"}', fill=BG_WHITE, font=f_title)
-    draw.text((24, 44), 'Série calculada com variação MoM (%), tendência e comparação com meta.', fill=PRIMARY_LIGHT, font=f_sub)
+    draw.text((24, 44), _dashboard_subtitle(measurements, target, join_mode=join_mode), fill=PRIMARY_LIGHT, font=f_sub)
 
     vals = [float(m.get('value', 0)) for m in measurements]
     periods = [str(m.get('period') or m.get('key') or '') for m in measurements]
@@ -61,17 +106,31 @@ def render_bi_dashboard_png(
     t_status = latest.get('target_status') or ('Meta não definida' if target is None else '-')
 
     # Top KPI cards (4 cards)
-    cards = [
-        ('ÚLTIMO VALOR', f'{latest_val:,.2f} {unit}'.strip() if latest_val is not None else '-', PRIMARY_LIGHT, PRIMARY),
-        ('VARIAÇÃO MoM', (f'{mom:+.2f}%' if mom is not None else '—'), BG_SOFT, ACCENT),
-        ('MÉDIA DO PERÍODO', f'{avg_val:,.2f} {unit}'.strip() if avg_val is not None else '-', BG_SOFT, TEXT_DARK),
-        (
-            'STATUS DA META',
-            str(t_status).upper(),
-            GREEN_BG if 'atingida' in str(t_status) else (RED_BG if target is not None else BG_SOFT),
-            GREEN if 'atingida' in str(t_status) else (RED if target is not None else TEXT_MUTED),
-        ),
-    ]
+    if join_mode == 'key':
+        within_target = sum(
+            1 for value in vals if target is not None and (
+                value >= target if higher_is_better else value <= target
+            )
+        )
+        meta_card = f'{within_target}/{len(vals)} dentro' if target is not None and vals else ('—' if target is None else 'Sem dados')
+        cards = [
+            ('CATEGORIAS', f'{len(vals)}', PRIMARY_LIGHT, PRIMARY),
+            ('META POR CATEGORIA', meta_card, GREEN_BG if target is not None and within_target == len(vals) else (RED_BG if target is not None else BG_SOFT), GREEN if target is not None and within_target == len(vals) else (RED if target is not None else TEXT_MUTED)),
+            ('MÉDIA DAS CATEGORIAS', f'{avg_val:,.2f} {unit}'.strip() if avg_val is not None else '-', BG_SOFT, TEXT_DARK),
+            ('META', f'{target:,.2f} {unit}'.strip() if target is not None else 'Não definida', BG_SOFT, TEXT_MUTED),
+        ]
+    else:
+        cards = [
+            ('ÚLTIMO VALOR', f'{latest_val:,.2f} {unit}'.strip() if latest_val is not None else '-', PRIMARY_LIGHT, PRIMARY),
+            ('VARIAÇÃO MoM', (f'{mom:+.2f}%' if mom is not None else '—'), BG_SOFT, ACCENT),
+            ('MÉDIA DO PERÍODO', f'{avg_val:,.2f} {unit}'.strip() if avg_val is not None else '-', BG_SOFT, TEXT_DARK),
+            (
+                'STATUS DA META',
+                str(t_status).upper(),
+                GREEN_BG if 'atingida' in str(t_status) else (RED_BG if target is not None else BG_SOFT),
+                GREEN if 'atingida' in str(t_status) else (RED if target is not None else TEXT_MUTED),
+            ),
+        ]
     cw = 292
     for idx, (clbl, cval, bg, fg) in enumerate(cards):
         cx1 = 28 + idx * (cw + 22)
@@ -90,10 +149,8 @@ def render_bi_dashboard_png(
     scale_vals = list(vals)
     if target is not None:
         scale_vals.append(float(target))
-    vmin, vmax = min(scale_vals), max(scale_vals)
-    span = max(vmax - vmin, 1e-6)
-    vmin -= span * 0.14
-    vmax += span * 0.14
+    vmin, vmax = _dashboard_axis_bounds(scale_vals)
+    decimals = _dashboard_value_precision(vmin, vmax)
 
     def y_of(v: float) -> int:
         return int(bottom - ((v - vmin) / (vmax - vmin)) * (bottom - top))
@@ -102,12 +159,12 @@ def render_bi_dashboard_png(
         gv = vmin + (vmax - vmin) * (i / 4.0)
         gy = y_of(gv)
         draw.line([(left, gy), (right, gy)], fill=GRID, width=1)
-        draw.text((16, gy - 7), f'{gv:,.2f}', fill=TEXT_MUTED, font=f_axis)
+        draw.text((16, gy - 7), f'{gv:,.{decimals}f}', fill=TEXT_MUTED, font=f_axis)
 
     if target is not None:
         yt = y_of(float(target))
         _draw_dashed_h_line(draw, left, right, yt, RED, width=2)
-        draw.text((right + 8, yt - 7), f'Meta={target:,.2f}', fill=RED, font=f_axis)
+        draw.text((right + 8, yt - 7), f'Meta={target:,.{decimals}f}', fill=RED, font=f_axis)
 
     n = len(vals)
     pts = []
@@ -115,13 +172,21 @@ def render_bi_dashboard_png(
         px = left + 26 + int((idx / max(1, n - 1)) * max(1, (right - left - 52)))
         py = y_of(v)
         pts.append((px, py))
-    if len(pts) >= 2:
+    if join_mode == 'key':
+        category_width = max(1, (right - left - 52) // max(1, n))
+        bar_width = min(48, max(10, int(category_width * 0.62)))
+        for idx, (px, py) in enumerate(pts):
+            draw.rectangle(
+                [(px - bar_width // 2, py), (px + bar_width // 2, bottom - 1)],
+                fill=PRIMARY,
+            )
+    elif len(pts) >= 2:
         draw.line(pts, fill=BLUE_LINE, width=3)
 
     step_x = max(1, n // 12)
     for idx, (px, py) in enumerate(pts):
         draw.ellipse([(px - 5, py - 5), (px + 5, py + 5)], fill=PRIMARY, outline=BG_WHITE, width=2)
-        draw.text((px - 18, py - 20), f'{vals[idx]:,.2f}', fill=TEXT_DARK, font=f_axis)
+        draw.text((px - 24, py - 20), f'{vals[idx]:,.{decimals}f}', fill=TEXT_DARK, font=f_axis)
         if idx == 0 or idx == n - 1 or idx % step_x == 0:
             draw.text((px - 22, bottom + 8), periods[idx][:10], fill=TEXT_MUTED, font=f_axis)
 
@@ -131,7 +196,7 @@ def render_bi_dashboard_png(
 
 def render_data_quality_png(datasets_quality: list[dict[str, Any]], *, company_name: str = '') -> bytes:
     """Render a visual data-quality audit chart per dataset/sheet."""
-    items = list(datasets_quality or [])[:10]
+    items = list(datasets_quality or [])
     width = 1240
     row_h = 54
     height = max(340, 145 + len(items) * row_h + 55)
@@ -160,7 +225,12 @@ def render_data_quality_png(datasets_quality: list[dict[str, Any]], *, company_n
         contra = len(qi.get('contradictory_records') or [])
         total_issues = miss + dups + units + contra
 
-        lbl = f"{ds.get('filename', '')} [{ds.get('sheet') or 'principal'}] (cab. linha {ds.get('header_row', 1)}, {ds.get('rows_count', 0)} lin.)"[:58]
+        lbl = f"{ds.get('filename', '')} [{ds.get('sheet') or 'principal'}] (cab. linha {ds.get('header_row', 1)}, {ds.get('rows_count', 0)} lin.)"
+        if draw.textbbox((0, 0), lbl, font=f_lbl)[2] > 490:
+            candidate = lbl
+            while candidate and draw.textbbox((0, 0), candidate + '…', font=f_lbl)[2] > 490:
+                candidate = candidate[:-1]
+            lbl = candidate.rstrip() + '…'
         draw.text((24, y + 12), lbl, fill=TEXT_DARK, font=f_lbl)
 
         bg = RED_BG if (units > 0 or contra > 0) else (AMBER_BG if total_issues > 0 else GREEN_BG)

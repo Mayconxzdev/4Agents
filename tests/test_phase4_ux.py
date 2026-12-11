@@ -311,6 +311,54 @@ def test_job_screen_displays_granular_progress_provider_warnings_and_open_folder
         s.close()
 
 
+def test_job_screen_localizes_terminal_progress_stage(tmp_path, monkeypatch):
+    os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+    from PySide6.QtWidgets import QApplication
+    import native_main
+
+    app = QApplication.instance() or QApplication([])
+    service = Service(tmp_path / 'data')
+    monkeypatch.setattr(service, 'discover_ai', lambda: [])
+    try:
+        company_id = service.add_company('Empresa Sintética — Progresso')
+        with service.factory() as db:
+            job = ConsultationJob(
+                company_id=company_id,
+                request_text='Calcular indicador',
+                options={},
+                steps=['indicadores'],
+                progress={'stage': 'concluido', 'percent': 100},
+                results=[],
+                cursor=1,
+                status='aguardando revisão',
+                automatic=True,
+            )
+            db.add(job)
+            db.commit()
+            job_id = job.id
+
+        window = native_main.Window(service)
+        window.timer.stop()
+        try:
+            window.job(company_id, job_id)
+            window.show()
+            app.processEvents()
+            assert 'Concluído' in window.jobstate.text()
+            assert 'concluido' not in window.jobstate.text()
+            screenshot = tmp_path / 'job-terminal-stage.png'
+            assert window.grab().save(str(screenshot))
+            assert screenshot.is_file() and screenshot.stat().st_size > 0
+        finally:
+            window.pool.waitForDone(5000)
+            app.processEvents()
+            window.pending.clear()
+            window.close()
+            window.deleteLater()
+            app.processEvents()
+    finally:
+        service.close()
+
+
 def test_parse_ollama_pull_line_real_outputs():
     from native_review_ui import parse_ollama_pull_line
 

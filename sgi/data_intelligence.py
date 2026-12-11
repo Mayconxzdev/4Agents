@@ -828,19 +828,26 @@ def execute_multisource_join(
     if not num_cols_a or not num_cols_b:
         raise ValueError('Ambas as fontes precisam possuir ao menos uma coluna numérica para cálculo cruzado.')
 
-    col_meta_a = next((c for c in num_cols_a if c['name'] == spec.get('value_col_a')), num_cols_a[0])
-    col_meta_b = next((c for c in num_cols_b if c['name'] == spec.get('value_col_b')), num_cols_b[0])
+    def select_numeric_column(columns, name, filename):
+        if not name:
+            return columns[0]
+        column = next((c for c in columns if c['name'] == name), None)
+        if column is None:
+            raise ValueError(f'Não foi encontrada a coluna numérica "{name}" em {filename}. Confirme a coluna para calcular.')
+        return column
+
+    col_meta_a = select_numeric_column(num_cols_a, spec.get('value_col_a'), ds_a['filename'])
+    col_meta_b = select_numeric_column(num_cols_b, spec.get('value_col_b'), ds_b['filename'])
     val_col_a = col_meta_a['name']
     val_col_b = col_meta_b['name']
     operation = spec.get('operation') or 'razao'
     if operation not in ('percentual', 'razao', 'diferenca', 'soma'):
         raise ValueError('Operação de cruzamento inválida.')
 
-    # Check unit compatibility BEFORE computing when summing, subtracting, or computing percentage
     units_a = list(col_meta_a.get('units_detected') or [])
     units_b = list(col_meta_b.get('units_detected') or [])
-    target_unit_a = units_a[0] if len(units_a) == 1 else ''
-    target_unit_b = units_b[0] if len(units_b) == 1 else ''
+    target_unit_a = units_a[0] if units_a else ''
+    target_unit_b = units_b[0] if units_b else ''
 
     # Intra-column unit incompatibility check
     for ds_lbl, col_n, us in ((ds_a['filename'], val_col_a, units_a), (ds_b['filename'], val_col_b, units_b)):
@@ -849,15 +856,16 @@ def execute_multisource_join(
             if len(fams) > 1:
                 raise ValueError(f'Unidades incompatíveis na coluna "{col_n}" de {ds_lbl}: {", ".join(us)}. Corrija a planilha antes de calcular.')
 
-    canonical_unit = target_unit_a or target_unit_b
-    if target_unit_a and target_unit_b and target_unit_a != target_unit_b and operation in ('soma', 'diferenca', 'percentual'):
-        fam_a = _UNIT_FAMILIES.get(target_unit_a, (target_unit_a, Decimal(1)))[0]
-        fam_b = _UNIT_FAMILIES.get(target_unit_b, (target_unit_b, Decimal(1)))[0]
-        if fam_a != fam_b:
-            raise ValueError(
-                f'Unidades incompatíveis entre fontes ("{val_col_a}" em {target_unit_a} vs "{val_col_b}" em {target_unit_b}) '
-                f'para a operação "{operation}". Não é permitido somar ou dividir dimensões diferentes sem definição explícita.'
-            )
+    fam_a = _UNIT_FAMILIES.get(target_unit_a, (target_unit_a, Decimal(1)))[0]
+    fam_b = _UNIT_FAMILIES.get(target_unit_b, (target_unit_b, Decimal(1)))[0]
+    same_dimension = fam_a == fam_b
+    both_labelled = bool(target_unit_a and target_unit_b)
+    if not same_dimension and operation != 'razao':
+        raise ValueError(
+            f'Unidades incompatíveis entre fontes ("{val_col_a}" em {target_unit_a or "sem unidade"} '
+            f'e "{val_col_b}" em {target_unit_b or "sem unidade"}) para a operação "{operation}". '
+            'Padronize as unidades na planilha antes de calcular.'
+        )
 
     def aggregate_ds(ds: dict[str, Any], kcol: str, vcol: str, conv_unit: str) -> tuple[dict[str, Decimal], dict[str, list[str]], dict[str, list[int]]]:
         ki = ds['headers'].index(kcol)
@@ -867,8 +875,6 @@ def execute_multisource_join(
         sums: dict[str, Decimal] = defaultdict(lambda: Decimal(0))
         cells: dict[str, list[str]] = defaultdict(list)
         rnums: dict[str, list[int]] = defaultdict(list)
-        col_units = next((c['units_detected'] for c in ds['columns'] if c['name'] == vcol), [])
-        base_u = conv_unit or (col_units[0] if col_units else '')
         for r_idx, row in enumerate(ds['raw_rows']):
             phys_row = ds['positions'][r_idx] if r_idx < len(ds['positions']) else (ds['header_row'] + 1 + r_idx)
             raw_k = row[ki]
@@ -876,17 +882,26 @@ def execute_multisource_join(
                 continue
             k = period(raw_k) if join_mode == 'period' else _clean_cell(raw_k)
             val_dec, u = parse_value_with_unit(row[vi])
-            if u and base_u and u != base_u:
-                val_dec = _convert_unit_if_compatible(val_dec, u, base_u)
+            if conv_unit and not u:
+                raise ValueError(
+                    f'{ds["filename"]}, célula {vl}{phys_row}: valor sem unidade na coluna "{vcol}". '
+                    'Padronize as unidades na planilha antes de calcular.'
+                )
+            val_dec = _convert_unit_if_compatible(val_dec, u, conv_unit)
             sums[k] += val_dec
             rnums[k].append(phys_row)
             if len(cells[k]) < 16:
                 cells[k].extend([f'{kl}{phys_row}', f'{vl}{phys_row}'])
         return sums, cells, rnums
 
-    agg_unit = canonical_unit if (target_unit_a and target_unit_b and _UNIT_FAMILIES.get(target_unit_a, ('',))[0] == _UNIT_FAMILIES.get(target_unit_b, ('_',))[0]) else ''
-    sums_a, cells_a, rows_a = aggregate_ds(ds_a, key_a, val_col_a, agg_unit)
-    sums_b, cells_b, rows_b = aggregate_ds(ds_b, key_b, val_col_b, agg_unit)
+    normalized_unit_b = target_unit_a if same_dimension else target_unit_b
+    sums_a, cells_a, rows_a = aggregate_ds(ds_a, key_a, val_col_a, target_unit_a)
+    sums_b, cells_b, rows_b = aggregate_ds(ds_b, key_b, val_col_b, normalized_unit_b)
+    result_unit = target_unit_a or 'índice'
+    if operation == 'percentual':
+        result_unit = '%'
+    elif operation == 'razao':
+        result_unit = 'índice' if same_dimension else f'{target_unit_a or val_col_a}/{target_unit_b or val_col_b}'
 
     common_keys = sorted(set(sums_a) & set(sums_b))
     if not common_keys:
@@ -935,9 +950,9 @@ def execute_multisource_join(
     higher = spec.get('higher_is_better', True)
     measurements = enrich_measurements(measurements, target=target, higher_is_better=higher)
 
-    # Trend computation (linear slope over ordered index)
-    trend = 'estável'
-    if len(measurements) >= 2:
+    # A categorical key has no temporal order. Never interpret its sort order as a trend.
+    trend = None if join_mode == 'key' else 'estável'
+    if join_mode != 'key' and len(measurements) >= 2:
         ys = [m['value'] for m in measurements]
         n = len(ys)
         xs = list(range(n))
@@ -954,8 +969,10 @@ def execute_multisource_join(
     return {
         'operation': operation,
         'join_mode': join_mode,
+        'target': target,
+        'higher_is_better': bool(higher),
         'cardinality': cardinality,
-        'unit': '%' if operation == 'percentual' else (agg_unit or 'índice'),
+        'unit': result_unit,
         'trend': trend,
         'source_a': {'filename': ds_a['filename'], 'sheet': ds_a['sheet'], 'header_row': ds_a['header_row'], 'key_col': key_a, 'value_col': val_col_a, 'document_id': ds_a.get('document_id'), 'sha256': ds_a.get('sha256', '')},
         'source_b': {'filename': ds_b['filename'], 'sheet': ds_b['sheet'], 'header_row': ds_b['header_row'], 'key_col': key_b, 'value_col': val_col_b, 'document_id': ds_b.get('document_id'), 'sha256': ds_b.get('sha256', '')},

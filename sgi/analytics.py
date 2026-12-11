@@ -274,10 +274,13 @@ def enrich_measurements(measurements, *, target=None, higher_is_better=True):
     target_dec = decimal(target) if target is not None else None
     enriched = []
     prev_val = None
+    previous_month = None
     for item in measurements:
         entry = dict(item)
         val_dec = Decimal(str(entry['value']))
-        if prev_val is None:
+        year_month = re.fullmatch(r'(\d{4})-(0[1-9]|1[0-2])', str(entry.get('period', '')))
+        month_index = int(year_month[1]) * 12 + int(year_month[2]) if year_month else None
+        if previous_month is None or month_index != previous_month + 1:
             entry['mom_abs'] = None
             entry['mom_pct'] = None
         else:
@@ -303,6 +306,7 @@ def enrich_measurements(measurements, *, target=None, higher_is_better=True):
                 entry['target_status'] = 'atingida' if val_dec <= target_dec else 'acima da meta'
         enriched.append(entry)
         prev_val = val_dec
+        previous_month = month_index
     return enriched
 
 
@@ -320,7 +324,10 @@ def calculate(raw, filename, sheet, period_col, value_col, operation, denominato
     di = headers.index(denominator_col) if operation == 'percentual' else None
     ranges = defaultdict(list)
     sample_cells = defaultdict(list)
-    units_seen: set[str] = set()
+    # The series (including its intermonth comparisons) must use one scale.
+    # Keep the empty unit during validation: a cell without a label does not
+    # establish that it uses the same unit as an explicitly labeled cell.
+    expected_unit: str | None = None
     start_row_num = (header_info.get('header_row') or 1) + 1
     from openpyxl.utils import get_column_letter
     col_letters = [get_column_letter(headers.index(name) + 1) for name in dict.fromkeys(
@@ -341,17 +348,24 @@ def calculate(raw, filename, sheet, period_col, value_col, operation, denominato
                     for cl in col_letters:
                         sample_cells[p].append(f'{cl}{physical}')
             if operation != 'contagem':
-                val_dec, u = (parse_value_with_unit(row[vi]) if auto_detect_header else (decimal(row[vi]), ''))
-                if u:
-                    units_seen.add(u)
-                g[0] += val_dec
+                num, unit = parse_value_with_unit(row[vi]) if auto_detect_header else (decimal(row[vi]), '')
+                if expected_unit is None:
+                    expected_unit = unit
+                elif unit != expected_unit:
+                    raise ValueError(
+                        f'Unidades inconsistentes na coluna "{value_col}": '
+                        f'{expected_unit or "sem unidade"} e {unit or "sem unidade"}. '
+                        'Padronize os valores na planilha antes de calcular.'
+                    )
+                g[0] += num
             if operation == 'percentual':
-                num, u_n = (parse_value_with_unit(row[vi]) if auto_detect_header else (decimal(row[vi]), ''))
-                den, u_d = (parse_value_with_unit(row[di]) if auto_detect_header else (decimal(row[di]), ''))
-                if u_n:
-                    units_seen.add(u_n)
-                if u_d:
-                    units_seen.add(u_d)
+                den, denominator_unit = parse_value_with_unit(row[di]) if auto_detect_header else (decimal(row[di]), '')
+                if denominator_unit != expected_unit:
+                    raise ValueError(
+                        f'Unidades inconsistentes entre "{value_col}" e "{denominator_col}": '
+                        f'{expected_unit or "sem unidade"} e {denominator_unit or "sem unidade"}. '
+                        'Padronize o numerador e o denominador na planilha antes de calcular.'
+                    )
                 if num < 0 or den < 0 or num > den:
                     raise ValueError('Percentual requer 0 <= numerador <= denominador por linha')
                 g[1] += den
@@ -370,7 +384,7 @@ def calculate(raw, filename, sheet, period_col, value_col, operation, denominato
         'header_row': header_info.get('header_row', 1),
         'sheet': sheet,
         'operation': operation,
-        'units_detected': sorted(units_seen),
+        'units_detected': [expected_unit] if expected_unit else [],
         'measurements': values,
     }
     if trace:

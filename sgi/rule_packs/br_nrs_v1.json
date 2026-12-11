@@ -1,6 +1,6 @@
 {
   "pack_id": "br-nrs-mte",
-  "version": "2026.1",
+  "version": "2026.2",
   "schema_version": 1,
   "jurisdiction": "BR",
   "source_url": "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes",
@@ -11,6 +11,7 @@
       "title": "Inspeção Prévia (REVOGADA)",
       "vigencia_status": "revogada",
       "revocation_act": "Portaria SEPRT nº 915, de 30 de julho de 2019",
+      "official_url": "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/norma-regulamentadora-no-2-nr-2",
       "patterns": ["nr-02", "nr 02", "nr-2", "nr 2", "inspecao previa", "cai - certificado de aprovacao de instalacoes"],
       "guidance": "A NR-02 foi revogada pela Portaria SEPRT 915/2019. Atualize procedimentos e manuais que ainda exijam CAI."
     },
@@ -18,7 +19,8 @@
       "code": "NR-27",
       "title": "Registro Profissional do Técnico de Segurança do Trabalho (REVOGADA)",
       "vigencia_status": "revogada",
-      "revocation_act": "Portaria GM nº 262, de 29 de maio de 2008",
+      "revocation_act": "Portaria MTE nº 262, de 29 de maio de 2008",
+      "official_url": "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/norma-regulamentadora-no-27-nr-27",
       "patterns": ["nr-27", "nr 27"],
       "guidance": "A NR-27 foi revogada pela Portaria GM 262/2008. Remova referências obsoletas à NR-27 dos documentos internos."
     }
@@ -253,6 +255,14 @@
       "title": "Segurança em Instalações e Serviços em Eletricidade",
       "category": "atividade",
       "vigencia_status": "vigente",
+      "edition_transition": {
+        "official_url": "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/norma-regulamentadora-no-10-nr-10",
+        "previous_portaria": "Portaria SEPRT nº 915, de 30 de julho de 2019",
+        "latest_portaria": "Portaria MTE nº 737, de 29 de maio de 2026",
+        "published_on": "2026-06-01",
+        "effective_from": "2027-06-01",
+        "note": "O prazo especial do art. 3º referente à alínea e do subitem 10.6.4 é 01/06/2028 para as instalações elétricas existentes em 01/06/2027. Confirmar a situação da instalação com profissional habilitado."
+      },
       "screening_question": "Existem intervenções em instalações elétricas, painéis energizados ou subestações?",
       "cnae_prefixes": ["35", "4221", "4321", "33"],
       "signals": {
@@ -384,7 +394,7 @@
         "activities": ["insalubridade", "ltcat", "laudo de insalubridade"],
         "equipment": [],
         "exposures": ["ruido continuo", "calor", "radiacao ionizante", "poeira mineral", "silica", "agente biologico", "benzeno", "frio"],
-        "installations": ["camara fria", "laboratorio", "hospital"]
+        "installations": ["camara fria", "laboratorio clinico", "laboratorio de microbiologia", "hospital"]
       },
       "exceptions": [],
       "required_documents": [
@@ -757,13 +767,13 @@
       "cnae_prefixes": ["86", "87"],
       "signals": {
         "activities": ["servico de saude", "assistencia a saude", "coleta laboratorial", "enfermagem", "atendimento medico", "odontologia", "radiologia"],
-        "equipment": ["perfurocortante", "agulha", "autoclave", "raio-x", "tomografo", "centrifuga"],
+        "equipment": ["perfurocortante", "perfurocortantes", "agulha", "autoclave", "raio-x", "tomografo", "centrifuga"],
         "exposures": ["material biologico", "sangue", "fluido biologico", "radiacao ionizante", "quimioterapico"],
-        "installations": ["hospital", "clinica", "laboratorio", "posto de coleta", "ambulatorio", "uti"]
+        "installations": ["hospital", "clinica", "laboratorio clinico", "laboratorio de analises clinicas", "posto de coleta", "ambulatorio", "uti"]
       },
       "exceptions": [],
       "required_documents": [
-        {"name": "PGRSS, Plano de Prevenção de Riscos com Perfurocortantes e Programa de Imunização (NR-32)", "patterns": ["pgrss", "perfurocortante", "imunizacao", "vacinacao", "nr-32", "material biologico"], "periodicity_days": 365}
+        {"name": "PGRSS, Plano de Prevenção de Riscos com Perfurocortantes e Programa de Imunização (NR-32)", "patterns": ["pgrss", "perfurocortante", "perfurocortantes", "imunizacao", "vacinacao", "nr-32", "material biologico"], "periodicity_days": 365}
       ],
       "trainings": [
         {"name": "Capacitação em Biossegurança, Perfurocortantes e Resíduos de Saúde (NR-32)", "periodicity_months": 12, "audience": "Profissionais de saúde, coleta, laboratório e higienização"}

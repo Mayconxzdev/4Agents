@@ -456,8 +456,6 @@ def evaluate_pedagogical_coverage(
         issues.append(f'Cobertura de atividades práticas/casos abaixo de 75% ({practical_coverage_pct}%).')
     if modules and grounded_mods < len(modules):
         issues.append(f'{len(modules) - grounded_mods} módulo(s) sem vínculo explícito a fonte autorizada.')
-    if obj_q == 0 and len(questions) >= 2:
-        issues.append('Avaliação sem questões objetivas (múltipla escolha A/B/C/D).')
 
     bloom_dist: dict[str, int] = {}
     for o in (lg.get('objectives') or []):
@@ -582,16 +580,23 @@ def build_instructor_guide_and_support(
             sents = [s.strip() for s in re.split(r'(?<=[.!?])\s+', str(parsed['theory'] or '')) if len(s.strip()) >= 20]
             takeaways = sents[:3] or [f'Aplicar os requisitos centrais de {mod_title}.']
 
+        # Pontos de corte acumulados: o arredondamento não aumenta a carga horária.
+        offsets = [0, round(mins * 0.15), round(mins * 0.60), round(mins * 0.90), mins]
+        guidance = [
+            f'Conectar o tema "{mod_title}" à rotina prática de {audience}',
+            'Expor os fundamentos e critérios técnicos da apostila/slides',
+            'Conduzir o estudo de caso e atividade prática em duplas/grupos',
+            'Debater respostas com base na rubrica e verificar a aprendizagem',
+        ]
         unit_guides.append({
             'module_order': idx,
             'title': mod_title,
             'minutes': mins,
             'bloom_level': lg_m.get('bloom_level', 'Compreender'),
             'facilitation_steps': [
-                f'Conectar o tema "{mod_title}" à rotina prática de {audience} ({max(5, round(mins * 0.15))} min).',
-                f'Expor os fundamentos e critérios técnicos da apostila/slides ({max(10, round(mins * 0.45))} min).',
-                f'Conduzir o estudo de caso e atividade prática em duplas/grupos ({max(10, round(mins * 0.30))} min).',
-                f'Debater respostas com base na rubrica e consolidar os pontos-chave ({max(5, round(mins * 0.10))} min).',
+                f'{step} ({end - start} min).'
+                for step, start, end in zip(guidance, offsets[:-1], offsets[1:])
+                if end > start
             ],
             'trigger_question': f'Na rotina de {company_name}, onde ocorrem mais desvios ou dúvidas em "{mod_title}"?',
             'common_pitfalls': 'Evite tratar o procedimento de forma genérica; exija que os participantes apontem qual registro comprova a execução.',

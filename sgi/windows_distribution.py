@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -24,7 +25,7 @@ import zipfile
 
 
 APP_NAME = 'Portal SGI'
-APP_VERSION = '2.3.0'
+APP_VERSION = '2.3.2'
 
 
 # ---------------------------------------------------------------------------
@@ -221,6 +222,79 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: f.read(65536), b''):
             h.update(chunk)
     return h.hexdigest()
+
+
+def record_distribution_signature(
+    manifest_path: str | Path,
+    artifact_path: str | Path,
+    *,
+    phase: str,
+    publisher: str,
+    authenticode_status: str,
+    certificate_thumbprint: str,
+    certificate_expires: str,
+) -> dict[str, Any]:
+    """Record a verified Authenticode signature using the post-sign artifact hash.
+
+    This helper never creates or validates a signature. Callers must first verify
+    the certificate and Authenticode result with Windows tooling.
+    """
+    if phase not in ('Payload', 'Installer'):
+        raise ValueError('phase deve ser Payload ou Installer')
+    if authenticode_status != 'Valid':
+        raise ValueError('Somente uma assinatura Authenticode Valid pode entrar no manifesto')
+    if not all(str(value or '').strip() for value in (publisher, certificate_thumbprint, certificate_expires)):
+        raise ValueError('Informe publicador, thumbprint e validade do certificado verificado')
+
+    manifest_file = Path(manifest_path).expanduser().resolve()
+    artifact = Path(artifact_path).expanduser().resolve()
+    if not artifact.is_file():
+        raise FileNotFoundError(artifact)
+    manifest = json.loads(manifest_file.read_text(encoding='utf-8-sig'))
+    artifact_name = artifact.name
+    if phase == 'Payload':
+        entries = manifest.get('payload') or []
+        if not any(Path(entry.get('path', '')).name == artifact_name for entry in entries):
+            raise ValueError('Executável não consta no manifesto de integridade do payload')
+    else:
+        registered = str(manifest.get('installer') or manifest.get('file') or '').strip()
+        if not registered or Path(registered).name != artifact_name:
+            raise ValueError('Instalador não corresponde ao artefato registrado no manifesto')
+
+    evidence = {
+        'signed': True,
+        'phase': phase,
+        'artifact': artifact_name,
+        'sha256': _sha256_file(artifact),
+        'bytes': artifact.stat().st_size,
+        'publisher': str(publisher).strip(),
+        'authenticode_status': authenticode_status,
+        'certificate_thumbprint': re.sub(r'\s+', '', str(certificate_thumbprint)).upper(),
+        'certificate_expires': str(certificate_expires),
+        'verified_at': datetime.now(timezone.utc).isoformat(),
+    }
+    if phase == 'Payload':
+        manifest['payload_signature'] = evidence
+    else:
+        manifest.update({
+            'signed': True,
+            'sha256': evidence['sha256'],
+            'bytes': evidence['bytes'],
+            'publisher': evidence['publisher'],
+            'authenticode_status': authenticode_status,
+            'certificate_thumbprint': evidence['certificate_thumbprint'],
+            'certificate_expires': evidence['certificate_expires'],
+            'signed_at': evidence['verified_at'],
+        })
+        manifest['signature'] = evidence
+
+    temporary = manifest_file.with_name(f'.{manifest_file.name}.{uuid4().hex}.tmp')
+    try:
+        temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        temporary.replace(manifest_file)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return evidence
 
 
 def create_versioned_snapshot(

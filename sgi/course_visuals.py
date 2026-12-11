@@ -66,13 +66,37 @@ def _to_png_bytes(img: Image.Image) -> bytes:
     return buf.getvalue()
 
 
+def _fit_text_to_width(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, max_width: int) -> str:
+    text = str(text or '').strip()
+    if not text:
+        return ''
+
+    def fits(value: str) -> bool:
+        box = draw.textbbox((0, 0), value, font=font)
+        return box[2] - box[0] <= max_width
+
+    if fits(text):
+        return text
+
+    candidate = text
+    while candidate:
+        candidate = candidate.rsplit(' ', 1)[0] if ' ' in candidate else candidate[:-1]
+        candidate = candidate.rstrip()
+        if fits(candidate + '…'):
+            return candidate + '…'
+    return '…'
+
+
 def render_learning_graph_png(
     learning_graph: dict[str, Any],
     course_title: str,
     company_name: str,
     palette: dict[str, Any],
+    *,
+    module_start: int = 0,
+    page_size: int = 8,
 ) -> bytes:
-    """Render an executive LearningGraph diagram showing Prerequisites -> Modules -> Practices -> Objectives."""
+    """Render one explicitly scoped LearningGraph page."""
     W, H = 1400, 820
     bg = palette.get('bg_light_rgb', (244, 247, 249))
     primary = palette.get('primary_rgb', (15, 76, 92))
@@ -94,8 +118,9 @@ def render_learning_graph_png(
     # Top banner
     d.rectangle([0, 0, W, 96], fill=dark)
     d.rectangle([0, 96, W, 102], fill=accent)
-    d.text((38, 18), f'GRAFO DE APRENDIZAGEM (LEARNINGGRAPH)  •  {company_name[:45].upper()}', fill=(210, 232, 240), font=f_sub)
-    d.text((38, 44), course_title[:78], fill=(255, 255, 255), font=f_title)
+    company_label = f'GRAFO DE APRENDIZAGEM (LEARNINGGRAPH)  •  {company_name.upper()}'
+    d.text((38, 18), _fit_text_to_width(d, company_label, f_sub, W - 76), fill=(210, 232, 240), font=f_sub)
+    d.text((38, 44), _fit_text_to_width(d, course_title, f_title, W - 76), fill=(255, 255, 255), font=f_title)
 
     # Column Headers
     cols = [
@@ -109,8 +134,11 @@ def render_learning_graph_png(
         d.text((x + 14, 134), title, fill=(255, 255, 255), font=f_col)
 
     prereqs = (learning_graph.get('prerequisites') or ['Conhecimento básico'])[:4]
-    mods = (learning_graph.get('modules') or [])[:8]
-    trace = (learning_graph.get('traceability_matrix') or [])[:8]
+    all_mods = list(learning_graph.get('modules') or [])
+    mods = all_mods[max(0, module_start):max(0, module_start) + max(1, page_size)]
+    orders = {m.get('order') for m in mods}
+    all_trace = list(learning_graph.get('traceability_matrix') or [])
+    trace = [r for r in all_trace if r.get('module_order') in orders]
     nodes = learning_graph.get('nodes') or []
     assess_nodes = [n for n in nodes if n.get('kind') == 'assessment']
 
@@ -162,7 +190,7 @@ def render_learning_graph_png(
             _arrow(d, mod_centers[m['order']][1] + 2, mod_centers[m['order']][2], 706, y + box_h // 2, primary, width=2)
 
     # Col 4: Objectives & Bloom
-    obj_rows = trace[:len(mods) or 6]
+    obj_rows = trace or all_trace[:6]
     n_o = max(1, len(obj_rows))
     o_slot = min(115, max(64, (H - 240) // n_o))
     for idx, tr in enumerate(obj_rows):
@@ -174,12 +202,39 @@ def render_learning_graph_png(
         d.text((1072, y + 7), f"[{tr.get('bloom_level', 'Aplicar')}] {'Coberto' if tr.get('covered') else 'Lacuna'}", fill=out_c, font=f_box_b)
         for li, ln in enumerate(_wrap_text(d, tr.get('objective', ''), f_box, 280, max_lines=2)):
             d.text((1072, y + 26 + li * 16), ln, fill=text_c, font=f_box)
-        _arrow(d, 1022, min(H - 70, 184 + min(idx, len(mods) - 1) * slot_h + (slot_h - 10) // 2), 1056, y + box_h // 2, out_c, width=2)
+        if mods:
+            source_idx = min(idx, len(mods) - 1)
+            _arrow(d, 1022, min(H - 70, 184 + source_idx * slot_h + (slot_h - 10) // 2), 1056, y + box_h // 2, out_c, width=2)
 
     # Footer
     d.rectangle([0, H - 40, W, H], fill=bg)
-    d.text((38, H - 28), f'Total: {len(mods)} módulos • {len(assess_nodes)} questões avaliativas • Validação pedagógica humana obrigatória antes da aplicação.', fill=muted_c, font=f_box)
+    visible_start = min(max(0, module_start), len(all_mods)) + 1 if all_mods else 0
+    visible_end = min(max(0, module_start) + max(1, page_size), len(all_mods))
+    scope = f'Exibindo módulos {visible_start}–{visible_end} de {len(all_mods)}' if all_mods else 'Nenhum módulo cadastrado'
+    d.text((38, H - 28), f'{scope} • {len(assess_nodes)} questões no curso • Validação pedagógica humana obrigatória antes da aplicação.', fill=muted_c, font=f_box)
     return _to_png_bytes(img)
+
+
+def render_learning_graph_pages(
+    learning_graph: dict[str, Any],
+    course_title: str,
+    company_name: str,
+    palette: dict[str, Any],
+    *,
+    page_size: int = 8,
+) -> list[bytes]:
+    """Render every module of a course graph, with page ranges disclosed in each image."""
+    if page_size < 1:
+        raise ValueError('page_size deve ser positivo')
+    modules = list(learning_graph.get('modules') or [])
+    starts = range(0, len(modules), page_size) if modules else (0,)
+    return [
+        render_learning_graph_png(
+            learning_graph, course_title, company_name, palette,
+            module_start=start, page_size=page_size,
+        )
+        for start in starts
+    ]
 
 
 def render_workload_chart_png(
@@ -187,7 +242,7 @@ def render_workload_chart_png(
     company_name: str,
     palette: dict[str, Any],
 ) -> bytes:
-    """Render horizontal stacked bar chart of instructional time per module (Teoria / Prática / Avaliação)."""
+    """Render planned minutes for every module without inventing time allocations."""
     from .course_pedagogy import _parse_module_blocks
 
     W, H = 1280, 720
@@ -207,20 +262,17 @@ def render_workload_chart_png(
     f_sm = _load_font(13, bold=False)
 
     d.rectangle([0, 0, W, 88], fill=dark)
-    d.text((36, 16), f'DISTRIBUIÇÃO DE CARGA HORÁRIA POR UNIDADE  •  {company_name[:42].upper()}', fill=(210, 232, 240), font=f_sub)
-    d.text((36, 42), f"{course_data.get('title', 'Curso')[:70]} ({course_data.get('duration_hours', 0):g}h)", fill=(255, 255, 255), font=f_title)
+    company_label = f'DISTRIBUIÇÃO DE CARGA HORÁRIA POR UNIDADE  •  {company_name.upper()}'
+    duration_label = f"({course_data.get('duration_hours', 0):g}h)"
+    d.text((36, 16), _fit_text_to_width(d, company_label, f_sub, W - 72), fill=(210, 232, 240), font=f_sub)
+    duration_width = d.textbbox((0, 0), duration_label, font=f_title)[2]
+    title_width = W - 72 - duration_width - 14
+    course_title = _fit_text_to_width(d, str(course_data.get('title') or 'Curso'), f_title, title_width)
+    d.text((36, 42), course_title, fill=(255, 255, 255), font=f_title)
+    title_rendered_width = d.textbbox((0, 0), course_title, font=f_title)[2]
+    d.text((36 + title_rendered_width + 14, 42), duration_label, fill=(255, 255, 255), font=f_title)
 
-    # Legend
-    leg_y = 108
-    for lx, color, name in [
-        (36, primary, 'Teoria & Fundamentos (60%)'),
-        (320, accent, 'Estudo de Caso & Prática (28%)'),
-        (640, (217, 119, 6), 'Síntese & Verificação (12%)'),
-    ]:
-        d.rectangle([lx, leg_y, lx + 20, leg_y + 16], fill=color)
-        d.text((lx + 28, leg_y - 1), name, fill=text_c, font=f_sm)
-
-    modules = list(course_data.get('modules') or [])[:12]
+    modules = list(course_data.get('modules') or [])
     dur_h = float(course_data.get('duration_hours') or 2.0)
     fallback_m = max(15, round((dur_h * 60) / max(1, len(modules))))
     bars: list[tuple[str, int, int]] = []
@@ -228,24 +280,28 @@ def render_workload_chart_png(
         parsed = _parse_module_blocks(str(m.get('content') or ''))
         mins = int(parsed['minutes'] if parsed['minutes'] is not None else fallback_m)
         words = len(str(parsed['clean_body']).split())
-        bars.append((f'M{idx:02d} — {str(m.get("title", ""))[:36]}', mins, words))
+        bars.append((f'M{idx:02d} — {str(m.get("title", ""))}', mins, words))
 
     max_mins = max([b[1] for b in bars] or [60])
     chart_x = 390
     chart_w = 720
-    row_h = min(56, max(34, (H - 210) // max(1, len(bars))))
+    row_h = min(56, max(34, (H - 212) // max(1, len(bars))))
+    H = max(H, 148 + len(bars) * row_h + 56)
+    if img.height != H:
+        img = Image.new('RGB', (W, H), (255, 255, 255))
+        d = ImageDraw.Draw(img)
+        d.rectangle([0, 0, W, 88], fill=dark)
+        d.text((36, 16), _fit_text_to_width(d, company_label, f_sub, W - 72), fill=(210, 232, 240), font=f_sub)
+        d.text((36, 42), course_title, fill=(255, 255, 255), font=f_title)
+        d.text((36 + title_rendered_width + 14, 42), duration_label, fill=(255, 255, 255), font=f_title)
+    d.text((36, 112), 'Barras proporcionais ao tempo planejado em cada unidade.', fill=muted_c, font=f_sm)
 
     for idx, (lbl, mins, words) in enumerate(bars):
         y = 148 + idx * row_h
-        d.text((36, y + 6), lbl, fill=text_c, font=f_lbl)
+        d.text((36, y + 6), _fit_text_to_width(d, lbl, f_lbl, chart_x - 52), fill=text_c, font=f_lbl)
         d.rectangle([chart_x, y + 4, chart_x + chart_w, y + row_h - 10], fill=bg)
         total_w = max(24, int(chart_w * (mins / max_mins)))
-        w_t = round(total_w * 0.60)
-        w_p = round(total_w * 0.28)
-        w_a = max(4, total_w - w_t - w_p)
-        d.rectangle([chart_x, y + 4, chart_x + w_t, y + row_h - 10], fill=primary)
-        d.rectangle([chart_x + w_t, y + 4, chart_x + w_t + w_p, y + row_h - 10], fill=accent)
-        d.rectangle([chart_x + w_t + w_p, y + 4, chart_x + total_w, y + row_h - 10], fill=(217, 119, 6))
+        d.rectangle([chart_x, y + 4, chart_x + total_w, y + row_h - 10], fill=primary)
         d.text((chart_x + chart_w + 16, y + 6), f'{mins} min ({words} pal.)', fill=muted_c, font=f_sm)
 
     total_m = sum(b[1] for b in bars)
@@ -261,7 +317,9 @@ def render_course_flyer_png(
     palette: dict[str, Any],
 ) -> bytes:
     """Render an executive promotional poster/flyer (PNG) adapted to company and audience."""
-    W, H = 1200, 1600
+    W = 1200
+    modules = list(course_data.get('modules') or [])
+    H = max(1600, 1034 + len(modules) * 44 + 160)
     primary = palette.get('primary_rgb', (15, 76, 92))
     dark = palette.get('primary_dark_rgb', (10, 49, 61))
     accent = palette.get('accent_rgb', (27, 127, 121))
@@ -292,7 +350,12 @@ def render_course_flyer_png(
     # Value proposition card
     d.rounded_rectangle([60, 420, W - 60, 590], radius=14, fill=callout, outline=accent, width=3)
     d.text((90, 444), 'OBJETIVO E PROPOSTA DE VALOR', fill=primary, font=f_h2)
-    promo_lines = _wrap_text(d, str(course_data.get('promotional_text') or course_data.get('objectives') or ''), f_body, W - 180, max_lines=4)
+    promo_text = str(
+        course_data.get('promotional_text')
+        or course_data.get('objectives')
+        or 'Objetivos de aprendizagem a definir na revisão pedagógica.'
+    )
+    promo_lines = _wrap_text(d, promo_text, f_body, W - 180, max_lines=4)
     for i, ln in enumerate(promo_lines):
         d.text((90, 484 + i * 26), ln, fill=text_c, font=f_body)
 
@@ -312,13 +375,17 @@ def render_course_flyer_png(
     # Syllabus list
     d.text((60, 975), 'CONTEÚDO PROGRAMÁTICO', fill=dark, font=f_h2)
     d.rectangle([60, 1012, W - 60, 1016], fill=accent)
-    modules = list(course_data.get('modules') or [])[:10]
     y_cur = 1034
     for idx, mod in enumerate(modules, 1):
         badge_x = 60
         d.rounded_rectangle([badge_x, y_cur, badge_x + 56, y_cur + 34], radius=6, fill=primary)
         d.text((badge_x + 12, y_cur + 6), f'{idx:02d}', fill=(255, 255, 255), font=f_kicker)
-        d.text((badge_x + 74, y_cur + 5), str(mod.get('title', ''))[:64], fill=text_c, font=f_body)
+        d.text(
+            (badge_x + 74, y_cur + 5),
+            _fit_text_to_width(d, str(mod.get('title', '')), f_body, W - badge_x - 134),
+            fill=text_c,
+            font=f_body,
+        )
         y_cur += 44
 
     # Editorial footer

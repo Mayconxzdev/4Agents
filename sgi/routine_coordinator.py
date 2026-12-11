@@ -29,6 +29,10 @@ DOMAIN_LABELS: dict[str, str] = {
     'agente_04_ensino': 'Agente 04 — Capacitação, Cursos e Treinamentos',
 }
 
+COURSE_REQUEST = (
+    r'\bcursos?\b', r'\btreinamentos?\b', r'\bcapacitac(?:ao|oes)\b',
+    r'\bapostilas?\b', r'\bslides?\b', r'\breciclagem\b',
+)
 # Transparent manual consulting baseline estimates (in minutes) per deliverable/task
 # representing reading sources, structuring, formatting Office/PDF files and cross-checking.
 MANUAL_BASELINE_MINUTES: dict[str, tuple[float, int]] = {
@@ -89,7 +93,7 @@ def _detect_trigger(norm_text: str, *, has_spreadsheets: bool, has_docs: bool, e
             scores['indicador'] += 2
         if re.search(r'indicador|planilha|desvio|queda|taxa|meta', norm_text[:90]):
             scores['indicador'] += 2
-    if _has_any(norm_text, (r'\bcurso\b', r'\btreinamento\b', r'\bcapacitacao\b', r'\bapostila\b', r'\bslides\b', r'\bformacao\b', r'\breciclagem\b')):
+    if _has_any(norm_text, COURSE_REQUEST + (r'\bformacao\b',)):
         scores['treinamento'] += 4
         if re.search(r'^(?:criar|preparar|desenvolver|montar|necessidade de )?(?:um )?(?:curso|treinamento|capacitacao)', norm_text):
             scores['treinamento'] += 4
@@ -130,12 +134,22 @@ def analyze_work_request(
     wants_audit = _has_any(norm, (r'\bauditoria\b', r'\bauditar\b', r'\baudite\b', r'\bchecklist de auditoria\b', r'\bconformidade\b'))
     wants_nc = _has_any(norm, (r'\bnao conformidade\b', r'\b5w2h\b', r'\bplano de acao\b', r'\bacao corretiva\b', r'\bacoes corretivas\b', r'\bdesvio\b', r'\badequacao\b', r'\btratar\b'))
     wants_capa = _has_any(norm, (r'\b8d\b', r'\bcapa\b', r'\bishikawa\b', r'\bcausa raiz\b', r'\b5 porques\b'))
-    wants_sipoc = _has_any(norm, (r'\bsipoc\b', r'\bbpmn\b', r'\bfluxograma\b', r'\bmapeamento de processos\b'))
-    wants_fmea = _has_any(norm, (r'\bfmea\b', r'\briscos e oportunidades\b', r'\bmatriz de risco\b'))
+    wants_sipoc = _has_any(norm, (
+        r'\bsipoc\b', r'\bbpmn\b', r'\bfluxogramas?\b', r'\bmapeamento de processos?\b',
+        r'\bmapeie\b', r'\bmapear (?:o |os )?processos?\b',
+    ))
+    wants_fmea = _has_any(norm, (r'\bfmea\b', r'\briscos e oportunidades\b', r'\bmatri(?:z|zes) de riscos?\b'))
+    wants_implementation = _has_any(norm, (
+        r'\bplano de implantacao\b',
+        r'\bimplant(?:ar|acao d[aeo]) (?:um |uma )?(?:sg[qi]|sistema de gestao)\b',
+    ))
     wants_proc = _has_any(norm, (r'\bprocedimento\b', r'\bpop\b', r'\binstrucao de trabalho\b', r'\batualizar procedimento\b'))
     wants_sst = _has_any(norm, (r'\bnr[-\s]?\d*', r'\bnrs?\b', r'\bsst\b', r'\bseguranca\b', r'\balteracao normativa\b', r'\batualizacao normativa\b', r'\bmudanca normativa\b', r'\bportaria\b'))
     wants_gro = _has_any(norm, (r'\bgro\b', r'\bpgr\b', r'\binventario de riscos\b', r'\bperigos\b'))
     wants_insp_sst = _has_any(norm, (r'\binspecao\b', r'\bvistoria\b', r'\bchecklist sst\b', r'\broteiro de inspecao\b'))
+    wants_insp_sst = wants_insp_sst or (wants_sst and _has_any(norm, (
+        r'\blista de verificac(?:ao|oes)\b', r'\bchecklist\b',
+    )))
     wants_incidente = _has_any(norm, (r'\bincidente\b', r'\bacidente\b', r'\bquase acidente\b', r'\bnear miss\b'))
     wants_data = _has_any(norm, (r'\bindicador', r'\bplanilha', r'\bbi\b', r'\bmedicao', r'\bmeta\b', r'\bestatistica', r'\bdesempenho\b'))
     wants_spc = _has_any(norm, (r'\bspc\b', r'\bcep\b', r'\bcpk\b', r'\bmsa\b', r'\bcarta de controle\b'))
@@ -143,7 +157,7 @@ def analyze_work_request(
     wants_template = _has_any(norm, (r'\bpreencher modelo\b', r'\btemplate\b'))
     wants_lgpd = _has_any(norm, (r'\blgpd\b', r'\banonimiz', r'\bpii\b', r'\bmascarar cpf\b'))
     wants_form = _has_any(norm, (r'\bformulario\b', r'\bficha\b', r'\bchecklist de verificacao\b', r'\bcoleta\b', r'\bregistro de campo\b', r'\bpresenca\b'))
-    wants_course = _has_any(norm, (r'\bcurso\b', r'\btreinamento\b', r'\bcapacitacao\b', r'\bapostila\b', r'\bslides\b', r'\breciclagem\b'))
+    wants_course = _has_any(norm, COURSE_REQUEST)
 
     steps: list[str] = []
     rationale: list[str] = []
@@ -283,6 +297,8 @@ def analyze_work_request(
         add('formulario', 'preservar formulário solicitado em fluxo multidomínio')
     if wants_sst and 'nrs' not in steps:
         add('nrs', 'investigar NRs mencionadas, sem inferir aplicabilidade por CNAE')
+    if wants_sst and wants_insp_sst:
+        add('inspecao_sst', 'preparar verificações de campo solicitadas com revisão profissional')
     if wants_proc and has_docs and 'procedimento' not in steps:
         add('procedimento', 'estruturar procedimento editável com base no acervo')
     if wants_audit and 'auditoria' not in steps:
@@ -294,6 +310,9 @@ def analyze_work_request(
         add('sipoc_bpmn', 'mapear processos SIPOC / BPMN solicitados')
     if wants_fmea and 'riscos_fmea' not in steps and has_context:
         add('riscos_fmea', 'gerar matriz de riscos FMEA solicitada')
+    if wants_implementation:
+        add('diagnostico', 'registrar o estado atual e as lacunas antes de propor a implantação')
+        add('implantacao_sgi', 'estruturar plano e cronograma de implantação para revisão')
 
     if not steps:
         add('diagnostico', 'diagnóstico inicial do acervo disponível')
@@ -346,7 +365,12 @@ def build_cross_domain_links(results: list[dict[str, Any]]) -> list[dict[str, An
     links: list[dict[str, Any]] = []
 
     def add_link(src_tool: str, dst_tool: str, relation: str, summary: str) -> None:
-        if src_tool in by_tool and dst_tool in by_tool:
+        source = by_tool.get(src_tool)
+        target = by_tool.get(dst_tool)
+        if (source and target and src_tool in (target.get('context_used') or ())
+                and all(result.get('execution_state', 'fulfilled') == 'fulfilled'
+                        and result.get('review_state') not in ('pendente de insumo', 'requer_correcao')
+                        for result in (source, target))):
             src_ag = (TOOL_METADATA.get(src_tool) or {}).get('agent', 'coordenador')
             dst_ag = (TOOL_METADATA.get(dst_tool) or {}).get('agent', 'coordenador')
             links.append({
@@ -378,7 +402,7 @@ def build_cross_domain_links(results: list[dict[str, Any]]) -> list[dict[str, An
     add_link('nrs', 'nc_5w2h', 'feeds_adequacy', 'Lacunas normativas de SST (Agente 02) geram plano de adequação 5W2H (Agente 01).')
     add_link('gro_pgr', 'nc_5w2h', 'feeds_controls', 'Perigos e controles do GRO/PGR (Agente 02) alimentam ações corretivas 5W2H (Agente 01).')
     add_link('nrs', 'curso', 'feeds_training', 'Exigências normativas SST (Agente 02) alimentam capacitação obrigatória (Agente 04).')
-    add_link('gro_pgr', 'curso', 'feeds_training', 'Riscos críticos do GRO/PGR (Agente 02) definem conteúdos de treinamento (Agente 04).')
+    add_link('gro_pgr', 'curso', 'feeds_training', 'Hipóteses de perigos e lacunas do GRO/PGR (Agente 02) orientam necessidades de capacitação a confirmar no estabelecimento (Agente 04).')
     add_link('nrs', 'procedimento', 'feeds_procedure', 'Requisitos de NRs (Agente 02) orientam atualização de procedimento operacional (Agente 01).')
     add_link('inspecao_sst', 'formulario', 'feeds_inspection', 'Roteiro de inspeção SST (Agente 02) alimenta formulário de campo (Agente 03).')
 
@@ -416,13 +440,7 @@ def persist_cross_domain_links(db, cid: int, scope_id: int | None, job: Consulta
         'verificado',
     )
     for lk in links:
-        src_n = art_by_tool.get(lk['from_tool'])
         dst_n = art_by_tool.get(lk['to_tool'])
-        if src_n and dst_n and src_n.id != dst_n.id:
-            try:
-                connect(db, dst_n, src_n, 'derived')
-            except ValueError:
-                pass
         if dst_n and dst_n.id != coop_node.id:
             try:
                 connect(db, coop_node, dst_n, 'uses')
@@ -477,6 +495,12 @@ def build_consolidated_review(db, company: Any, job: ConsultationJob) -> dict[st
         or (((job.options or {}).get('goal_spec') or {}).get('context') or {}).get('cooperative_plan')
         or {}
     )
+    excluded = coop_plan.get('unselected_document_count', 0)
+    if excluded:
+        warnings.append(
+            f'{excluded} documento(s) vigente(s) ficaram fora da seleção automática. '
+            'Revise as fontes utilizadas ou inicie um novo trabalho com anexos selecionados.'
+        )
     completed = job.cursor
     total = len(job.steps or [])
 

@@ -227,6 +227,18 @@ def _normalize_bi_series(result: dict) -> list[dict]:
     return normalized
 
 
+def _bi_issue_rows(data: dict) -> list[tuple[str, str, str, str, str]]:
+    return list(dict.fromkeys(
+        (
+            "Observação" if issue.get("kind") == "info" else "Pendência",
+            str(issue.get("file") or "-"), str(issue.get("sheet") or "-"),
+            str(issue.get("column") or "-"), str(issue["reason"]),
+        )
+        for issue in data.get("issues") or []
+        if isinstance(issue, dict) and issue.get("reason")
+    ))
+
+
 def bi_dashboard_xlsx(result: dict, company_name: str = "") -> bytes:
     """Generate corporate painel-bi.xlsx with Resumo Executivo, Séries Mensais, non-overlapping charts and Linhagem."""
     series_list = _normalize_bi_series(result)
@@ -413,6 +425,27 @@ def bi_dashboard_xlsx(result: dict, company_name: str = "") -> bytes:
     ws_lin.freeze_panes = "A2"
     ws_lin.auto_filter.ref = ws_lin.dimensions
     theme.autofit_columns(ws_lin, min_width=14, max_width=68)
+
+    issue_rows = _bi_issue_rows(result.get("data", result))
+    if issue_rows:
+        ws_exec["A3"] = (
+            "Nenhuma série calculada. Consulte «Pendências dos dados»."
+            if not series_list else "Confira avisos e séries não calculadas em «Pendências dos dados»."
+        )
+        ws_issues = wb.create_sheet("Pendências dos dados")
+        ws_issues.append(["Tipo", "Arquivo", "Aba", "Coluna", "Motivo"])
+        for cell in ws_issues[1]:
+            cell.fill = styles["header_fill"]
+            cell.font = styles["header_font"]
+            cell.border = styles["header_border"]
+        for row in issue_rows:
+            ws_issues.append([theme.safe_excel_value(v) for v in row])
+            for cell in ws_issues[ws_issues.max_row]:
+                cell.alignment = Alignment(vertical="top", wrap_text=True)
+                cell.font = styles["body_font"]
+        theme.autofit_columns(ws_issues, min_width=14, max_width=78)
+        ws_issues.freeze_panes = "A2"
+        ws_issues.auto_filter.ref = ws_issues.dimensions
 
     out = BytesIO()
     wb.save(out)
@@ -718,7 +751,8 @@ def export_desktop(db, job, company, *, professional=False):
                     if idx_s == 1:
                         z.writestr(prefix + "/dashboard-bi.png", png)
                     pngs.append((f"{a.get('filename', '')} — {a.get('column', '')}", png))
-                if pngs:
+                issue_rows = _bi_issue_rows(data)
+                if pngs or issue_rows:
                     z.writestr(
                         prefix + "/relatorio-bi.docx",
                         dexp.bi_report_docx(
@@ -726,6 +760,7 @@ def export_desktop(db, job, company, *, professional=False):
                             company_name=company.name,
                             dashboard_pngs=pngs,
                             doc_code=f"SGI-BI-{job.id:03d}",
+                            issue_rows=issue_rows,
                         ),
                     )
             if r["tool"] == "cruzamento_dados":
@@ -735,6 +770,9 @@ def export_desktop(db, job, company, *, professional=False):
                     title=f"Cruzamento ({data.get('operation', '')})",
                     company_name=company.name,
                     unit=data.get("unit", ""),
+                    target=data.get("target"),
+                    higher_is_better=data.get("higher_is_better", True),
+                    join_mode=data.get("join_mode", "period"),
                 )
                 qual_png = dvis.render_data_quality_png(data.get("datasets_quality") or [], company_name=company.name)
                 z.writestr(prefix + "/cruzamento-dados.xlsx", dexp.cruzamento_dados_xlsx(data, company_name=company.name))

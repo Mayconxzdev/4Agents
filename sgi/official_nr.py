@@ -1,7 +1,7 @@
 """Resolve official NR links from current MTE/gov.br catalog with safe redirects and sha256 disk cache."""
 from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from hashlib import sha256
 from html.parser import HTMLParser
 from pathlib import Path
@@ -126,7 +126,7 @@ def extract_official_metadata(
     # Detect explicit revocation or future effective date in official text
     corpus_low = corpus.casefold()
     vigencia_status = 'vigente'
-    if re.search(r'\bnorma\s+(?:regulamentadora\s+)?revogada\b|\brevogada\s+pela\s+portaria\b', corpus_low):
+    if re.search(r'\bnorma\s+(?:regulamentadora\s+)?revogada\b|\bnr\s*-?\s*\d+[^()\n]{0,100}\(revogada\)', corpus_low):
         vigencia_status = 'revogada'
     elif re.search(r'\bentra(?:rá)?\s+em\s+vigor\s+em\b|\bvigência\s+a\s+partir\s+de\b', corpus_low):
         vigencia_status = 'vigencia_futura_ou_transicao'
@@ -160,20 +160,48 @@ class Links(HTMLParser):
         self.href = None
         self.text = []
         self.links = []
+        self.annotations = {}
+        self.annotation_href = None
 
     def handle_starttag(self, tag, attrs):
         if tag == 'a':
+            self.annotation_href = None
             self.href = dict(attrs).get('href')
             self.text = []
 
     def handle_data(self, d):
         if self.href:
             self.text.append(d)
+        elif self.annotation_href:
+            self.annotations[self.annotation_href].append(d)
 
     def handle_endtag(self, tag):
         if tag == 'a' and self.href:
             self.links.append((self.href, ' '.join(''.join(self.text).split())))
+            self.annotation_href = self.href
+            self.annotations[self.annotation_href] = []
             self.href = None
+        elif tag in {'p', 'li', 'div', 'td'}:
+            self.annotation_href = None
+
+
+def _edition_dates(annotation: str, as_of: date) -> dict:
+    since = re.search(r'vigência\s+(?:em|a partir de)\s+(\d{2}/\d{2}/\d{4})', annotation, re.I)
+    until = re.search(r'vigente\s+até\s+(\d{2}/\d{2}/\d{4})', annotation, re.I)
+    if not (since or until):
+        return {}
+    start = _normalize_iso_date(since[1]) if since else ''
+    end = _normalize_iso_date(until[1]) if until else ''
+    ref = as_of.isoformat()
+    status = ('vigencia_futura' if start and ref < start
+              else 'redacao_anterior' if end and ref > end else 'vigente')
+    portaria = _PORTARIA_RE.search(annotation)
+    return {
+        'vigencia_status': status,
+        'effective_from': start,
+        'effective_until': end,
+        'latest_portaria': portaria[0] if portaria else '',
+    }
 
 
 def is_gov_br_url(url: str, *, require_mte_path: bool = False) -> bool:
@@ -435,7 +463,10 @@ def catalog(*, client_factory=httpx.Client, cache_dir: str | Path | None = None,
     return out
 
 
-def detail(item, *, client_factory=httpx.Client, cache_dir: str | Path | None = None, use_cache: bool = True):
+def detail(
+    item, *, client_factory=httpx.Client, cache_dir: str | Path | None = None,
+    use_cache: bool = True, as_of: date | None = None,
+):
     res = _fetch_gov_br(
         item['url'],
         max_bytes=MAX_HTML_BYTES,
@@ -472,8 +503,21 @@ def detail(item, *, client_factory=httpx.Client, cache_dir: str | Path | None = 
             and url not in seen_pdf_urls
         ):
             seen_pdf_urls.add(url)
-            pdfs.append({'title': title or f"{item['code']} (PDF)", 'url': url})
+            annotation = ' '.join(''.join(l.annotations.get(href, [])).split())
+            edition = _edition_dates(annotation, as_of or date.today())
+            pdfs.append({'title': title or f"{item['code']} (PDF)", 'url': url, **edition})
     meta = extract_official_metadata(html, text, l.links)
+    dated_current = next((link for link in pdfs if link.get('vigencia_status') == 'vigente'), None)
+    dated_only_future = any(link.get('vigencia_status') == 'vigencia_futura' for link in pdfs)
+    if dated_current and dated_current['latest_portaria']:
+        meta['latest_portaria'] = dated_current['latest_portaria']
+        meta['version_label'] = format_official_version(meta['latest_portaria'], meta['updated_at'])
+    status = 'vigente' if dated_current else meta['vigencia_status']
+    if dated_only_future and not dated_current and status != 'revogada':
+        status = 'vigencia_futura_ou_transicao'
+    pdfs.sort(key=lambda link: {
+        'vigente': 0, 'vigencia_futura': 1, 'redacao_anterior': 3,
+    }.get(link.get('vigencia_status'), 2))
     base_notes = 'Página oficial, links candidatos; vigência e exceções precisam de revisão.'
     notes = (
         f"Página oficial ({meta['version_label']}); links candidatos; vigência e exceções precisam de revisão."
@@ -493,6 +537,7 @@ def detail(item, *, client_factory=httpx.Client, cache_dir: str | Path | None = 
         'latest_portaria': meta['latest_portaria'],
         'portarias': meta['portarias'],
         'official_version': meta['version_label'],
+        'vigencia_status': status,
         'notes': notes,
     }
 
@@ -556,7 +601,7 @@ def pdf_text(
     pdf_meta = extract_official_metadata('', text[:8000], [('', link.get('title', ''))])
     base_meta = official_meta or {}
     updated_at = base_meta.get('updated_at') or pdf_meta.get('updated_at') or ''
-    latest_portaria = base_meta.get('latest_portaria') or pdf_meta.get('latest_portaria') or ''
+    latest_portaria = link.get('latest_portaria') or base_meta.get('latest_portaria') or pdf_meta.get('latest_portaria') or ''
     portarias = list(dict.fromkeys(list(base_meta.get('portarias') or []) + list(pdf_meta.get('portarias') or [])))
     version_label = format_official_version(latest_portaria, updated_at)
 
@@ -574,6 +619,9 @@ def pdf_text(
         'latest_portaria': latest_portaria,
         'portarias': portarias[:20],
         'official_version': version_label,
+        'vigencia_status': link.get('vigencia_status') or pdf_meta['vigencia_status'],
+        'effective_from': link.get('effective_from', ''),
+        'effective_until': link.get('effective_until', ''),
         'notes': 'PDF indicado na página oficial; SHA256 dos bytes. Conferir portarias, vigência e exceções.',
     }
 
@@ -638,6 +686,8 @@ def investigate(
                 'updated_at': cap.get('updated_at', ''),
                 'latest_portaria': cap.get('latest_portaria', ''),
                 'official_version': cap.get('official_version', ''),
+                'vigencia_status': cap.get('vigencia_status', ''),
+                'url': cap.get('url', ''),
                 'retrieved_at': cap.get('retrieved_at', ''),
             }
 

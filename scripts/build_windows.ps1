@@ -2,7 +2,7 @@ Param(
     [switch]$Installer,
     [switch]$SkipPipInstall,
     [string]$PythonPath,
-    [string]$Version = '2.3.0'
+    [string]$Version = '2.3.2'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -67,6 +67,12 @@ if ($LASTEXITCODE) { throw "Falha na compilação do PortalSGI.exe" }
 $distMetaDir = Join-Path $root "ENTREGA\Distribuicao-$Version"
 $null = New-Item -ItemType Directory -Path $distMetaDir -Force
 $payloadDir = Join-Path $root '.release\PortalSGI'
+
+$projectLicense = Join-Path $root 'LICENSE'
+if (-not (Test-Path -LiteralPath $projectLicense -PathType Leaf)) {
+    throw 'Licença do código do Portal ausente; não criar distribuição ambígua.'
+}
+Copy-Item -LiteralPath $projectLicense -Destination (Join-Path $payloadDir 'LICENSE') -Force
 
 # O Qt Virtual Keyboard não é usado pelo Portal SGI. Ambientes de desenvolvimento
 # com componentes Qt adicionais podem fazê-lo entrar no bundle automaticamente.

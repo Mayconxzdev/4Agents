@@ -9,6 +9,7 @@ import pytest
 from docx import Document
 
 from sgi import course_builder
+from sgi.course_exports import instructor_guide_docx
 from sgi.job_export import export_bundle
 
 
@@ -74,8 +75,9 @@ def _write_plan(folder, *, changes=None, with_marker=True):
 
 def test_selected_course_composition_keeps_durations_provenance_and_export(tmp_path):
     doc = _write_plan(tmp_path)
+    company = SimpleNamespace(id=1, name='Laboratório didático')
     draft, sources = course_builder.compose_course_from_documents(
-        'Preparar curso de 2 horas para o laboratório.', [doc], tmp_path,
+        'Preparar curso de 2 horas para o laboratório.', [doc], tmp_path, company=company,
     )
 
     assert draft['duration_hours'] == 2
@@ -87,7 +89,6 @@ def test_selected_course_composition_keeps_durations_provenance_and_export(tmp_p
     assert [(s['location'], s['document_id'], s['sha256'], s['edition']) for s in sources] == [
         ('/modules/0', 9, doc.sha256, 'Rev 3'), ('/modules/1', 9, doc.sha256, 'Rev 3'),
     ]
-    company = SimpleNamespace(id=1, name='Laboratório didático')
     result = {
         'tool': 'curso', 'label': 'Composição de curso', 'data': draft, 'sources': sources,
         'disclaimer': 'Rascunho para revisão.',
@@ -101,6 +102,7 @@ def test_selected_course_composition_keeps_durations_provenance_and_export(tmp_p
         docx = Document(BytesIO(bundle.read('01-curso/apostila.docx')))
         schedule = Document(BytesIO(bundle.read('01-curso/plano-de-aula.docx')))
         exercises = Document(BytesIO(bundle.read('01-curso/caderno-exercicios.docx')))
+    instructor = Document(BytesIO(instructor_guide_docx(draft, company)))
     lines = '\n'.join(p.text for p in docx.paragraphs)
     assert 'A equipe lê o código da etiqueta' in lines
     cells = [cell.text for table in docx.tables for row in table.rows for cell in row.cells]
@@ -112,6 +114,12 @@ def test_selected_course_composition_keeps_durations_provenance_and_export(tmp_p
     exercise_text = '\n'.join(cell.text for table in exercises.tables for row in table.rows for cell in row.cells)
     assert 'um frasco íntegro' in exercise_text
     assert 'a equipe identificou registros incompletos' not in exercise_text
+    teacher_only_answer = 'A descrição deve identificar onde foi observada a fissura.'
+    assert teacher_only_answer not in exercise_text
+    instructor_text = '\n'.join(p.text for p in instructor.paragraphs) + '\n' + '\n'.join(
+        cell.text for table in instructor.tables for row in table.rows for cell in row.cells
+    )
+    assert teacher_only_answer in instructor_text
 
 
 def test_generic_attachment_is_not_promoted_to_teaching_content(tmp_path):

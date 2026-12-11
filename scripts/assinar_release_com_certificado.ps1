@@ -1,5 +1,6 @@
 # Assinatura Authenticode para release Windows; exige identidade confiável.
 # Não gera certificado autoassinado, não desativa segurança e não pede senha PFX.
+# Fluxo Payload -> rebuild de metadados/ZIP/NSIS sem recompilar -> Installer.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)]
@@ -7,7 +8,7 @@ param(
     [string]$CertificateThumbprint,
     [ValidateSet('Payload','Installer')]
     [string]$Phase='Payload',
-    [string]$Version='2.3.0',
+    [string]$Version='2.3.2',
     [string]$SignTool='',
     [string]$TimestampUrl='https://timestamp.digicert.com',
     [switch]$LocalMachineCertificate
@@ -64,18 +65,65 @@ if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
     throw "Binário não encontrado: $target"
 }
 $before = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
-$args = @('sign','/fd','SHA256','/tr',$TimestampUrl,'/td','SHA256','/sha1',$thumb,'/s','My')
-if ($LocalMachineCertificate) { $args += '/sm' }
-$args += $target
-& $SignTool @args
-if ($LASTEXITCODE -ne 0) {
-    throw "SignTool falhou (exit=$LASTEXITCODE). Não distribuir sem assinatura válida."
+$existing = Get-AuthenticodeSignature -LiteralPath $target
+if ([string]$existing.Status -eq 'Valid') {
+    if ($existing.SignerCertificate.Thumbprint -ne $thumb) {
+        throw 'O artefato já possui assinatura válida de outro publicador; não substituir a identidade.'
+    }
+} else {
+    $signArgs = @('sign','/fd','SHA256','/tr',$TimestampUrl,'/td','SHA256','/sha1',$thumb,'/s','My')
+    if ($LocalMachineCertificate) { $signArgs += '/sm' }
+    $signArgs += $target
+    & $SignTool @signArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "SignTool falhou (exit=$LASTEXITCODE). Não distribuir sem assinatura válida."
+    }
 }
 $auth = Get-AuthenticodeSignature -LiteralPath $target
 if ([string]$auth.Status -ne 'Valid') {
     throw 'Assinatura não passou na validação Authenticode; artefato não aprovado.'
 }
+if (-not $auth.SignerCertificate -or $auth.SignerCertificate.Thumbprint -ne $thumb) {
+    throw 'A identidade do publicador não corresponde ao certificado selecionado.'
+}
 $after = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
+$python = Join-Path $root '.venv\Scripts\python.exe'
+if (-not (Test-Path -LiteralPath $python)) { throw 'Python do ambiente do projeto não encontrado para atualizar os manifestos.' }
+Push-Location $root
+try {
+    $expiry = $cert.NotAfter.ToUniversalTime().ToString('o')
+    if ($Phase -eq 'Payload') {
+        $manifest = Join-Path $root ("ENTREGA\Distribuicao-{0}\manifesto-integridade-{0}.json" -f $Version)
+        $metadataDir = Split-Path -Parent $manifest
+        $payloadRoot = Join-Path $root '.release\PortalSGI'
+        $code = @'
+import sys
+from sgi.windows_distribution import generate_sbom_and_licenses, record_distribution_signature
+metadata_dir, payload_root, version, manifest, artifact, publisher, thumbprint, expires = sys.argv[1:]
+generate_sbom_and_licenses(metadata_dir, payload_dir=payload_root, version=version)
+record_distribution_signature(manifest, artifact, phase='Payload', publisher=publisher,
+    authenticode_status='Valid', certificate_thumbprint=thumbprint, certificate_expires=expires)
+'@
+        & $python -c $code $metadataDir $payloadRoot $Version $manifest $target $cert.Subject $thumb $expiry
+        if ($LASTEXITCODE -ne 0) { throw 'Manifesto/SBOM do payload não foi atualizado após a assinatura.' }
+    } else {
+        $manifest = Join-Path $root ("ENTREGA\Portal_SGI_Setup_{0}_manifest.json" -f $Version)
+        if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
+            throw 'Manifesto do instalador ausente; não registrar assinatura fora do inventário.'
+        }
+        $code = @'
+import sys
+from sgi.windows_distribution import record_distribution_signature
+manifest, artifact, publisher, thumbprint, expires = sys.argv[1:]
+record_distribution_signature(manifest, artifact, phase='Installer', publisher=publisher,
+    authenticode_status='Valid', certificate_thumbprint=thumbprint, certificate_expires=expires)
+'@
+        & $python -c $code $manifest $target $cert.Subject $thumb $expiry
+        if ($LASTEXITCODE -ne 0) { throw 'Manifesto do instalador não foi atualizado com o hash pós-assinatura.' }
+    }
+} finally {
+    Pop-Location
+}
 $result = [ordered]@{
     version=$Version
     phase=$Phase
@@ -87,7 +135,7 @@ $result = [ordered]@{
     after_sha256=$after
     certificate_expires=$cert.NotAfter.ToString('o')
     next_step=if($Phase -eq 'Payload'){
-        'Regerar portátil e NSIS após assinar payload; conferir SHA-256 e assinar instalador depois.'
+        'Regerar ZIP portátil e NSIS sem recompilar o payload; depois assinar o instalador e conferir os dois manifestos.'
     }else{
         'Rever SHA-256 e homologar instalação, uso e desinstalação em Windows autorizado.'
     }

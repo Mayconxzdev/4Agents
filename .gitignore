@@ -25,6 +25,9 @@ ENTREGA/
 pytest-of-Projeto3/
 .sgi_test_data/
 .qa_tmp/
+# Bases, artefatos e evidências intermediárias de QA local; não entram no produto.
+.qa/
+.qa-final/
 # Diretórios temporários do PyInstaller (não são fontes ou entregáveis)
 build/
 dist/

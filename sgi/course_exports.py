@@ -31,7 +31,7 @@ from .course_pedagogy import (
 )
 from .course_visuals import (
     render_course_flyer_png,
-    render_learning_graph_png,
+    render_learning_graph_pages,
     render_workload_chart_png,
 )
 
@@ -152,7 +152,7 @@ def course_schedule_xlsx(
         ['Curso', data.get('title', '')],
         ['Carga horária (horas)', audit.get('duration_hours', 0)],
         ['Carga planejada (minutos)', audit.get('planned_minutes', 0)],
-        ['Distribuição: Teoria / Prática / Avaliação (min)', f"{tb.get('teoria', 0)} / {tb.get('pratica_e_casos', 0)} / {tb.get('avaliacao_e_sintese', 0)}"],
+        ['Distribuição didática estimada automaticamente (teoria / prática / avaliação; revise)', f"{tb.get('teoria', 0)} / {tb.get('pratica_e_casos', 0)} / {tb.get('avaliacao_e_sintese', 0)}"],
         ['Módulos / Palavras substantivas', f"{audit.get('module_count', 0)} módulos / {audit.get('total_substantive_words', 0)} palavras ({audit.get('words_per_hour', 0)}/h)"],
         ['Questões (Objetivas / Dissertativas)', f"{audit.get('question_count', 0)} ({audit.get('objective_questions', 0)} obj. / {audit.get('essay_questions', 0)} diss.)"],
         ['Cobertura de objetivos (%)', audit.get('objectives_covered_pct', 0)],
@@ -174,7 +174,7 @@ def instructor_guide_docx(
     learning_graph: dict[str, Any] | None = None,
     instructor_guide: dict[str, Any] | None = None,
     *,
-    graph_png: bytes | None = None,
+    graph_png: bytes | list[bytes] | None = None,
 ) -> bytes:
     """Export roteiro-do-instrutor.docx with facilitation guide, trigger questions and rubrics."""
     data, _pal, lg, _audit, guides, _nar = _resolve_pedagogy(course, company)
@@ -207,8 +207,15 @@ def instructor_guide_docx(
 
     if graph_png:
         doc.add_heading('2. Mapa Pedagógico (LearningGraph)', 1)
-        doc.add_picture(BytesIO(graph_png), width=Cm(16.0))
-        doc.add_paragraph('Sequência de pré-requisitos, módulos, práticas e verificação dos objetivos de aprendizagem.')
+        graph_pages = graph_png if isinstance(graph_png, list) else [graph_png]
+        for page_index, page_png in enumerate(graph_pages, 1):
+            if page_index > 1:
+                doc.add_page_break()
+            doc.add_picture(BytesIO(page_png), width=Cm(16.0))
+            doc.add_paragraph(
+                f'Página {page_index} de {len(graph_pages)} — sequência de pré-requisitos, '
+                'módulos, práticas e verificação dos objetivos de aprendizagem.'
+            )
 
     doc.add_heading('3. Condução Módulo a Módulo', 1)
     for ug in (guide.get('unit_guides') or []):
@@ -363,15 +370,19 @@ def build_full_course_artifacts(
         'narration_script': narration,
     }
 
-    lg_png = render_learning_graph_png(lg, str(data.get('title') or ''), company_name, palette)
+    lg_pages = render_learning_graph_pages(lg, str(data.get('title') or ''), company_name, palette)
     wl_png = render_workload_chart_png(data, company_name, palette)
     flyer_png = render_course_flyer_png(data, company_name, palette)
 
     files: dict[str, bytes] = {
-        'grafo-aprendizagem.png': lg_png,
+        'grafo-aprendizagem.png': lg_pages[0],
         'distribuicao-carga-horaria.png': wl_png,
         'divulgacao-curso.png': flyer_png,
     }
+    files.update({
+        f'grafo-aprendizagem-{page_index:02d}.png': page_png
+        for page_index, page_png in enumerate(lg_pages[1:], 2)
+    })
 
     # Core 8 corporate deliverables (upgraded with branding, diagrams & speaker notes)
     base_formats = {
@@ -390,7 +401,7 @@ def build_full_course_artifacts(
 
     files['cronograma-plano-de-aula.xlsx'] = course_schedule_xlsx(course, company, lg, audit)
     files['roteiro-do-instrutor.docx'] = instructor_guide_docx(
-        course, company, lg, guides['instructor_guide'], graph_png=lg_png
+        course, company, lg, guides['instructor_guide'], graph_png=lg_pages
     )
     files['material-de-apoio-guia-rapido.docx'] = support_guide_docx(course, company, guides['support_materials'])
     files['kit-divulgacao-multicanal.docx'] = promotional_kit_docx(
@@ -411,7 +422,12 @@ def build_full_course_artifacts(
         narration,
         company_name,
         palette,
-        diagrams={'grafo-aprendizagem.png': lg_png, 'distribuicao-carga-horaria.png': wl_png},
+        diagrams={
+            **{'grafo-aprendizagem.png': lg_pages[0]},
+            **{f'grafo-aprendizagem-{page_index:02d}.png': page_png
+               for page_index, page_png in enumerate(lg_pages[1:], 2)},
+            'distribuicao-carga-horaria.png': wl_png,
+        },
     )
 
     video_meta: dict[str, Any]

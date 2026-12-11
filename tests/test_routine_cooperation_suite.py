@@ -377,7 +377,8 @@ def test_desktop_ui_cooperative_bar_routine_page_and_consolidated_review(tmp_pat
         win.home()
         app.processEvents()
         home_labels = ' | '.join(lbl.text() for lbl in win.findChildren(QLabel))
-        assert 'Trabalho cooperativo automático' in home_labels
+        assert 'Trabalho cooperativo' in home_labels
+        assert 'Trabalho cooperativo automático' not in home_labels
 
         win.routine_page()
         app.processEvents()

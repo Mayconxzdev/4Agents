@@ -761,11 +761,13 @@ def _derive_nc_5w2h(
         findings.append({
             'title': clean_title[:200],
             'description': _ensure_min_len(description or clean_title, 20, 'Detalhar abrangência na análise técnica.')[:2000],
-            'kind': 'não conformidade' if sev in ('alta', 'média') else 'observação',
+            'kind': 'observação',
             'severity': sev,
             'criterion': (criterion or 'Critério interno / requisito a confirmar')[:300],
             'evidence_summary': _ensure_min_len(evidence or 'Evidência registrada nos documentos selecionados', 10, 'Confirmar registro de origem.')[:1000],
-            'source_ids': _default_source_ids(sources, *(source_ids or [])),
+            'source_ids': list(dict.fromkeys(
+                sid for sid in (source_ids or []) if any(source['id'] == sid for source in sources)
+            )),
             'root_cause_hypothesis': _ensure_min_len(probable_cause or 'Causa raiz pendente de investigação com a equipe (5 Porquês)', 10, 'Confirmar em análise de causa.')[:1000],
             'action_5w2h': {
                 'what': _ensure_min_len(what or f'Tratar e regularizar: {clean_title}', 10, 'Definir entrega verificável.')[:300],
@@ -851,13 +853,15 @@ def _derive_nc_5w2h(
                 )
     if isinstance(upstream.get('diagnostico'), dict):
         for chk in (upstream['diagnostico'].get('checks') or []):
-            if chk.get('status') in ('ausente', 'parcial', 'pendente') or not chk.get('hits'):
+            diagnostic_state = normalize(chk.get('state') or chk.get('status') or '')
+            if diagnostic_state in ('evidencia nao localizada na amostra', 'ausente', 'parcial', 'pendente'):
                 area = chk.get('area') or chk.get('topic') or 'Área do SGI'
                 add_finding(
                     f'Lacuna documental em {area}',
                     f'Diagnóstico inicial não localizou evidências suficientes para a área "{area}".',
                     severity='média',
-                    evidence=f'Diagnóstico documental: {chk.get("hits", 0)} ocorrência(s) localizada(s)',
+                    evidence='Lacuna na amostra do diagnóstico; não determina desconformidade.',
+                    source_ids=chk.get('source_ids') or [],
                     what=f'Levantar e indexar documentos comprobatórios da área {area}',
                     why='Garantir rastreabilidade e cobertura de evidências para auditoria',
                 )

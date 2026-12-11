@@ -1,0 +1,29 @@
+{
+  "skills": {
+    "pyside6-engineer": {
+      "commit": "617962749d32ba8fdaa4253585e00efa5d425e0b",
+      "computedHash": "fa4c8058f5cd2beb451bf800401b2218e779dab2a4128405d341a21b935a21f6",
+      "installMode": "copy",
+      "skillPath": "skills/experts/pyside6-engineer/SKILL.md",
+      "source": "vosslab/vosslab-skills",
+      "sourceType": "github"
+    },
+    "requesting-code-review": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "32bcc25e8c3315d0150f646ee0067c9d4bfbc7719c34012db9c202e17cce8a14",
+      "installMode": "copy",
+      "skillPath": "skills/requesting-code-review/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "verification-before-completion": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "09b0e3a4689c1c38a3b8fc6ef57a1d4165aa33c0013d546dbde9dd348941a319",
+      "installMode": "copy",
+      "skillPath": "skills/verification-before-completion/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -99,6 +99,13 @@ def nrs_matrix_xlsx(data: dict[str, Any], company_name: str = '') -> bytes:
 
     ws.freeze_panes = f'A{hrow + 1}'
     theme.autofit_columns(ws, min_width=12, max_width=44)
+    ws.print_title_rows = f'1:{hrow}'
+    ws.print_options.horizontalCentered = True
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
+    ws.page_setup.paperSize = ws.PAPERSIZE_A3
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
 
     # Sheet 2: Enquadramento (SESMT, CIPA, PGR, PCMSO)
     ws_enq = wb.create_sheet('Enquadramento SST')
@@ -162,8 +169,29 @@ def nrs_matrix_xlsx(data: dict[str, Any], company_name: str = '') -> bytes:
             f"{imp.get('previous_version', '')} -> {imp.get('current_version', '')}",
             theme.safe_excel_value('; '.join(imp.get('changes') or []) + ' | ' + imp.get('recommended_action', '')),
         ])
+    if not (data.get('revoked_alerts') or data.get('normative_impact')):
+        ws_rev.append([
+            'Análise preliminar', '-', '-',
+            'Nenhum alerta de revogação/impacto foi identificado no contexto fornecido; confirme fontes e vigências antes de aprovar.',
+        ])
     _body(ws_rev, 2, styles)
     theme.autofit_columns(ws_rev, min_width=18, max_width=64)
+
+    # Keep all workbook tabs printable as coherent tables. Without a shared
+    # fit-to-width policy, Calc/Excel may split the two-column establishment
+    # summary and the wide action/impact tabs horizontally across pages.
+    for sheet in wb.worksheets:
+        sheet.sheet_properties.pageSetUpPr.fitToPage = True
+        sheet.page_setup.orientation = sheet.ORIENTATION_LANDSCAPE
+        sheet.page_setup.paperSize = sheet.PAPERSIZE_A3
+        sheet.page_setup.fitToWidth = 1
+        sheet.page_setup.fitToHeight = 0
+        sheet.page_margins.left = 0.25
+        sheet.page_margins.right = 0.25
+        sheet.page_margins.top = 0.35
+        sheet.page_margins.bottom = 0.35
+        sheet.print_options.horizontalCentered = True
+        sheet.print_title_rows = f'1:{hrow}' if sheet is ws else '1:1'
 
     out = BytesIO()
     wb.save(out)
@@ -177,9 +205,20 @@ def gro_pgr_xlsx(data: dict[str, Any], company_name: str = '') -> bytes:
     ws.title = 'Inventário GRO-PGR'
 
     s = data.get('summary') or {}
+    risks = data.get('risk_inventory') or []
+    unclassified = sum(
+        1 for risk in risks
+        if risk.get('probability') is None or risk.get('severity') is None or risk.get('risk_score') is None
+    )
+    if unclassified:
+        summary = f"Total de itens: {len(risks)} | Classificados: {len(risks) - unclassified} | Não classificados: {unclassified} (validação de campo pendente)"
+    elif risks:
+        summary = f"Total de itens: {len(risks)} | Crítico: {s.get('critico', 0)} | Alto: {s.get('alto', 0)} | Moderado: {s.get('moderado', 0)}"
+    else:
+        summary = 'Nenhum item de risco foi identificado neste escopo.'
     ws['A1'] = f'INVENTÁRIO PRELIMINAR DE RISCOS OCUPACIONAIS (GRO/PGR — NR-01) — {company_name or "Portal SGI"}'
     ws['A1'].font = styles['title_font']
-    ws['A2'] = f"Estabelecimento: {data.get('establishment', '-')} | Total: {s.get('total_risks', 0)} | Crítico: {s.get('critico', 0)} | Alto: {s.get('alto', 0)} | Moderado: {s.get('moderado', 0)}"
+    ws['A2'] = f"Estabelecimento: {data.get('establishment', '-')} | {summary}"
     ws['A2'].font = styles['subtitle_font']
 
     hrow = 4
@@ -242,9 +281,15 @@ def gro_pgr_docx(data: dict[str, Any], company_name: str = '', doc_code: str = '
         different_first_page=False,
     )
     doc.add_heading(f'Inventário Preliminar de Riscos (GRO/PGR) — {data.get("establishment") or company_name}', 0)
+    risks = data.get('risk_inventory') or []
+    unclassified = sum(
+        1 for risk in risks
+        if risk.get('probability') is None or risk.get('severity') is None or risk.get('risk_score') is None
+    )
     theme.add_callout_box(
         doc, 'Responsabilidade Técnica',
-        'Este inventário preliminar consolida perigos e lacunas a partir dos documentos e CNAE do estabelecimento. '
+        'Os perigos listados são hipóteses de investigação sustentadas pelas fontes indicadas; CNAE e menções documentais não comprovam exposição real no estabelecimento. '
+        f'Não classificados: {unclassified}. Confirme exposição, frequência, controles existentes e dano possível em campo. '
         'A aprovação formal do PGR (NR-01) requer levantamento de campo e assinatura de profissional habilitado.',
         kind='warning',
     )
@@ -254,10 +299,15 @@ def gro_pgr_docx(data: dict[str, Any], company_name: str = '', doc_code: str = '
             r.get('nr_code', ''),
             r.get('hazard_group', ''),
             r.get('hazard_and_source', ''),
-            f"P={r.get('probability')} x S={r.get('severity')} ({r.get('risk_level')})",
+            (
+                f"P={r.get('probability')} x S={r.get('severity')} ({r.get('risk_level')})"
+                if r.get('probability') is not None and r.get('severity') is not None
+                and r.get('risk_score') is not None
+                else 'Não classificado'
+            ),
             (r.get('controls_hierarchy') or {}).get('engenharia', ''),
         ]
-        for r in (data.get('risk_inventory') or [])
+        for r in risks
     ]
     if rows:
         theme.add_styled_table(

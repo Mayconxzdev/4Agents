@@ -41,6 +41,7 @@ def bi_report_docx(
     company_name: str = '',
     dashboard_pngs: list[tuple[str, bytes]] | None = None,
     doc_code: str = 'SGI-BI-001',
+    issue_rows: list[tuple[str, str, str, str, str]] | None = None,
 ) -> bytes:
     """Generate editable Word BI report embedding KPI tables and PNG trend charts."""
     doc = Document()
@@ -67,6 +68,14 @@ def bi_report_docx(
             doc, ['Indicador / Série', 'Fonte', 'Último Período', 'Valor', 'MoM (%)', 'Meta'],
             rows, col_widths_cm=[4.2, 3.6, 2.4, 2.2, 2.2, 2.4],
         )
+    if issue_rows:
+        doc.add_heading('Pendências dos dados', 1)
+        if not rows:
+            doc.add_paragraph('Nenhuma série foi calculada. Revise as fontes indicadas antes de usar o relatório.')
+        theme.add_styled_table(
+            doc, ['Tipo', 'Arquivo', 'Aba', 'Coluna', 'Motivo'], [list(row) for row in issue_rows],
+            col_widths_cm=[2.1, 3.2, 1.8, 2.4, 7.3],
+        )
     for title, png in (dashboard_pngs or []):
         doc.add_heading(title, 1)
         doc.add_picture(BytesIO(png), width=Cm(16.8))
@@ -86,10 +95,15 @@ def cruzamento_dados_xlsx(data: dict[str, Any], company_name: str = '') -> bytes
     sb = data.get('source_b') or {}
     ws['A1'] = f'CRUZAMENTO MULTI-FONTE DE DADOS — {company_name or "Portal SGI"}'
     ws['A1'].font = styles['title_font']
+    trend_label = (
+        'não aplicável (comparação por categoria)'
+        if data.get('join_mode') == 'key'
+        else data.get('trend') or 'não calculável'
+    )
     ws['A2'] = (
         f"Fonte A: {sa.get('filename')} ({sa.get('key_col')} / {sa.get('value_col')}) × "
         f"Fonte B: {sb.get('filename')} ({sb.get('key_col')} / {sb.get('value_col')}) | "
-        f"Op: {data.get('operation')} | Cardinalidade: {data.get('cardinality')} | Tendência: {data.get('trend')}"
+        f"Op: {data.get('operation')} | Cardinalidade: {data.get('cardinality')} | Tendência: {trend_label}"
     )
     ws['A2'].font = styles['subtitle_font']
 
@@ -200,16 +214,22 @@ def cruzamento_dados_docx(
     doc.add_heading(f'Relatório de Cruzamento de Dados e BI — {company_name or "Organização"}', 0)
     sa = data.get('source_a') or {}
     sb = data.get('source_b') or {}
+    trend_label = (
+        'não aplicável (comparação por categoria)'
+        if data.get('join_mode') == 'key'
+        else data.get('trend') or 'não calculável'
+    )
     theme.add_callout_box(
         doc,
         'Configuração do Cruzamento Verificado',
         f"Fonte A: {sa.get('filename')} (cabeçalho linha {sa.get('header_row', 1)}, chave '{sa.get('key_col')}', valor '{sa.get('value_col')}')\n"
         f"Fonte B: {sb.get('filename')} (cabeçalho linha {sb.get('header_row', 1)}, chave '{sb.get('key_col')}', valor '{sb.get('value_col')}')\n"
-        f"Operação: {data.get('operation')} | Cardinalidade: {data.get('cardinality')} | Tendência: {data.get('trend')}",
+        f"Operação: {data.get('operation')} | Cardinalidade: {data.get('cardinality')} | Tendência: {trend_label}",
         kind='info',
     )
     if dashboard_png:
-        doc.add_heading('1. Painel Executivo de Tendências', 1)
+        heading = '1. Comparação Executiva por Categoria' if data.get('join_mode') == 'key' else '1. Painel Executivo de Tendências'
+        doc.add_heading(heading, 1)
         doc.add_picture(BytesIO(dashboard_png), width=Cm(16.8))
     if quality_png:
         doc.add_heading('2. Auditoria de Qualidade das Fontes', 1)

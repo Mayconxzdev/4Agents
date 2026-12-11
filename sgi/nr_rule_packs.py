@@ -19,6 +19,7 @@ All outputs preserve the legal responsibility of licensed SST professionals
 """
 from __future__ import annotations
 
+from datetime import date
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -292,12 +293,14 @@ def evaluate_establishment_nrs(
     previous_official_metadata: dict[str, dict[str, Any]] | None = None,
     pack: dict[str, Any] | None = None,
     data_dir: str | Path | None = None,
+    as_of: date | None = None,
 ) -> dict[str, Any]:
     """Evaluate all NRs declaratively for a specific company/establishment."""
     rule_pack = pack or load_rule_packs(data_dir=data_dir)
     ctx = _extract_establishment_context(company_profile, scope_info=scope_info)
     facts_norm = {str(k).upper(): str(v).strip().lower() for k, v in (facts or {}).items()}
     meta_by_code = {str(k).upper(): v for k, v in (official_metadata or {}).items() if isinstance(v, dict)}
+    reference_date = (as_of or date.today()).isoformat()
 
     # Normalize documents/passages with optional source_id traceability
     doc_records: list[dict[str, Any]] = []
@@ -369,7 +372,10 @@ def evaluate_establishment_nrs(
     actionable_gaps: list[dict[str, Any]] = []
     contradictions: list[dict[str, Any]] = []
 
-    for rule in rule_pack['rules']:
+    rules = {r['code'].upper(): r for r in rule_pack['rules']}
+    for revoked in rule_pack.get('revoked_nrs') or []:
+        rules[revoked['code'].upper()] = {**revoked, 'vigencia_status': 'revogada'}
+    for rule in rules.values():
         code = rule['code'].upper()
         title = rule['title']
         category = rule.get('category', 'atividade')
@@ -377,6 +383,39 @@ def evaluate_establishment_nrs(
         declared = facts_norm.get(code, 'não informado')
         nr_meta = meta_by_code.get(code) or {}
         vigencia_status = str(nr_meta.get('vigencia_status') or rule.get('vigencia_status') or 'vigente').lower()
+        if rule.get('revocation_act'):
+            vigencia_status = 'revogada'
+            nr_meta = {**nr_meta, 'latest_portaria': rule['revocation_act'],
+                       'official_version': rule['revocation_act'], 'url': rule.get('official_url', OFFICIAL)}
+        transition = rule.get('edition_transition') or {}
+        future_revision = None
+        edition_note = ''
+        if transition and reference_date >= transition['published_on']:
+            revision_is_future = reference_date < transition['effective_from']
+            if revision_is_future:
+                future_revision = {
+                    'latest_portaria': transition['latest_portaria'],
+                    'effective_from': transition['effective_from'],
+                    'source': transition['official_url'],
+                    'vigencia_status': 'vigencia_futura',
+                }
+                edition_note = (
+                    'Na data de referência, a nova redação tem vigência futura '
+                    f"({transition['effective_from']}); não usar seus requisitos como obrigações vigentes."
+                )
+            else:
+                edition_note = (
+                    'Nova redação em vigência geral. Reconfira os itens de triagem contra a redação vigente. '
+                    + transition['note']
+                )
+            if not nr_meta.get('official_version') or vigencia_status == 'vigencia_futura_ou_transicao':
+                portaria_key = 'previous_portaria' if revision_is_future else 'latest_portaria'
+                nr_meta = {
+                    **nr_meta, 'latest_portaria': transition[portaria_key],
+                    'official_version': transition[portaria_key], 'url': transition['official_url'],
+                }
+                if vigencia_status != 'revogada':
+                    vigencia_status = 'vigente'
 
         # Match CNAE prefixes
         cnae_triggers: list[str] = []
@@ -453,7 +492,7 @@ def evaluate_establishment_nrs(
                 reasons.append(pgr_exemption)
             else:
                 score += 5
-                reasons.append('NR-01 (GRO/PGR) aplicável ao estabelecimento com trabalhadores regidos pela CLT.')
+                reasons.append('Verificar vínculos regidos pela CLT e condições do estabelecimento antes de concluir sobre GRO/PGR.')
         elif code == 'NR-04':
             reasons.append(sesmt_eval['summary'])
             if sesmt_eval['required'] is True:
@@ -476,7 +515,7 @@ def evaluate_establishment_nrs(
             reasons.append(pcmso_exemption)
         elif code == 'NR-31' and has_rural_cnae:
             score += 4
-            reasons.append('Atividade rural identificada no CNAE — PGRTR aplicável pela NR-31.')
+            reasons.append('CNAE rural é indício. Confirmar operações e vínculos na unidade antes de concluir sobre NR-31/PGRTR.')
         elif category == 'transversal' and not is_mei:
             score += 2
             reasons.append(f'Norma transversal de SST ({title}) para verificação operacional do estabelecimento.')
@@ -487,6 +526,7 @@ def evaluate_establishment_nrs(
             epistemic_state = 'revogada'
             candidate = False
             priority = 'revogada'
+            reasons.append(rule.get('guidance') or 'Norma revogada; não usar como obrigação vigente.')
         elif declared == 'não':
             if has_strong_evidence:
                 epistemic_state = 'contradição detectada'
@@ -520,6 +560,14 @@ def evaluate_establishment_nrs(
             epistemic_state = 'exceção / dispensa condicional'
             candidate = True
             priority = 'media'
+        elif code == 'NR-01':
+            epistemic_state = 'informação insuficiente'
+            candidate = True
+            priority = 'alta'
+        elif code == 'NR-31' and has_rural_cnae:
+            epistemic_state = 'norma candidata'
+            candidate = True
+            priority = 'alta'
         elif code in ('NR-04', 'NR-05') and (risk_grade is None or headcount is None) and not is_mei:
             epistemic_state = 'informação insuficiente'
             candidate = True
@@ -539,6 +587,8 @@ def evaluate_establishment_nrs(
 
         if not reasons:
             reasons.append('Sem indícios automáticos no perfil, CNAE ou documentos; confirmar condições reais do estabelecimento.')
+        if edition_note:
+            reasons.append(edition_note)
 
         version_label = nr_meta.get('official_version') or format_official_version(
             str(nr_meta.get('latest_portaria') or ''),
@@ -553,6 +603,7 @@ def evaluate_establishment_nrs(
             'title': title,
             'category': category,
             'vigencia_status': vigencia_status,
+            **({'future_revision': future_revision} if future_revision else {}),
             'state': epistemic_state,
             'epistemic_state': epistemic_state,
             'priority': priority,

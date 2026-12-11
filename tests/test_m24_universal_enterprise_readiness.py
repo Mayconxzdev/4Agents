@@ -28,7 +28,7 @@ def test_standards_are_public_metadata_not_fake_licensed_requirements(edition, v
     assert entry["published_on"][:4] == valid_from[:4]
     assert entry["official_url"].startswith("https://www.iso.org/")
     assert entry["licensed_text_included"] is False
-    assert entry["snapshot_verified_on"] == "2026-12-07"
+    assert entry["snapshot_verified_on"] == "2026-12-10"
     assert "status" in entry and entry["status"] == "published"
 
 
@@ -45,6 +45,21 @@ def test_reference_date_and_transition_do_not_invalidate_existing_certificate():
     future=official_standard_snapshot("ISO 9001", as_of=date(2027,12,1))
     assert future["status"] == "requires_live_verification"
     assert future["edition"] == "ISO 9001:2026"
+
+
+@pytest.mark.parametrize(
+    ("standard", "edition", "as_of"),
+    [
+        ("ISO 19011", "ISO 19011:2018", date(2017, 5, 1)),
+        ("ISO 9001", "ISO 9001:2015", date(2014, 5, 1)),
+    ],
+)
+def test_historical_standard_selection_requires_archival_verification(standard, edition, as_of):
+    snapshot = official_standard_snapshot(standard, as_of=as_of)
+    assert snapshot["status"] == "requires_archival_verification"
+    selection = explain_standard_selection(edition, as_of=as_of)
+    assert selection["state"] == "requires_archival_verification"
+    assert "arquivo histórico" in selection["guidance"].casefold()
 
 
 def test_nr1_update_is_not_a_universal_legal_conclusion():
@@ -185,6 +200,35 @@ def test_failed_ocr_is_not_considered_available_document_evidence():
     assert any("OCR" in q["question"] or "extração" in q["question"] for q in report["areas"]["dados"]["questions"])
 
 
+def test_cooperative_large_library_retains_matching_reference_and_scope(tmp_path):
+    from sgi.goals import ExecutionProfile
+
+    svc = Service(tmp_path / "large-library")
+    try:
+        cid = svc.add_company("Controle de embalagens sintético")
+        other = svc.add_company("Controle de embalagens semelhante")
+        relevant = tmp_path / "Cromatografia.md"
+        relevant.write_text("# Cromatografia\nInspecionar o equipamento de cromatografia por lote.", encoding="utf-8")
+        wanted = svc.import_file(cid, relevant, execution_profile=ExecutionProfile.SYMBOLIC)
+        foreign = svc.import_file(other, relevant, execution_profile=ExecutionProfile.SYMBOLIC)
+        for index in range(30):
+            doc = tmp_path / f"arquivo-{index}.md"
+            doc.write_text(f"Registro administrativo interno número {index}.", encoding="utf-8")
+            svc.import_file(cid, doc, execution_profile=ExecutionProfile.SYMBOLIC)
+
+        started = svc.start_cooperative_work(
+            cid, "Planeje auditoria de cromatografia.", execution_profile=ExecutionProfile.SYMBOLIC,
+        )
+        selected = started["plan"]["selected_document_ids"]
+        assert len(selected) == 30
+        assert selected[0] == wanted
+        assert foreign not in selected
+        assert started["plan"]["unselected_document_count"] == 1
+        assert started["job_id"]
+    finally:
+        svc.close()
+
+
 def test_company_authorized_iso_edition_is_read_from_its_own_criteria(tmp_path):
     from sgi.native_review import add_criterion
     svc=Service(tmp_path/"criteria")
@@ -273,6 +317,46 @@ def test_imperative_audite_is_never_ignored_in_mixed_document_request():
     assert "auditoria" in plan["deliverables"]
     assert "nrs" in plan["deliverables"]
     assert "formulario" in plan["deliverables"]
+
+
+@pytest.mark.parametrize(("request_text", "expected"), [
+    ("Prepare um plano de implantação de SGQ com base nos processos documentados.",
+     {"implantacao_sgi"}),
+    ("Gere plano de auditoria, uma matriz de riscos e um plano 5W2H.",
+     {"auditoria", "riscos_fmea", "nc_5w2h"}),
+    ("Mapeie o ensaio final de motores e prepare auditoria.",
+     {"auditoria", "sipoc_bpmn"}),
+    ("Avalie os registros de segurança de máquinas e gere uma lista de verificações.",
+     {"nrs", "inspecao_sst"}),
+    ("Planeje auditoria e treinamentos para as NRs do estabelecimento.",
+     {"auditoria", "nrs", "curso"}),
+])
+def test_coordinator_preserves_contracted_deliverables(request_text, expected):
+    from types import SimpleNamespace
+    from sgi.routine_coordinator import analyze_work_request
+
+    company = SimpleNamespace(description="Montagem e inspeção de equipamentos")
+    docs = [SimpleNamespace(id=1, title="Procedimento", filename="processo.md")]
+    assert expected <= set(analyze_work_request(request_text, company, docs)["deliverables"])
+
+
+def test_diagnostic_candidate_is_not_converted_to_nonconformity():
+    from types import SimpleNamespace
+    from sgi.deterministic_work import _derive_nc_5w2h
+
+    payload, _ = _derive_nc_5w2h(
+        {'tables': []}, [{'id': 1, 'text': 'Procedimento identificado'}],
+        SimpleNamespace(name='Laboratório sintético'),
+        job_ctx={'upstream_data': {'diagnostico': {'checks': [
+            {'area': 'Controle documental', 'state': 'trechos candidatos para verificar', 'source_ids': [1]},
+            {'area': 'Monitoramento', 'state': 'evidência não localizada na amostra', 'source_ids': []},
+        ]}}},
+    )
+    assert len(payload['findings']) == 1
+    finding = payload['findings'][0]
+    assert finding['kind'] == 'observação'
+    assert 'Monitoramento' in finding['title']
+    assert finding['source_ids'] == []
 
 
 def test_generic_course_request_uses_authorized_pop_topic_instead_of_refusing(tmp_path):
